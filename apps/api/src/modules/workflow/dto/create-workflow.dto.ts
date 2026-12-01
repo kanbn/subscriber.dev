@@ -76,7 +76,9 @@ const WebhookWorkflowStepSchema = z.object({
     .string()
     .url()
     .refine((u) => u.startsWith("https://"), "url must use https")
-    .describe("Destination URL the JSON payload is POSTed to."),
+    .describe(
+      "Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again.",
+    ),
   body: z
     .string()
     .min(1)

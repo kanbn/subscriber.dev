@@ -455,7 +455,7 @@ export type CreateWorkflowRequest = {
          */
         delayMs?: number;
         /**
-         * Destination URL the JSON payload is POSTed to.
+         * Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com***abcd) to keep the stored one; don't ask the user for it again.
          */
         url: string;
         /**
@@ -826,7 +826,7 @@ export type UpdateWorkflowRequest = {
          */
         delayMs?: number;
         /**
-         * Destination URL the JSON payload is POSTed to.
+         * Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com***abcd) to keep the stored one; don't ask the user for it again.
          */
         url: string;
         /**
@@ -1809,7 +1809,7 @@ export type PostWorkflowsData = {
              */
             delayMs?: number;
             /**
-             * Destination URL the JSON payload is POSTed to.
+             * Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com***abcd) to keep the stored one; don't ask the user for it again.
              */
             url: string;
             /**
@@ -2025,7 +2025,7 @@ export type PatchWorkflowsByWorkflowIdData = {
              */
             delayMs?: number;
             /**
-             * Destination URL the JSON payload is POSTed to.
+             * Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com***abcd) to keep the stored one; don't ask the user for it again.
              */
             url: string;
             /**

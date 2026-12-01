@@ -630,7 +630,7 @@ export type CreateWorkflowDtoStepsItem = {
      * @maximum 9007199254740991
      */
   delayMs?: number;
-  /** Destination URL the JSON payload is POSTed to. */
+  /** Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again. */
   url: string;
   /**
      * JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON.
@@ -1186,7 +1186,7 @@ export type UpdateWorkflowDtoStepsItem = {
      * @maximum 9007199254740991
      */
   delayMs?: number;
-  /** Destination URL the JSON payload is POSTed to. */
+  /** Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again. */
   url: string;
   /**
      * JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON.
