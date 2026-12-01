@@ -844,7 +844,7 @@ function Marketing() {
           href="https://github.com/kanbn/kan"
           className="text-foreground underline-offset-2 hover:underline"
         >
-          ★ 5.9k
+          ★ 6.1k
         </a>
         )
         <span aria-hidden className="opacity-50">
