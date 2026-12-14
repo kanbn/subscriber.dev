@@ -26,7 +26,7 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
   }, [workspace.publicId]);
 
   const [choosing, setChoosing] = useState(false);
-  const [annual, setAnnual] = useState(false);
+  const annual = state.status === "ready" && state.data.interval === "year";
   const [message, setMessage] = useState("");
 
   const open = (link: { url: string; kind: string }) => {
@@ -63,12 +63,8 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
   };
 
   useInput((input) => {
-    if (choosing) {
-      if (input === "a" || input === "A") setAnnual((value) => !value);
-      return;
-    }
+    if (choosing) return;
     if (input === "u" || input === "U") {
-      setAnnual(state.status === "ready" && state.data.interval === "year");
       setChoosing(true);
     }
     if (input === "p" || input === "P") void portal();
@@ -117,7 +113,7 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
       <Hints
         text={
           choosing
-            ? "↑↓ choose · Enter open checkout · a monthly/yearly · Esc back · q quit"
+            ? "↑↓ choose · Enter open checkout · Esc back · q quit"
             : "u upgrade · p manage plan, card and invoices · Esc back · q quit"
         }
       />

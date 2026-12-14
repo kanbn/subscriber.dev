@@ -131,7 +131,6 @@ export function registerBillingCommand(program: Command): void {
     .description(
       `Start or change a paid plan: ${PAID_PLANS.map((plan) => plan.key).join(", ")}`,
     )
-    .option("--annual", "bill yearly")
     .option("--monthly", "bill monthly")
     .option(
       "--workspace <workspaceId>",
@@ -141,7 +140,7 @@ export function registerBillingCommand(program: Command): void {
       run(
         async (
           plan: string,
-          opts: { annual?: boolean; monthly?: boolean; workspace?: string },
+          opts: { monthly?: boolean; workspace?: string },
         ) => {
           ensureLoggedIn();
           if (!PAID_PLANS.some((paid) => paid.key === plan)) {
@@ -157,17 +156,13 @@ export function registerBillingCommand(program: Command): void {
               billing.opts<{ workspace?: string }>().workspace,
           });
           const current =
-            opts.annual || opts.monthly
+            opts.monthly
               ? undefined
               : ok(await getBilling(workspaceId))?.interval;
           const data = ok(
             await createCheckoutLink(workspaceId, {
               plan: plan as CreateCheckoutDtoPlan,
-              interval: opts.annual
-                ? "year"
-                : opts.monthly
-                  ? "month"
-                  : (current ?? "month"),
+              interval: opts.monthly ? "month" : (current ?? "month"),
             }),
           );
           if (data) openLink(data);

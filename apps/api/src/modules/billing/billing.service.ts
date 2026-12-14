@@ -190,6 +190,9 @@ export class BillingService {
       throw new BadRequestException(`${planKey} isn't a paid plan.`);
 
     const existing = await billingRepo.getBillingForWorkspace(db, workspace.id);
+    if (interval === "year" && this.activePlan(existing).paid?.interval !== "year")
+      throw new BadRequestException("New subscriptions are billed monthly.");
+
     if (
       existing?.stripeSubscriptionId &&
       ACTIVE_STATUSES.includes(existing.status ?? "")
