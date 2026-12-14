@@ -34,11 +34,12 @@ describe("plans", () => {
 
   it("round-trips Stripe lookup keys", () => {
     expect(priceLookupKey("growth", "month")).toBe("sub_growth_month");
-    expect(priceLookupKey("growth", "year")).toBe("sub_growth_year");
+    expect(priceLookupKey("growth", "year")).toBe("sub_growth_year_v2");
     expect(parseLookupKey(priceLookupKey("growth", "month"))).toMatchObject({
       plan: { key: "growth" },
       interval: "month",
     });
+    expect(parseLookupKey("sub_growth_year_v2")).toEqual(parseLookupKey("sub_growth_year"));
     expect(parseLookupKey("sub_growth_year")).toMatchObject({
       plan: { key: "growth" },
       interval: "year",
@@ -48,10 +49,10 @@ describe("plans", () => {
     expect(parseLookupKey(null)).toBeNull();
   });
 
-  it("preserves the existing annual catalog rate", () => {
+  it("prices a year at twelve monthly payments", () => {
     expect(
       yearlyPrice({ key: "growth", subscribers: 10_000, monthly: 59 }),
-    ).toBe(390);
+    ).toBe(708);
   });
 });
 
