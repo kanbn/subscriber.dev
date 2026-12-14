@@ -33,7 +33,8 @@ describe("plans", () => {
   });
 
   it("round-trips Stripe lookup keys", () => {
-    expect(priceLookupKey("growth", "year")).toBe("sub_growth_year_v2");
+    expect(priceLookupKey("growth", "month")).toBe("sub_growth_month_v2");
+    expect(priceLookupKey("growth", "year")).toBe("sub_growth_year");
     expect(parseLookupKey(priceLookupKey("growth", "year"))).toEqual(
       parseLookupKey("sub_growth_year"),
     );
@@ -46,10 +47,10 @@ describe("plans", () => {
     expect(parseLookupKey(null)).toBeNull();
   });
 
-  it("makes annual two months free", () => {
+  it("preserves the existing annual catalog rate", () => {
     expect(
       yearlyPrice({ key: "growth", subscribers: 10_000, monthly: 59 }),
-    ).toBe(590);
+    ).toBe(390);
   });
 });
 

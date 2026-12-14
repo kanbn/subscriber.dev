@@ -9,7 +9,7 @@ import {
   createCheckoutLink,
   getBilling,
 } from "@subscriber.dev/api-client/cli";
-import { PAID_PLANS, planByKey, readCliConfig } from "@subscriber.dev/shared";
+import { PAID_PLANS, planByKey, readCliConfig, yearlyPrice } from "@subscriber.dev/shared";
 
 import { ensureLoggedIn } from "../auth.js";
 import { requireWorkspaceId } from "../context.js";
@@ -18,7 +18,11 @@ import { run } from "../run.js";
 import { openBrowser } from "./login.js";
 
 const n = (value: number) => value.toLocaleString("en-US");
-const price = (key: string) => `$${planByKey(key)?.monthly ?? 0}/mo`;
+const price = (key: string, interval: BillingResponseDto["interval"]) => {
+  const plan = planByKey(key);
+  if (!plan) return key;
+  return interval === "year" ? `$${yearlyPrice(plan)}/yr` : `$${plan.monthly}/mo`;
+};
 
 const isCloud = () =>
   (readCliConfig().apiBaseUrl ?? "https://api.subscriber.dev").includes(
@@ -38,7 +42,7 @@ export function billingLines(data: BillingResponseDto): [string, string][] {
   const lines: [string, string][] = [
     [
       "plan",
-      `${data.plan} · ${price(data.plan)}${data.interval === "year" ? " (billed yearly)" : ""}${renews}`,
+      `${data.plan}${data.interval ? ` · billed ${data.interval === "year" ? "yearly" : "monthly"}` : ""}${renews}`,
     ],
     ["subscribers", `${n(usage.subscribers)} / ${n(usage.subscriberLimit)}`],
     [
@@ -54,7 +58,7 @@ export function billingLines(data: BillingResponseDto): [string, string][] {
   else if (data.planAtRenewal)
     lines.push([
       "at renewal",
-      `moves to ${data.planAtRenewal} (${price(data.planAtRenewal)})`,
+      `moves to ${data.planAtRenewal} (${price(data.planAtRenewal, data.interval)})`,
     ]);
   if (data.movesUpOn)
     lines.push([
@@ -127,7 +131,7 @@ export function registerBillingCommand(program: Command): void {
     .description(
       `Start or change a paid plan: ${PAID_PLANS.map((plan) => plan.key).join(", ")}`,
     )
-    .option("--annual", "bill yearly (two months free)")
+    .option("--annual", "bill yearly")
     .option("--monthly", "bill monthly")
     .option(
       "--workspace <workspaceId>",

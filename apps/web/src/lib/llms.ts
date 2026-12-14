@@ -62,7 +62,7 @@ Workflow routes such as PATCH /workflows/{workflowId} take the workflow's public
 
 ## Pricing
 
-Priced by opted-in subscribers. The free plan includes 10,000 sends a month (each email or webhook step run, including broadcasts); paid plans don't limit sends. Emails go out through the user's own provider, which bills for sending. Annual billing is 2 months free.
+Priced by opted-in subscribers. The free plan includes 10,000 sends a month (each email or webhook step run, including broadcasts); paid plans don't limit sends. Emails go out through the user's own provider, which bills for sending.
 
 ${PLANS.map(
   ([limit, name, price]) =>

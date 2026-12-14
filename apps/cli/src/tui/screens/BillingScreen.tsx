@@ -94,7 +94,7 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
         <Box flexDirection="column" marginTop={1}>
           <Text bold>
             Choose a plan · billed{" "}
-            {annual ? "yearly (2 months free)" : "monthly"}
+            {annual ? "yearly" : "monthly"}
           </Text>
           <SelectInput
             items={PAID_PLANS.map((plan) => ({
