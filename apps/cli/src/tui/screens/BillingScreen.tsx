@@ -11,7 +11,7 @@ import {
 import { PAID_PLANS, yearlyPrice } from "@subscriber.dev/shared";
 
 import type { WorkspaceSummary } from "../navigation.js";
-import { billingLines } from "../../commands/billing.js";
+import { billingLines, checkoutInterval } from "../../commands/billing.js";
 import { openBrowser } from "../../commands/login.js";
 import { AsyncBoundary } from "../components/AsyncBoundary.js";
 import { Hints } from "../components/Hints.js";
@@ -26,7 +26,9 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
   }, [workspace.publicId]);
 
   const [choosing, setChoosing] = useState(false);
-  const annual = state.status === "ready" && state.data.interval === "year";
+  const interval =
+    state.status === "ready" ? checkoutInterval(state.data) : null;
+  const annual = interval === "year";
   const [message, setMessage] = useState("");
 
   const open = (link: { url: string; kind: string }) => {
@@ -43,11 +45,12 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
   };
 
   const upgrade = async (plan: string) => {
+    if (!interval) return;
     setChoosing(false);
     setMessage("Opening Stripe…");
     const response = await createCheckoutLink(workspace.publicId, {
       plan: plan as CreateCheckoutDtoPlan,
-      interval: annual ? "year" : "month",
+      interval,
     });
     if ((response.status as number) !== 200)
       return setMessage("Couldn't start checkout.");
@@ -64,7 +67,7 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
 
   useInput((input) => {
     if (choosing) return;
-    if (input === "u" || input === "U") {
+    if (interval && (input === "u" || input === "U")) {
       setChoosing(true);
     }
     if (input === "p" || input === "P") void portal();
@@ -86,11 +89,10 @@ export function BillingScreen({ workspace }: { workspace: WorkspaceSummary }) {
         )}
       </AsyncBoundary>
 
-      {choosing && (
+      {choosing && interval && (
         <Box flexDirection="column" marginTop={1}>
           <Text bold>
-            Choose a plan · billed{" "}
-            {annual ? "yearly" : "monthly"}
+            Choose a plan · billed {annual ? "yearly" : "monthly"}
           </Text>
           <SelectInput
             items={PAID_PLANS.map((plan) => ({

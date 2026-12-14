@@ -9,7 +9,12 @@ import {
   createCheckoutLink,
   getBilling,
 } from "@subscriber.dev/api-client/cli";
-import { PAID_PLANS, planByKey, readCliConfig, yearlyPrice } from "@subscriber.dev/shared";
+import {
+  PAID_PLANS,
+  planByKey,
+  readCliConfig,
+  yearlyPrice,
+} from "@subscriber.dev/shared";
 
 import { ensureLoggedIn } from "../auth.js";
 import { requireWorkspaceId } from "../context.js";
@@ -21,13 +26,19 @@ const n = (value: number) => value.toLocaleString("en-US");
 const price = (key: string, interval: BillingResponseDto["interval"]) => {
   const plan = planByKey(key);
   if (!plan) return key;
-  return interval === "year" ? `$${yearlyPrice(plan)}/yr` : `$${plan.monthly}/mo`;
+  return interval === "year"
+    ? `$${yearlyPrice(plan)}/yr`
+    : `$${plan.monthly}/mo`;
 };
 
 const isCloud = () =>
   (readCliConfig().apiBaseUrl ?? "https://api.subscriber.dev").includes(
     "api.subscriber.dev",
   );
+
+export function checkoutInterval(data: BillingResponseDto) {
+  return data.interval ?? (data.plan === "free" ? "month" : null);
+}
 
 export function billingLines(data: BillingResponseDto): [string, string][] {
   const usage = {
@@ -155,14 +166,24 @@ export function registerBillingCommand(program: Command): void {
               opts.workspace ??
               billing.opts<{ workspace?: string }>().workspace,
           });
-          const current =
-            opts.monthly
-              ? undefined
-              : ok(await getBilling(workspaceId))?.interval;
+          let interval: "month" | "year" = "month";
+          if (!opts.monthly) {
+            const billing = ok(await getBilling(workspaceId));
+            if (!billing) return;
+            const current = checkoutInterval(billing);
+            if (!current) {
+              console.error(
+                "Could not determine the current billing interval.",
+              );
+              process.exitCode = 1;
+              return;
+            }
+            interval = current;
+          }
           const data = ok(
             await createCheckoutLink(workspaceId, {
               plan: plan as CreateCheckoutDtoPlan,
-              interval: opts.monthly ? "month" : (current ?? "month"),
+              interval,
             }),
           );
           if (data) openLink(data);

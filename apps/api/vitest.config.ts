@@ -12,7 +12,7 @@ export default defineConfig({
     }),
   ],
   test: {
-    include: ["src/**/*.spec.{ts,tsx}"],
+    include: ["src/**/*.spec.{ts,tsx}", "scripts/*.spec.ts"],
     globals: true,
   },
 });
