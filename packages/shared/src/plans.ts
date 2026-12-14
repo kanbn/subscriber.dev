@@ -31,12 +31,12 @@ export const yearlyPrice = (plan: Plan) => annualPrices[plan.key];
 export const planByKey = (key: string) => PLANS.find((plan) => plan.key === key);
 
 export const priceLookupKey = (key: PlanKey, interval: BillingInterval) =>
-  interval === "month" ? `sub_${key}_month_v2` : `sub_${key}_year`;
+  `sub_${key}_${interval}`;
 
 export function parseLookupKey(
   lookupKey: string | null | undefined,
 ): { plan: Plan; interval: BillingInterval } | null {
-  const match = /^sub_([a-z]+)_(month|year)(?:_v2)?$/.exec(lookupKey ?? "");
+  const match = /^sub_([a-z]+)_(month|year)$/.exec(lookupKey ?? "");
   if (!match) return null;
   const plan = planByKey(match[1] ?? "");
   return plan ? { plan, interval: match[2] as BillingInterval } : null;

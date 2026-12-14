@@ -33,11 +33,12 @@ describe("plans", () => {
   });
 
   it("round-trips Stripe lookup keys", () => {
-    expect(priceLookupKey("growth", "month")).toBe("sub_growth_month_v2");
+    expect(priceLookupKey("growth", "month")).toBe("sub_growth_month");
     expect(priceLookupKey("growth", "year")).toBe("sub_growth_year");
-    expect(parseLookupKey(priceLookupKey("growth", "year"))).toEqual(
-      parseLookupKey("sub_growth_year"),
-    );
+    expect(parseLookupKey(priceLookupKey("growth", "month"))).toMatchObject({
+      plan: { key: "growth" },
+      interval: "month",
+    });
     expect(parseLookupKey("sub_growth_year")).toMatchObject({
       plan: { key: "growth" },
       interval: "year",
