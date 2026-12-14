@@ -1,11 +1,11 @@
 
 export const PLANS = [
   { key: "free", subscribers: 1_000, monthly: 0 },
-  { key: "starter", subscribers: 5_000, monthly: 19 },
-  { key: "growth", subscribers: 10_000, monthly: 39 },
-  { key: "scale", subscribers: 25_000, monthly: 79 },
-  { key: "pro", subscribers: 50_000, monthly: 159 },
-  { key: "business", subscribers: 100_000, monthly: 279 },
+  { key: "starter", subscribers: 5_000, monthly: 29 },
+  { key: "growth", subscribers: 10_000, monthly: 59 },
+  { key: "scale", subscribers: 25_000, monthly: 99 },
+  { key: "pro", subscribers: 50_000, monthly: 199 },
+  { key: "business", subscribers: 100_000, monthly: 299 },
 ] as const;
 
 export type Plan = (typeof PLANS)[number];
@@ -21,12 +21,12 @@ export const yearlyPrice = (plan: Plan) => plan.monthly * 10;
 export const planByKey = (key: string) => PLANS.find((plan) => plan.key === key);
 
 export const priceLookupKey = (key: PlanKey, interval: BillingInterval) =>
-  `sub_${key}_${interval}`;
+  `sub_${key}_${interval}_v2`;
 
 export function parseLookupKey(
   lookupKey: string | null | undefined,
 ): { plan: Plan; interval: BillingInterval } | null {
-  const match = /^sub_([a-z]+)_(month|year)$/.exec(lookupKey ?? "");
+  const match = /^sub_([a-z]+)_(month|year)(?:_v2)?$/.exec(lookupKey ?? "");
   if (!match) return null;
   const plan = planByKey(match[1] ?? "");
   return plan ? { plan, interval: match[2] as BillingInterval } : null;
