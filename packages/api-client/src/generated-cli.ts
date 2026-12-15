@@ -527,6 +527,73 @@ export interface UnsubscribeResponseDto {
 }
 
 /**
+ * completed: every matched subscriber has a run and no sends are pending.
+ */
+export type ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = typeof ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus[keyof typeof ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus];
+
+
+export const ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = {
+  pending: 'pending',
+  queued: 'queued',
+  failed: 'failed',
+  paused: 'paused',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export type ListEnvironmentBroadcastsResponseDtoBroadcastsItem = {
+  publicId: string;
+  /** completed: every matched subscriber has a run and no sends are pending. */
+  status: ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus;
+  /** @nullable */
+  matchedCount: number | null;
+  /** @nullable */
+  sendOverHours: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  workflowName: string;
+};
+
+export interface ListEnvironmentBroadcastsResponseDto {
+  broadcasts: ListEnvironmentBroadcastsResponseDtoBroadcastsItem[];
+  limit: number;
+  offset: number;
+}
+
+/**
+ * completed: every matched subscriber has a run and no sends are pending.
+ */
+export type BroadcastDetailResponseDtoStatus = typeof BroadcastDetailResponseDtoStatus[keyof typeof BroadcastDetailResponseDtoStatus];
+
+
+export const BroadcastDetailResponseDtoStatus = {
+  pending: 'pending',
+  queued: 'queued',
+  failed: 'failed',
+  paused: 'paused',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export interface BroadcastDetailResponseDto {
+  publicId: string;
+  /** completed: every matched subscriber has a run and no sends are pending. */
+  status: BroadcastDetailResponseDtoStatus;
+  matchedCount: number | null;
+  sendOverHours: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  sentCount: number;
+  failedCount: number;
+  skippedCount: number;
+  pendingCount: number;
+  bouncedCount: number;
+  hardBounceCount: number;
+  softBounceCount: number;
+  successRate: number | null;
+}
+
+/**
  * Matched by publicId, then externalId, then email. If none match and email is set, the subscriber is created with these fields; an existing subscriber isn't changed.
  */
 export type TriggerWorkflowDtoSubscriber = {
@@ -1438,39 +1505,6 @@ export interface ListBroadcastsResponseDto {
 /**
  * completed: every matched subscriber has a run and no sends are pending.
  */
-export type BroadcastDetailResponseDtoStatus = typeof BroadcastDetailResponseDtoStatus[keyof typeof BroadcastDetailResponseDtoStatus];
-
-
-export const BroadcastDetailResponseDtoStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-  completed: 'completed',
-} as const;
-
-export interface BroadcastDetailResponseDto {
-  publicId: string;
-  /** completed: every matched subscriber has a run and no sends are pending. */
-  status: BroadcastDetailResponseDtoStatus;
-  matchedCount: number | null;
-  sendOverHours: number | null;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-  sentCount: number;
-  failedCount: number;
-  skippedCount: number;
-  pendingCount: number;
-  bouncedCount: number;
-  hardBounceCount: number;
-  softBounceCount: number;
-  successRate: number | null;
-}
-
-/**
- * completed: every matched subscriber has a run and no sends are pending.
- */
 export type BroadcastSummaryDtoStatus = typeof BroadcastSummaryDtoStatus[keyof typeof BroadcastSummaryDtoStatus];
 
 
@@ -1952,6 +1986,28 @@ q?: string;
  * Filter by the subscriber's latest email preference (true = opted in, false = opted out)
  */
 emailOptedIn?: 'true' | 'false';
+};
+
+export type ListEnvironmentBroadcastsParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 9007199254740991
+ */
+offset?: number;
+/**
+ * Case-insensitive partial workflow name
+ */
+q?: string;
+/**
+ * Workflow public ID
+ * @minLength 1
+ */
+workflowId?: string;
 };
 
 export type ListWorkflowsParams = {
@@ -3199,6 +3255,92 @@ return cliFetch<unsubscribeResponse>(getUnsubscribeUrl(),
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(unsubscribeBodyDto)
+  }
+);}
+
+
+
+export type listEnvironmentBroadcastsResponse200 = {
+  data: ListEnvironmentBroadcastsResponseDto
+  status: 200
+}
+
+export type listEnvironmentBroadcastsResponseSuccess = (listEnvironmentBroadcastsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listEnvironmentBroadcastsResponse = (listEnvironmentBroadcastsResponseSuccess)
+
+export const getListEnvironmentBroadcastsUrl = (params?: ListEnvironmentBroadcastsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/broadcasts?${stringifiedParams}` : `/broadcasts`
+}
+
+/**
+ * @summary List recent broadcasts across an environment
+ */
+export const listEnvironmentBroadcasts = async (params?: ListEnvironmentBroadcastsParams, options?: Parameters<typeof cliFetch>[1]): Promise<listEnvironmentBroadcastsResponse> => {
+
+  return cliFetch<listEnvironmentBroadcastsResponse>(getListEnvironmentBroadcastsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getBroadcastByIdResponse200 = {
+  data: BroadcastDetailResponseDto
+  status: 200
+}
+
+export type getBroadcastByIdResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getBroadcastByIdResponseSuccess = (getBroadcastByIdResponse200) & {
+  headers: Headers;
+};
+export type getBroadcastByIdResponseError = (getBroadcastByIdResponse404) & {
+  headers: Headers;
+};
+
+export type getBroadcastByIdResponse = (getBroadcastByIdResponseSuccess | getBroadcastByIdResponseError)
+
+export const getGetBroadcastByIdUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}`
+}
+
+/**
+ * @summary Get a broadcast in the current environment
+ */
+export const getBroadcastById = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getBroadcastByIdResponse> => {
+
+  return cliFetch<getBroadcastByIdResponse>(getGetBroadcastByIdUrl(broadcastId),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

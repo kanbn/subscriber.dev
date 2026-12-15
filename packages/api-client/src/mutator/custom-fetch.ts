@@ -9,7 +9,7 @@ export const customFetch = async <T>(
   const baseUrl = env("NEXT_PUBLIC_API_BASE_URL") ?? "";
   const headers = new Headers(options.headers);
   for (const [name, value] of Object.entries(environmentHeaders())) {
-    headers.set(name, value);
+    if (!headers.has(name)) headers.set(name, value);
   }
   const response = await fetch(`${baseUrl}${url}`, { ...options, headers });
   const data = await response.json().catch(() => undefined);

@@ -92,9 +92,9 @@ describe("WorkspacesScreen", () => {
 
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("No workspaces yet");
+      expect(onGetStarted).toHaveBeenCalledOnce();
     });
     expect(lastFrame()).toContain("My Account");
-    expect(onGetStarted).toHaveBeenCalledOnce();
   });
 
   it("doesn't open setup when there are workspaces", async () => {

@@ -370,6 +370,41 @@ export type TagResponse = {
     tag: string;
 };
 
+export type ListEnvironmentBroadcastsResponse = {
+    broadcasts: Array<{
+        publicId: string;
+        /**
+         * completed: every matched subscriber has a run and no sends are pending.
+         */
+        status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
+        matchedCount: number | null;
+        sendOverHours: number | null;
+        createdAt: string;
+        workflowName: string;
+    }>;
+    limit: number;
+    offset: number;
+};
+
+export type BroadcastDetailResponse = {
+    publicId: string;
+    /**
+     * completed: every matched subscriber has a run and no sends are pending.
+     */
+    status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
+    matchedCount: number | null;
+    sendOverHours: number | null;
+    createdAt: string;
+    sentCount: number;
+    failedCount: number;
+    skippedCount: number;
+    pendingCount: number;
+    bouncedCount: number;
+    hardBounceCount: number;
+    softBounceCount: number;
+    successRate: number | null;
+};
+
 export type TriggerWorkflowRequest = {
     /**
      * The workflow key, e.g. "user-signup".
@@ -922,25 +957,6 @@ export type ListBroadcastsResponse = {
     }>;
     limit: number;
     offset: number;
-};
-
-export type BroadcastDetailResponse = {
-    publicId: string;
-    /**
-     * completed: every matched subscriber has a run and no sends are pending.
-     */
-    status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
-    matchedCount: number | null;
-    sendOverHours: number | null;
-    createdAt: string;
-    sentCount: number;
-    failedCount: number;
-    skippedCount: number;
-    pendingCount: number;
-    bouncedCount: number;
-    hardBounceCount: number;
-    softBounceCount: number;
-    successRate: number | null;
 };
 
 export type BroadcastSummary = {
@@ -1666,6 +1682,75 @@ export type DeleteSubscribersBySubscriberIdTagsByTagResponses = {
 };
 
 export type DeleteSubscribersBySubscriberIdTagsByTagResponse = DeleteSubscribersBySubscriberIdTagsByTagResponses[keyof DeleteSubscribersBySubscriberIdTagsByTagResponses];
+
+export type GetBroadcastsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        offset?: number;
+        /**
+         * Case-insensitive partial workflow name
+         */
+        q?: string;
+        /**
+         * Workflow public ID
+         */
+        workflowId?: string;
+    };
+    url: '/broadcasts';
+};
+
+export type GetBroadcastsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetBroadcastsError = GetBroadcastsErrors[keyof GetBroadcastsErrors];
+
+export type GetBroadcastsResponses = {
+    200: ListEnvironmentBroadcastsResponse;
+};
+
+export type GetBroadcastsResponse = GetBroadcastsResponses[keyof GetBroadcastsResponses];
+
+export type GetBroadcastsByBroadcastIdData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}';
+};
+
+export type GetBroadcastsByBroadcastIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found in this environment
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetBroadcastsByBroadcastIdError = GetBroadcastsByBroadcastIdErrors[keyof GetBroadcastsByBroadcastIdErrors];
+
+export type GetBroadcastsByBroadcastIdResponses = {
+    200: BroadcastDetailResponse;
+};
+
+export type GetBroadcastsByBroadcastIdResponse = GetBroadcastsByBroadcastIdResponses[keyof GetBroadcastsByBroadcastIdResponses];
 
 export type PostWorkflowsTriggerData = {
     body: {

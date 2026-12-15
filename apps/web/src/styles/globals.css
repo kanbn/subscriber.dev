@@ -3,6 +3,30 @@
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 
 @theme inline {
+  --color-dark-50: #0e0e10;
+  --color-dark-100: #141416;
+  --color-dark-200: #1a1b1d;
+  --color-dark-300: #202123;
+  --color-dark-400: #27282b;
+  --color-dark-500: #2d2e31;
+  --color-dark-600: #38393d;
+  --color-dark-700: #4d4e53;
+  --color-dark-800: #7c8088;
+  --color-dark-900: #8f939b;
+  --color-dark-950: #d0d6e0;
+  --color-dark-1000: #f7f8f8;
+  --color-light-50: hsl(0deg 0% 98.8%);
+  --color-light-100: hsl(0deg 0% 97.3%);
+  --color-light-200: hsl(0deg 0% 95.3%);
+  --color-light-300: hsl(0deg 0% 92.9%);
+  --color-light-400: hsl(0deg 0% 91%);
+  --color-light-500: hsl(0deg 0% 88.6%);
+  --color-light-600: hsl(0deg 0% 85.9%);
+  --color-light-700: hsl(0deg 0% 78%);
+  --color-light-800: hsl(0deg 0% 44%);
+  --color-light-900: hsl(0deg 0% 44%);
+  --color-light-950: hsl(0deg 0% 35%);
+  --color-light-1000: hsl(0deg 0% 9%);
   --color-background: hsl(var(--background));
   --color-background-50: hsl(var(--background-50));
   --color-foreground: hsl(var(--foreground));
