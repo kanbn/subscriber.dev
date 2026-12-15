@@ -1,3 +1,5 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 
 import type { dbClient } from "@subscriber.dev/db/client";
@@ -376,9 +378,15 @@ describe("listRunsForWorkflow", () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const db = makeMockDb({ findMany });
 
-    await listRunsForWorkflow(db, 1, { limit: 20, offset: 0 });
+    const builder = drizzle.mock();
+    db.select = builder.select.bind(builder);
+    await listRunsForWorkflow(db, 1, { limit: 20, offset: 5 });
 
     const [opts] = findMany.mock.calls[0];
+    const page = new PgDialect().sqlToQuery(opts.where);
+    expect(page.sql).toContain('in (select "id" from "workflow_runs"');
+    expect(page.params).toEqual([1, 20, 5]);
+    expect(opts.offset).toBeUndefined();
     expect(opts.with).toEqual({ steps: true, subscriber: true });
   });
 });
@@ -392,9 +400,15 @@ describe("listRunsForEnvironment", () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const db = makeMockDb({ findMany });
 
-    await listRunsForEnvironment(db, 1, { limit: 20, offset: 0 });
+    const builder = drizzle.mock();
+    db.select = builder.select.bind(builder);
+    await listRunsForEnvironment(db, 1, { limit: 20, offset: 5 });
 
     const [opts] = findMany.mock.calls[0];
+    const page = new PgDialect().sqlToQuery(opts.where);
+    expect(page.sql).toContain('in (select "id" from "workflow_runs"');
+    expect(page.params).toEqual([1, 20, 5]);
+    expect(opts.offset).toBeUndefined();
     expect(opts.with).toEqual({
       steps: true,
       subscriber: true,

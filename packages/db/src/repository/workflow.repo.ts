@@ -84,6 +84,20 @@ export const listStepsForWorkflow = async (
   });
 };
 
+export const listStepsForWorkflows = (db: dbClient, ids: number[]) =>
+  db
+    .select()
+    .from(workflowSteps)
+    .where(inArray(workflowSteps.workflowId, ids))
+    .orderBy(asc(workflowSteps.workflowId), asc(workflowSteps.stepOrder));
+
+export const listTriggersForWorkflows = (db: dbClient, ids: number[]) =>
+  db
+    .select()
+    .from(workflowTriggers)
+    .where(inArray(workflowTriggers.workflowId, ids))
+    .orderBy(asc(workflowTriggers.workflowId), asc(workflowTriggers.id));
+
 export const createWorkflow = async (
   db: dbClient,
   data: {

@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
@@ -281,16 +282,31 @@ export const completeRunIfAllStepsTerminal = async (
   }
 };
 
+// Page the run IDs before the relational query aggregates steps for each run.
+const runPage = (
+  db: dbClient,
+  scope: SQL,
+  opts: { limit: number; offset: number },
+) =>
+  db
+    .select({ id: workflowRuns.id })
+    .from(workflowRuns)
+    .where(scope)
+    .orderBy(desc(workflowRuns.triggeredAt), desc(workflowRuns.id))
+    .limit(opts.limit)
+    .offset(opts.offset);
+
 export const listRunsForWorkflow = async (
   db: dbClient,
   workflowId: number,
   opts: { limit: number; offset: number },
 ) => {
   return await db.query.workflowRuns.findMany({
-    where: eq(workflowRuns.workflowId, workflowId),
-    orderBy: desc(workflowRuns.triggeredAt),
-    limit: opts.limit,
-    offset: opts.offset,
+    where: inArray(
+      workflowRuns.id,
+      runPage(db, eq(workflowRuns.workflowId, workflowId), opts),
+    ),
+    orderBy: [desc(workflowRuns.triggeredAt), desc(workflowRuns.id)],
     with: { steps: true, subscriber: true },
   });
 };
@@ -349,10 +365,11 @@ export const listRunsForEnvironment = async (
   opts: { limit: number; offset: number },
 ) => {
   return await db.query.workflowRuns.findMany({
-    where: eq(workflowRuns.environmentId, environmentId),
-    orderBy: desc(workflowRuns.triggeredAt),
-    limit: opts.limit,
-    offset: opts.offset,
+    where: inArray(
+      workflowRuns.id,
+      runPage(db, eq(workflowRuns.environmentId, environmentId), opts),
+    ),
+    orderBy: [desc(workflowRuns.triggeredAt), desc(workflowRuns.id)],
     with: { steps: true, subscriber: true, workflow: true },
   });
 };

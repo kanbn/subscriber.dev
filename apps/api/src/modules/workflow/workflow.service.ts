@@ -142,6 +142,16 @@ const redactWebhookUrl = (url: string) => {
   }
 };
 
+function groupByWorkflow<T extends { workflowId: number }>(rows: T[]) {
+  const grouped = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.workflowId);
+    if (group) group.push(row);
+    else grouped.set(row.workflowId, [row]);
+  }
+  return grouped;
+}
+
 @Injectable()
 export class WorkflowService {
   constructor(
@@ -563,21 +573,24 @@ export class WorkflowService {
   ) {
     const environmentId = environment.id;
     const rows = await workflowRepo.listWorkflows(db, environmentId, opts);
-    const connectedSources = await this.connectedSources(db, environmentId);
-    const workflows = await Promise.all(
-      rows.map(async (workflow) => {
-        const [steps, triggers] = await Promise.all([
-          workflowRepo.listStepsForWorkflow(db, workflow.id),
-          workflowRepo.listTriggersForWorkflow(db, workflow.id),
-        ]);
-        return this.toWorkflowDto(
-          workflow,
-          steps,
-          triggers,
-          connectedSources,
-          environment.publicId,
-        );
-      }),
+    if (!rows.length)
+      return { workflows: [], limit: opts.limit, offset: opts.offset };
+    const ids = rows.map((workflow) => workflow.id);
+    const [steps, triggers, connectedSources] = await Promise.all([
+      workflowRepo.listStepsForWorkflows(db, ids),
+      workflowRepo.listTriggersForWorkflows(db, ids),
+      this.connectedSources(db, environmentId),
+    ]);
+    const workflowSteps = groupByWorkflow(steps);
+    const workflowTriggers = groupByWorkflow(triggers);
+    const workflows = rows.map((workflow) =>
+      this.toWorkflowDto(
+        workflow,
+        workflowSteps.get(workflow.id) ?? [],
+        workflowTriggers.get(workflow.id) ?? [],
+        connectedSources,
+        environment.publicId,
+      ),
     );
 
     return { workflows, limit: opts.limit, offset: opts.offset };
