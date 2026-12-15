@@ -1,6 +1,5 @@
 import {
   and,
-  asc,
   count,
   desc,
   eq,
@@ -363,7 +362,7 @@ export const listSubscribers = async (
           )
         : undefined,
     ),
-    orderBy: [asc(subscribers.createdAt), asc(subscribers.id)],
+    orderBy: [desc(subscribers.createdAt), desc(subscribers.id)],
     limit: opts.limit,
     offset: opts.offset,
   });

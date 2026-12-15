@@ -1,14 +1,16 @@
 import "reflect-metadata";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import type { Request } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { NestFactory } from "@nestjs/core";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { ZodValidationPipe } from "nestjs-zod";
 import { PostHogInterceptor } from "posthog-node/nestjs";
 
 import { createDrizzleClient } from "@subscriber.dev/db/client";
+import * as requestLogRepo from "@subscriber.dev/db/repository/requestLog.repo";
 
+import type { AuthenticatedRequest } from "./common/interfaces/request.interface.js";
 import { AppModule } from "./app.module.js";
 import { writeOpenApiDocuments } from "./openapi.js";
 import { posthog } from "./posthog.js";
@@ -36,6 +38,36 @@ async function bootstrap() {
     });
   (app as NestExpressApplication).useBodyParser("json", { limit: "8mb" });
   (app as NestExpressApplication).useBodyParser("text");
+
+  app.use(
+    (
+      req: Request & Partial<AuthenticatedRequest>,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      res.once("finish", () => {
+        const endpoint = req.route?.path;
+        // Only the access guard can establish the environment. Store route templates
+        // so request parameters, query strings and credentials stay out of logs.
+        if (
+          !req.environment ||
+          !req.db ||
+          typeof endpoint !== "string" ||
+          endpoint === "/request-logs"
+        )
+          return;
+        void requestLogRepo
+          .record(req.db, {
+            environmentId: req.environment.id,
+            method: req.method,
+            endpoint,
+            status: res.statusCode,
+          })
+          .catch(() => console.error("Failed to record API request log"));
+      });
+      next();
+    },
+  );
 
   app.enableCors({
     origin:

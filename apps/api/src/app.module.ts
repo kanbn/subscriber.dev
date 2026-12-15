@@ -10,6 +10,7 @@ import { EnvironmentKeysModule } from "./modules/environmentKeys/environmentKeys
 import { InboundModule } from "./modules/inbound/inbound.module.js";
 import { IntegrationsModule } from "./modules/integrations/integrations.module.js";
 import { SubscriberMcpModule } from "./modules/mcp/mcp.module.js";
+import { RequestLogsController } from "./modules/requestLogs/requestLogs.controller.js";
 import { SetupModule } from "./modules/setup/setup.module.js";
 import { SubscriberModule } from "./modules/subscriber/subscriber.module.js";
 import { UploadsModule } from "./modules/uploads/uploads.module.js";
@@ -36,7 +37,7 @@ import { throttlerOptions } from "./throttle.js";
     EnvironmentKeysModule,
     SubscriberMcpModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, RequestLogsController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

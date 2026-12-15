@@ -9,3 +9,4 @@ export * from "./inboundEvents.js";
 export * from "./workspaceBilling.js";
 export * from "./oauth.js";
 export * from "./environmentKeys.js";
+export * from "./requestLogs.js";

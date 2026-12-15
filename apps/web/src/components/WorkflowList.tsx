@@ -53,16 +53,13 @@ export function WorkflowList({
             {rows.slice(0, pageSize).map((row) => (
               <tr key={row.publicId} className="border-t">
                 <td className="py-3">
-                  {row.steps.some((step) => step.type === "email") ? (
-                    <Link
-                      href={`/workspaces/${encodeURIComponent(workspace)}/environments/${encodeURIComponent(environment)}/workflows/${encodeURIComponent(row.publicId)}`}
-                      className="underline underline-offset-2"
-                    >
-                      {row.name}
-                    </Link>
-                  ) : (
-                    row.name
-                  )}
+                  <Link
+                    href={`/workspaces/${encodeURIComponent(workspace)}/environments/${encodeURIComponent(environment)}/workflows/${encodeURIComponent(row.publicId)}`}
+                    className="underline underline-offset-2"
+                  >
+                    {row.name}
+                  </Link>
+
                   <div className="text-muted-foreground">
                     <span className="capitalize">{row.type}</span> ·{" "}
                     {row.steps.length}{" "}

@@ -15,17 +15,20 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
 
+import shareAnimation from "~/assets/system-regular-1-share.json";
 import analyticsAnimation from "~/assets/system-regular-10-analytics.json";
 import groupsAnimation from "~/assets/system-regular-96-groups.json";
-import linkAnimation from "~/assets/system-regular-98-link.json";
+import listAnimation from "~/assets/system-regular-171-view-list.json";
 import envelopeAnimation from "~/assets/system-regular-191-mail-envelope-close.json";
 import { AccountMenu } from "~/components/AccountMenu";
+import { ActivityLog } from "~/components/ActivityLog";
 import { DashboardHeader } from "~/components/DashboardHeader";
 import { DashboardLayout } from "~/components/DashboardLayout";
 import { ListSearchHeader } from "~/components/ListSearchHeader";
 import LottieIcon from "~/components/LottieIcon";
 import { monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
+import { PlanUsageCard } from "~/components/PlanUsageCard";
 import { SubscriberList } from "~/components/SubscriberList";
 import { WorkflowList } from "~/components/WorkflowList";
 import { WorkspaceMenu } from "~/components/WorkspaceMenu";
@@ -63,15 +66,19 @@ const WorkflowEditor = dynamic(
   () => import("~/components/editor/WorkflowEditor"),
 );
 
+const shareHover = { ...shareAnimation, ip: 70, op: 145 };
+const listHover = { ...listAnimation, ip: 70, op: 130 };
+
 const menu = [
   { name: "Dashboard", icon: "analytics", animation: chartEntrance },
-  { name: "Workflows", icon: "link", animation: linkAnimation },
+  { name: "Workflows", icon: "share", animation: shareHover },
   { name: "Subscribers", icon: "groups", animation: groupsAnimation },
   {
     name: "Broadcasts",
     icon: "mail-envelope-close",
     animation: envelopeAnimation,
   },
+  { name: "Activity", icon: "view-list", animation: listHover },
 ] as const;
 
 function Workspace({ user, email }: { user: string; email: string }) {
@@ -90,7 +97,10 @@ function Workspace({ user, email }: { user: string; email: string }) {
       ? router.pathname.split("/").pop()
       : router.query.view;
   const section =
-    menu.find((item) => item.name.toLowerCase() === slug)?.name ?? "Dashboard";
+    menu.find(
+      (item) =>
+        item.name.toLowerCase() === (slug === "logs" ? "activity" : slug),
+    )?.name ?? "Dashboard";
   const [animation, replay] = useState({ icon: "", index: 0 });
   const [collapsed, collapse] = useState(
     () =>
@@ -135,11 +145,15 @@ function Workspace({ user, email }: { user: string; email: string }) {
     if (name !== "Dashboard") query.set("view", name.toLowerCase());
     return query.size ? `/dashboard?${query}` : "/dashboard";
   }
-  const sectionUrl = destination(section);
+  const requests =
+    section === "Activity" &&
+    (slug === "logs" || router.query.tab === "requests");
+  const sectionUrl =
+    destination(section) + (requests && environment ? "?tab=requests" : "");
   useEffect(() => {
-    if (router.isReady && !scoped && environment)
+    if (router.isReady && (!scoped || slug === "logs") && environment)
       void router.replace(sectionUrl);
-  }, [router, scoped, environment, sectionUrl]);
+  }, [router, scoped, slug, environment, sectionUrl]);
   return (
     <DashboardLayout
       navigation={(closeSideNav) => (
@@ -211,7 +225,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
                           index: previous.index + 1,
                         }));
                     }}
-                    className={`flex h-[34px] w-full items-center gap-2 rounded-md p-1.5 font-medium hover:bg-light-200 dark:hover:bg-dark-200 ${section === item.name ? "bg-border/60" : ""} ${collapsed ? "md:justify-center" : ""}`}
+                    className={`group flex h-[34px] w-full items-center gap-2 rounded-md p-1.5 font-medium hover:bg-light-200 dark:hover:bg-dark-200 ${section === item.name ? "bg-border/60" : ""} ${collapsed ? "md:justify-center" : ""}`}
                     onClick={closeSideNav}
                   >
                     <span
@@ -234,6 +248,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
                         </span>
                       )}
                     </span>
+
                     <span className={collapsed ? "md:hidden" : ""}>
                       {item.name}
                     </span>
@@ -242,13 +257,20 @@ function Workspace({ user, email }: { user: string; email: string }) {
               ))}
             </ul>
           </div>
-          <AccountMenu
-            email={email}
-            collapsed={collapsed}
-            onSignOut={() => {
-              if (canLeave()) void authClient.signOut();
-            }}
-          />
+          <div>
+            {workspaceId && (
+              <div className={collapsed ? "md:hidden" : undefined}>
+                <PlanUsageCard workspaceId={workspaceId} user={user} />
+              </div>
+            )}
+            <AccountMenu
+              email={email}
+              collapsed={collapsed}
+              onSignOut={() => {
+                if (canLeave()) void authClient.signOut();
+              }}
+            />
+          </div>
         </nav>
       )}
     >
@@ -263,11 +285,21 @@ function Workspace({ user, email }: { user: string; email: string }) {
           <>
             {(!environment ||
               section === "Dashboard" ||
+              section === "Activity" ||
               (section === "Workflows" && !editing)) && (
               <DashboardHeader title={section} />
             )}
             {environment && section === "Subscribers" ? (
               <SubscriberList
+                workspace={workspaceId}
+                key={environment.publicId}
+                environment={environment.publicId}
+                user={user}
+              />
+            ) : environment && section === "Activity" ? (
+              <ActivityLog
+                href={destination("Activity")}
+                requests={requests}
                 key={environment.publicId}
                 environment={environment.publicId}
                 user={user}

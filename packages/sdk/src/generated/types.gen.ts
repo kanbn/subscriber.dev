@@ -4,11 +4,16 @@ export type ClientOptions = {
     baseUrl: 'https://api.subscriber.dev' | (string & {});
 };
 
-export type UserResponse = {
-    publicId: string;
-    name: string | null;
-    email: string;
-    image: string | null;
+export type ListRequestLogsResponse = {
+    logs: Array<{
+        publicId: string;
+        method: string;
+        endpoint: string;
+        status: number;
+        createdAt: string;
+    }>;
+    limit: number;
+    offset: number;
 };
 
 export type ErrorResponse = {
@@ -23,6 +28,13 @@ export type ErrorResponse = {
         message: string;
         code?: string;
     }>;
+};
+
+export type UserResponse = {
+    publicId: string;
+    name: string | null;
+    email: string;
+    image: string | null;
 };
 
 export type UpdateUserRequest = {
@@ -1175,7 +1187,7 @@ export type CreateEnvironmentKeyRequest = {
     /**
      * Pick scopes yourself instead of access.
      */
-    scopes?: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'analytics:read' | 'billing:read'>;
+    scopes?: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
 };
 
 export type CreatedEnvironmentKey = {
@@ -1185,7 +1197,7 @@ export type CreatedEnvironmentKey = {
      * The first characters of the key, to recognise it
      */
     start: string;
-    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'analytics:read' | 'billing:read'>;
+    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
     lastUsedAt: string | null;
     createdAt: string;
     /**
@@ -1202,7 +1214,7 @@ export type ListEnvironmentKeysResponse = {
          * The first characters of the key, to recognise it
          */
         start: string;
-        scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'analytics:read' | 'billing:read'>;
+        scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
         lastUsedAt: string | null;
         createdAt: string;
     }>;
@@ -1212,7 +1224,7 @@ export type CurrentEnvironmentKey = {
     publicId: string;
     name: string;
     start: string;
-    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'analytics:read' | 'billing:read'>;
+    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
     workspaceId: string;
     environment: {
         publicId: string;
@@ -1253,6 +1265,35 @@ export type NotCondition = {
     type: 'not';
     clause: AudienceCondition;
 };
+
+export type GetRequestLogsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/request-logs';
+};
+
+export type GetRequestLogsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetRequestLogsError = GetRequestLogsErrors[keyof GetRequestLogsErrors];
+
+export type GetRequestLogsResponses = {
+    200: ListRequestLogsResponse;
+};
+
+export type GetRequestLogsResponse = GetRequestLogsResponses[keyof GetRequestLogsResponses];
 
 export type GetWorkspacesByWorkspaceIdBillingData = {
     body?: never;

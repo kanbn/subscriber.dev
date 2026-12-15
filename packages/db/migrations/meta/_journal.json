@@ -225,6 +225,13 @@
       "when": 1793966229616,
       "tag": "20261106115709_AddPoweredByToWorkspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797351552775,
+      "tag": "20261215161912_AddRequestLogs",
+      "breakpoints": true
     }
   ]
 }

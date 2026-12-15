@@ -5,7 +5,9 @@ import { DashboardHeader } from "./DashboardHeader";
 export function ListSearchHeader({
   title,
   setSearch,
+  children,
 }: {
+  children?: React.ReactNode;
   title: string;
   setSearch: (value: string) => void;
 }) {
@@ -17,14 +19,17 @@ export function ListSearchHeader({
   }, [input, setSearch]);
   return (
     <DashboardHeader title={title}>
-      <input
-        type="search"
-        aria-label={label}
-        placeholder={label + "…"}
-        value={input}
-        onChange={(event) => setInput(event.target.value)}
-        className="w-48 max-w-[55%] min-w-0 rounded-md border border-border bg-background px-3 py-2 text-xs"
-      />
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <input
+          type="search"
+          aria-label={label}
+          placeholder={label + "…"}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          className="w-48 max-w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-xs"
+        />
+        {children}
+      </div>
     </DashboardHeader>
   );
 }

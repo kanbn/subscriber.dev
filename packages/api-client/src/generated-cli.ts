@@ -6,6 +6,25 @@
  * OpenAPI spec version: 1.0
  */
 import { cliFetch } from './mutator/cli-fetch.js';
+export type ListRequestLogsResponseDtoLogsItem = {
+  publicId: string;
+  method: string;
+  endpoint: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  status: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+};
+
+export interface ListRequestLogsResponseDto {
+  logs: ListRequestLogsResponseDtoLogsItem[];
+  limit: number;
+  offset: number;
+}
+
 export interface UserResponseDto {
   publicId: string;
   name: string | null;
@@ -1835,6 +1854,7 @@ export const CreateEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1870,6 +1890,7 @@ export const CreatedEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1903,6 +1924,7 @@ export const ListEnvironmentKeysResponseDtoKeysItemScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1938,6 +1960,7 @@ export const CurrentEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1956,6 +1979,19 @@ export interface CurrentEnvironmentKeyDto {
   workspaceId: string;
   environment: CurrentEnvironmentKeyDtoEnvironment;
 }
+
+export type ListRequestLogsParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 9007199254740991
+ */
+offset?: number;
+};
 
 export type ListSubscribersParams = {
 /**
@@ -2099,6 +2135,49 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type listRequestLogsResponse200 = {
+  data: ListRequestLogsResponseDto
+  status: 200
+}
+
+export type listRequestLogsResponseSuccess = (listRequestLogsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listRequestLogsResponse = (listRequestLogsResponseSuccess)
+
+export const getListRequestLogsUrl = (params?: ListRequestLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/request-logs?${stringifiedParams}` : `/request-logs`
+}
+
+/**
+ * @summary List completed API requests in the current environment, newest first
+ */
+export const listRequestLogs = async (params?: ListRequestLogsParams, options?: Parameters<typeof cliFetch>[1]): Promise<listRequestLogsResponse> => {
+
+  return cliFetch<listRequestLogsResponse>(getListRequestLogsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
 
 export type getCurrentUserResponse200 = {
   data: UserResponseDto

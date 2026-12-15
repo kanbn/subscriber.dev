@@ -12,6 +12,7 @@ export const ENVIRONMENT_KEY_SCOPES = {
   "integrations:write": "Connect, change and remove integrations",
   "uploads:write": "Upload images for emails",
   "events:read": "List inbound events",
+  "logs:read": "Read API request logs",
   "analytics:read": "Read analytics and the setup checklist",
   "billing:read": "Read the workspace's plan and usage",
 } as const;
