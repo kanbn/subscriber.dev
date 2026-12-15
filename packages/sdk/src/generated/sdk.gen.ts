@@ -1223,7 +1223,7 @@ export class Api extends HeyApiClient {
     get requestLogs(): RequestLogs {
         return this._requestLogs ??= new RequestLogs({ client: this.client });
     }
-
+    
     private _billing?: Billing;
     get billing(): Billing {
         return this._billing ??= new Billing({ client: this.client });
