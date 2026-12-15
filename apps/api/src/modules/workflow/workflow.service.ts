@@ -1038,6 +1038,28 @@ export class WorkflowService {
     return { broadcastId: broadcast.publicId, status: broadcast.status };
   }
 
+  async listEnvironmentBroadcasts(
+    db: dbClient,
+    environmentId: number,
+    opts: { limit: number; offset: number; q?: string; workflowId?: string },
+  ) {
+    const rows = await workflowBroadcastRepo.listEnvironmentBroadcasts(
+      db,
+      environmentId,
+      opts,
+    );
+    return {
+      broadcasts: await Promise.all(
+        rows.map(async ({ broadcast, workflowName }) => ({
+          ...(await this.withCompletedStatus(db, broadcast)),
+          workflowName,
+        })),
+      ),
+      limit: opts.limit,
+      offset: opts.offset,
+    };
+  }
+
   async listBroadcasts(
     db: dbClient,
     environmentId: number,
@@ -1079,6 +1101,16 @@ export class WorkflowService {
       broadcastPublicId,
     );
 
+    return this.broadcastDetail(db, broadcast);
+  }
+
+  async getEnvironmentBroadcast(db: dbClient, environmentId: number, publicId: string) {
+    const broadcast = await workflowBroadcastRepo.getEnvironmentBroadcastByPublicId(db, environmentId, publicId);
+    if (!broadcast) throw new NotFoundException("Broadcast not found");
+    return this.broadcastDetail(db, broadcast);
+  }
+
+  private async broadcastDetail(db: dbClient, broadcast: NonNullable<Awaited<ReturnType<typeof workflowBroadcastRepo.getBroadcastByPublicId>>>) {
     const [counts, bounceBreakdown] = await Promise.all([
       workflowBroadcastRepo.getBroadcastStepCounts(db, broadcast.id),
       workflowBroadcastRepo.getBroadcastBounceBreakdown(db, broadcast.id),

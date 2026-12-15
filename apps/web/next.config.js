@@ -39,6 +39,16 @@ const config = {
     },
   ],
 
+  redirects: async () => [
+    {
+      source:
+        "/workspace/:workspacePublicId/env/:environmentPublicId/subscribers",
+      destination:
+        "/workspaces/:workspacePublicId/environments/:environmentPublicId/subscribers",
+      permanent: true,
+    },
+  ],
+
   rewrites: async () =>
     ["oauth-authorization-server", "openid-configuration"].flatMap(
       (document) => [

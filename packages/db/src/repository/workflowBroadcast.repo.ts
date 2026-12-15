@@ -6,6 +6,7 @@ import {
   workflowBroadcasts,
   workflowRuns,
   workflowRunSteps,
+  workflows,
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
 
@@ -271,6 +272,36 @@ export const getBroadcastByPublicId = async (
     ),
   });
 };
+
+export const getEnvironmentBroadcastByPublicId = (
+  db: dbClient,
+  environmentId: number,
+  publicId: string,
+) => db.query.workflowBroadcasts.findFirst({
+  where: and(eq(workflowBroadcasts.environmentId, environmentId), eq(workflowBroadcasts.publicId, publicId)),
+});
+
+export const listEnvironmentBroadcasts = (
+  db: dbClient,
+  environmentId: number,
+  opts: { limit: number; offset: number; q?: string; workflowId?: string },
+) =>
+  db
+    .select({ broadcast: workflowBroadcasts, workflowName: workflows.name })
+    .from(workflowBroadcasts)
+    .innerJoin(workflows, eq(workflows.id, workflowBroadcasts.workflowId))
+    .where(
+      and(
+        eq(workflowBroadcasts.environmentId, environmentId),
+        opts.workflowId ? eq(workflows.publicId, opts.workflowId) : undefined,
+        opts.q
+          ? sql`strpos(lower(${workflows.name}), lower(${opts.q})) > 0`
+          : undefined,
+      ),
+    )
+    .orderBy(desc(workflowBroadcasts.createdAt), desc(workflowBroadcasts.id))
+    .limit(opts.limit)
+    .offset(opts.offset);
 
 export const listBroadcastsForWorkflow = async (
   db: dbClient,

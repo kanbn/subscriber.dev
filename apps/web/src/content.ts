@@ -21,7 +21,7 @@ export const FAQS: [
 ][] = [
   [
     "is there a web interface?",
-    "Not a dashboard. Everything works through the API, the CLI and TUI, or your AI agent over MCP.",
+    "Yes. The dashboard shows subscribers, broadcasts and workflows, and includes a workflow email editor.",
   ],
   [
     "can I edit emails without code?",

@@ -7,6 +7,7 @@ import { BouncePollProcessor } from "./bouncePoll.processor.js";
 import { BouncesController } from "./bounces.controller.js";
 import { BroadcastDispatchProcessor } from "./broadcastDispatch.processor.js";
 import { BroadcastResumeProcessor } from "./broadcastResume.processor.js";
+import { BroadcastsController } from "./broadcasts.controller.js";
 import { BroadcastSetupProcessor } from "./broadcastSetup.processor.js";
 import { BroadcastStepsProcessor } from "./broadcastSteps.processor.js";
 import { EmailController } from "./email.controller.js";
@@ -37,7 +38,12 @@ import { WorkflowService } from "./workflow.service.js";
       { name: BOUNCE_POLL_QUEUE_NAME },
     ),
   ],
-  controllers: [WorkflowController, BouncesController, EmailController],
+  controllers: [
+    BroadcastsController,
+    WorkflowController,
+    BouncesController,
+    EmailController,
+  ],
   providers: [
     WorkflowService,
     EmailTestService,

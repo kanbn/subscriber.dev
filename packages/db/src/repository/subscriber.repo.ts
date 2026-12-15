@@ -363,7 +363,7 @@ export const listSubscribers = async (
           )
         : undefined,
     ),
-    orderBy: asc(subscribers.createdAt),
+    orderBy: [asc(subscribers.createdAt), asc(subscribers.id)],
     limit: opts.limit,
     offset: opts.offset,
   });

@@ -83,3 +83,18 @@ export class ListBroadcastsResponseDto extends createZodDto(
 export class BroadcastDetailResponseDto extends createZodDto(
   BroadcastDetailResponseSchema,
 ) {}
+
+export class ListEnvironmentBroadcastsQueryDto extends createZodDto(
+  ListBroadcastsQuerySchema.extend({
+    q: z.string().trim().optional(),
+    workflowId: z.string().min(1).optional(),
+  }),
+) {}
+
+export class ListEnvironmentBroadcastsResponseDto extends createZodDto(
+  ListBroadcastsResponseSchema.extend({
+    broadcasts: z.array(
+      BroadcastSummarySchema.extend({ workflowName: z.string() }),
+    ),
+  }),
+) {}
