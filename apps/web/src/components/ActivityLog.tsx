@@ -6,7 +6,9 @@ import {
   useListRequestLogs,
 } from "@subscriber.dev/api-client/hooks";
 
-const pageSize = 10;
+import { TableSkeletonRows } from "~/components/TableSkeletonRows";
+
+const pageSize = 20;
 const pollingIntervalMs = 5_000;
 
 type ActivityProps = { environment: string; user: string };
@@ -48,6 +50,7 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
     {
       request: { headers: { "x-environment-id": environment } },
       query: {
+        enabled: Boolean(environment),
         refetchInterval: offset === 0 ? pollingIntervalMs : false,
         queryKey: ["dashboard", user, environment, "workflow-activity", offset],
       },
@@ -63,13 +66,11 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
             Retry
           </button>
         </p>
-      ) : !runs ? (
-        <p>Loading runs…</p>
-      ) : !runs.length ? (
+      ) : runs?.length === 0 ? (
         <p>No runs yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table aria-busy={!runs} className="w-full text-left text-xs">
             <thead className="text-muted-foreground">
               <tr>
                 {["Workflow", "Subscriber", "Status", "Time"].map((title) => (
@@ -84,26 +85,30 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
               </tr>
             </thead>
             <tbody>
-              {runs.slice(0, pageSize).map((run) => (
-                <tr key={run.publicId} className="border-t">
-                  <td className="py-3 pr-3">{run.workflow.name}</td>
-                  <td className="py-3 pr-3">
-                    {run.subscriber.email ||
-                      run.subscriber.name ||
-                      run.subscriber.externalId ||
-                      run.subscriber.publicId}
-                  </td>
-                  <td className="py-3 pr-3 capitalize">{run.status}</td>
-                  <td className="py-3 pr-3 text-right tabular-nums">
-                    <time dateTime={run.triggeredAt}>
-                      {new Date(run.triggeredAt).toLocaleString(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </time>
-                  </td>
-                </tr>
-              ))}
+              {!runs ? (
+                <TableSkeletonRows columns={4} />
+              ) : (
+                runs.slice(0, pageSize).map((run) => (
+                  <tr key={run.publicId} className="border-t">
+                    <td className="py-3 pr-3">{run.workflow.name}</td>
+                    <td className="py-3 pr-3">
+                      {run.subscriber.email ||
+                        run.subscriber.name ||
+                        run.subscriber.externalId ||
+                        run.subscriber.publicId}
+                    </td>
+                    <td className="py-3 pr-3 capitalize">{run.status}</td>
+                    <td className="py-3 pr-3 text-right tabular-nums">
+                      <time dateTime={run.triggeredAt}>
+                        {new Date(run.triggeredAt).toLocaleString(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </time>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -124,6 +129,7 @@ function Requests({ environment, user }: ActivityProps) {
     {
       request: { headers: { "x-environment-id": environment } },
       query: {
+        enabled: Boolean(environment),
         refetchInterval: offset === 0 ? pollingIntervalMs : false,
         queryKey: ["dashboard", user, environment, "request-logs", offset],
       },
@@ -140,13 +146,11 @@ function Requests({ environment, user }: ActivityProps) {
             Retry
           </button>
         </p>
-      ) : !logs ? (
-        <p>Loading activity…</p>
-      ) : logs.length === 0 ? (
+      ) : logs?.length === 0 ? (
         <p>{offset ? "No more requests." : "No API requests yet."}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table aria-busy={!logs} className="w-full text-left text-xs">
             <caption className="sr-only">API requests, newest first</caption>
             <thead className="text-muted-foreground">
               <tr>
@@ -169,27 +173,31 @@ function Requests({ environment, user }: ActivityProps) {
               </tr>
             </thead>
             <tbody>
-              {logs.slice(0, pageSize).map((log) => (
-                <tr key={log.publicId} className="border-t">
-                  <td className="py-3 pr-3 font-medium">{log.method}</td>
-                  <td className="py-3 pr-3 break-all">
-                    <code>{log.endpoint}</code>
-                  </td>
-                  <td
-                    className={`py-3 pr-3 tabular-nums ${log.status >= 400 ? "text-amber-700 dark:text-amber-400" : ""}`}
-                  >
-                    {log.status}
-                  </td>
-                  <td className="py-3 text-right tabular-nums">
-                    <time dateTime={log.createdAt}>
-                      {new Date(log.createdAt).toLocaleString(undefined, {
-                        dateStyle: "medium",
-                        timeStyle: "medium",
-                      })}
-                    </time>
-                  </td>
-                </tr>
-              ))}
+              {!logs ? (
+                <TableSkeletonRows columns={4} />
+              ) : (
+                logs.slice(0, pageSize).map((log) => (
+                  <tr key={log.publicId} className="border-t">
+                    <td className="py-3 pr-3 font-medium">{log.method}</td>
+                    <td className="py-3 pr-3 break-all">
+                      <code>{log.endpoint}</code>
+                    </td>
+                    <td
+                      className={`py-3 pr-3 tabular-nums ${log.status >= 400 ? "text-amber-700 dark:text-amber-400" : ""}`}
+                    >
+                      {log.status}
+                    </td>
+                    <td className="py-3 text-right tabular-nums">
+                      <time dateTime={log.createdAt}>
+                        {new Date(log.createdAt).toLocaleString(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "medium",
+                        })}
+                      </time>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
