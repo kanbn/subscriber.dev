@@ -1,0 +1,236 @@
+import Link from "next/link";
+import { useState } from "react";
+
+import {
+  useListEnvironmentRuns,
+  useListRequestLogs,
+} from "@subscriber.dev/api-client/hooks";
+
+const pageSize = 10;
+const pollingIntervalMs = 5_000;
+
+type ActivityProps = { environment: string; user: string };
+
+export function ActivityLog({
+  href,
+  requests,
+  ...props
+}: ActivityProps & { href: string; requests: boolean }) {
+  return (
+    <>
+      <nav
+        aria-label="Activity views"
+        className="mb-5 flex gap-5 border-b text-xs"
+      >
+        {["Workflows", "Requests"].map((label) => {
+          const active = requests === (label === "Requests");
+          return (
+            <Link
+              key={label}
+              href={label === "Requests" ? href + "?tab=requests" : href}
+              aria-current={active ? "page" : undefined}
+              className={`border-b-2 pb-2 ${active ? "border-current font-medium" : "border-transparent text-muted-foreground"}`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      {requests ? <Requests {...props} /> : <WorkflowActivity {...props} />}
+    </>
+  );
+}
+
+function WorkflowActivity({ environment, user }: ActivityProps) {
+  const [offset, setOffset] = useState(0);
+  const query = useListEnvironmentRuns(
+    { limit: pageSize + 1, offset },
+    {
+      request: { headers: { "x-environment-id": environment } },
+      query: {
+        refetchInterval: offset === 0 ? pollingIntervalMs : false,
+        queryKey: ["dashboard", user, environment, "workflow-activity", offset],
+      },
+    },
+  );
+  const runs = query.data?.status === 200 ? query.data.data.runs : undefined;
+  return (
+    <section aria-label="Workflow runs">
+      {query.isError ? (
+        <p>
+          Couldn’t load runs.{" "}
+          <button className="underline" onClick={() => void query.refetch()}>
+            Retry
+          </button>
+        </p>
+      ) : !runs ? (
+        <p>Loading runs…</p>
+      ) : !runs.length ? (
+        <p>No runs yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-muted-foreground">
+              <tr>
+                {["Workflow", "Subscriber", "Status", "Time"].map((title) => (
+                  <th
+                    key={title}
+                    scope="col"
+                    className="pr-3 pb-2 font-medium last:text-right"
+                  >
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {runs.slice(0, pageSize).map((run) => (
+                <tr key={run.publicId} className="border-t">
+                  <td className="py-3 pr-3">{run.workflow.name}</td>
+                  <td className="py-3 pr-3">
+                    {run.subscriber.email ||
+                      run.subscriber.name ||
+                      run.subscriber.externalId ||
+                      run.subscriber.publicId}
+                  </td>
+                  <td className="py-3 pr-3 capitalize">{run.status}</td>
+                  <td className="py-3 pr-3 text-right tabular-nums">
+                    <time dateTime={run.triggeredAt}>
+                      {new Date(run.triggeredAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pagination
+        offset={offset}
+        setOffset={setOffset}
+        hasNext={(runs?.length ?? 0) > pageSize}
+      />
+    </section>
+  );
+}
+
+function Requests({ environment, user }: ActivityProps) {
+  const [offset, setOffset] = useState(0);
+  const query = useListRequestLogs(
+    { limit: pageSize + 1, offset },
+    {
+      request: { headers: { "x-environment-id": environment } },
+      query: {
+        refetchInterval: offset === 0 ? pollingIntervalMs : false,
+        queryKey: ["dashboard", user, environment, "request-logs", offset],
+      },
+    },
+  );
+  const logs = query.data?.status === 200 ? query.data.data.logs : undefined;
+
+  return (
+    <section aria-label="API request logs" className="pb-8">
+      {query.isError ? (
+        <p>
+          Couldn’t load activity.{" "}
+          <button className="underline" onClick={() => void query.refetch()}>
+            Retry
+          </button>
+        </p>
+      ) : !logs ? (
+        <p>Loading activity…</p>
+      ) : logs.length === 0 ? (
+        <p>{offset ? "No more requests." : "No API requests yet."}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <caption className="sr-only">API requests, newest first</caption>
+            <thead className="text-muted-foreground">
+              <tr>
+                <th scope="col" className="pr-3 pb-2 font-medium">
+                  Method
+                </th>
+                <th scope="col" className="pr-3 pb-2 font-medium">
+                  Endpoint
+                </th>
+                <th scope="col" className="pr-3 pb-2 font-medium">
+                  Status
+                </th>
+                <th
+                  scope="col"
+                  aria-sort="descending"
+                  className="pb-2 text-right font-medium"
+                >
+                  Time
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.slice(0, pageSize).map((log) => (
+                <tr key={log.publicId} className="border-t">
+                  <td className="py-3 pr-3 font-medium">{log.method}</td>
+                  <td className="py-3 pr-3 break-all">
+                    <code>{log.endpoint}</code>
+                  </td>
+                  <td
+                    className={`py-3 pr-3 tabular-nums ${log.status >= 400 ? "text-amber-700 dark:text-amber-400" : ""}`}
+                  >
+                    {log.status}
+                  </td>
+                  <td className="py-3 text-right tabular-nums">
+                    <time dateTime={log.createdAt}>
+                      {new Date(log.createdAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "medium",
+                      })}
+                    </time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pagination
+        offset={offset}
+        setOffset={setOffset}
+        hasNext={(logs?.length ?? 0) > pageSize}
+      />
+    </section>
+  );
+}
+
+function Pagination({
+  offset,
+  setOffset,
+  hasNext,
+}: {
+  offset: number;
+  setOffset: (value: number) => void;
+  hasNext: boolean;
+}) {
+  if (!offset && !hasNext) return null;
+  return (
+    <nav aria-label="Activity pages" className="mt-4 flex gap-4 text-xs">
+      {offset > 0 && (
+        <button
+          className="underline"
+          onClick={() => setOffset(offset - pageSize)}
+        >
+          Previous
+        </button>
+      )}
+      {hasNext && (
+        <button
+          className="underline"
+          onClick={() => setOffset(offset + pageSize)}
+        >
+          Next
+        </button>
+      )}
+    </nav>
+  );
+}

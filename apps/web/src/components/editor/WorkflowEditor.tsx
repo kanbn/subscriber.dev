@@ -30,6 +30,7 @@ import { EmailEditor } from "~/components/editor/EmailEditor";
 import { canEditVisually } from "~/components/editor/html";
 import { Comment, monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
+import { RecentWorkflowRuns } from "../RecentWorkflowRuns";
 
 type Workflow = ListWorkflowsResponseDtoWorkflowsItem;
 type Step = ListWorkflowsResponseDtoWorkflowsItemStepsItem;
@@ -130,6 +131,10 @@ export default function WorkflowEditor({
           <Message>
             ✕ this environment doesn&apos;t exist, or you can&apos;t see it.
           </Message>
+        ) : workflow && scoped && !step ? (
+          <header>
+            <h1 className="text-base font-bold">{workflow.name}</h1>
+          </header>
         ) : !workflow || !step ? (
           <Message>
             ✕ no emails here yet. ask your agent to create a workflow, then open
@@ -145,6 +150,13 @@ export default function WorkflowEditor({
             steps={steps}
             step={step}
             userEmail={session.user.email}
+          />
+        )}
+        {scoped && workflow && session && (
+          <RecentWorkflowRuns
+            workflowId={workflow.publicId}
+            environment={environmentId}
+            user={session.user.id}
           />
         )}
       </section>

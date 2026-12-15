@@ -1,28 +1,67 @@
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { TbDots, TbEdit, TbTrash } from "react-icons/tb";
+import { twMerge } from "tailwind-merge";
 
 import { useListSubscribers } from "@subscriber.dev/api-client/hooks";
 
+import type { SubscriberAction } from "./SubscriberDialog";
 import { ListSearchHeader } from "./ListSearchHeader";
+import { menuContentClass, menuItemClass } from "./menuStyles";
+import { SubscriberDialog } from "./SubscriberDialog";
 
 const pageSize = 25;
 
 export function SubscriberList({
   environment,
   user,
+  workspace,
 }: {
   environment: string;
   user: string;
+  workspace: string;
 }) {
   const [search, setSearch] = useState("");
+  const [action, setAction] = useState<SubscriberAction | null>(null);
+  const cache = useQueryClient();
   return (
     <>
-      <ListSearchHeader title="Subscribers" setSearch={setSearch} />
+      <ListSearchHeader title="Subscribers" setSearch={setSearch}>
+        <button
+          className="shrink-0 rounded-md border px-3 py-2 text-xs"
+          onClick={() => setAction({ kind: "add" })}
+        >
+          Add subscriber
+        </button>
+      </ListSearchHeader>
       <SubscriberResults
         key={search}
         environment={environment}
         user={user}
+        onAction={setAction}
         search={search}
       />
+      {action && (
+        <SubscriberDialog
+          action={action}
+          environment={environment}
+          onClose={() => setAction(null)}
+          onSaved={async () => {
+            await Promise.all(
+              [
+                [environment, "subscribers"],
+                [environment, "analytics"],
+                [workspace, "billing"],
+              ].map((parts) =>
+                cache.invalidateQueries({
+                  queryKey: ["dashboard", user, ...parts],
+                }),
+              ),
+            );
+          }}
+        />
+      )}
     </>
   );
 }
@@ -31,10 +70,12 @@ function SubscriberResults({
   environment,
   user,
   search,
+  onAction,
 }: {
   environment: string;
   user: string;
   search: string;
+  onAction: (action: SubscriberAction) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const result = useListSubscribers(
@@ -68,20 +109,21 @@ function SubscriberResults({
     <>
       {rows.length ? (
         <table className="w-full text-left text-xs">
-          <caption className="sr-only">
-            Subscribers, earliest added first
-          </caption>
+          <caption className="sr-only">Subscribers, newest first</caption>
           <thead className="text-muted-foreground">
             <tr>
-              <th scope="col" className="pb-2 font-medium">
+              <th scope="col" className="pb-2 pl-3 font-medium">
                 Subscriber
               </th>
               <th
                 scope="col"
-                aria-sort="ascending"
+                aria-sort="descending"
                 className="pb-2 pl-4 text-right font-medium"
               >
                 Date added
+              </th>
+              <th scope="col" className="pr-3">
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -92,9 +134,21 @@ function SubscriberResults({
                 [row.firstName, row.lastName].filter(Boolean).join(" ");
               const contact = row.email ?? row.phone ?? row.externalId;
               return (
-                <tr key={row.publicId} className="border-t">
-                  <td className="py-3 break-all">
-                    {name || (contact ?? row.publicId)}
+                <tr
+                  key={row.publicId}
+                  className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
+                >
+                  <td className="py-3 pl-3 break-all">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${name || contact || row.publicId}`}
+                      onClick={() =>
+                        onAction({ kind: "edit", subscriber: row })
+                      }
+                      className="cursor-pointer text-left after:absolute after:inset-0"
+                    >
+                      {name || (contact ?? row.publicId)}
+                    </button>
                     {name && contact && (
                       <div className="text-muted-foreground">{contact}</div>
                     )}
@@ -106,6 +160,42 @@ function SubscriberResults({
                         timeStyle: "short",
                       })}
                     </time>
+                  </td>
+                  <td className="px-3 text-right">
+                    <Menu>
+                      <MenuButton
+                        aria-label={`Actions for ${contact || name || row.publicId}`}
+                        className="relative z-10 inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
+                      >
+                        <TbDots size={16} aria-hidden="true" />
+                      </MenuButton>
+                      <MenuItems
+                        anchor="bottom end"
+                        className={twMerge(
+                          menuContentClass,
+                          "w-40 [--anchor-gap:4px]",
+                        )}
+                      >
+                        {(["edit", "delete"] as const).map((kind) => (
+                          <MenuItem key={kind}>
+                            <button
+                              type="button"
+                              className={twMerge(menuItemClass, "text-[13px]")}
+                              onClick={() =>
+                                onAction({ kind, subscriber: row })
+                              }
+                            >
+                              {kind === "edit" ? (
+                                <TbEdit size={14} aria-hidden="true" />
+                              ) : (
+                                <TbTrash size={14} aria-hidden="true" />
+                              )}
+                              {kind === "edit" ? "Edit" : "Delete"}
+                            </button>
+                          </MenuItem>
+                        ))}
+                      </MenuItems>
+                    </Menu>
                   </td>
                 </tr>
               );

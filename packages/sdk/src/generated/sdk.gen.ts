@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { buildClientParams, type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client/index.js';
-import type { AudienceCondition, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses, GetWorkflowsByWorkflowIdBroadcastsErrors, GetWorkflowsByWorkflowIdBroadcastsResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdBroadcastErrors, PostWorkflowsByWorkflowIdBroadcastPreviewErrors, PostWorkflowsByWorkflowIdBroadcastPreviewResponses, PostWorkflowsByWorkflowIdBroadcastResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
+import type { AudienceCondition, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses, GetWorkflowsByWorkflowIdBroadcastsErrors, GetWorkflowsByWorkflowIdBroadcastsResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdBroadcastErrors, PostWorkflowsByWorkflowIdBroadcastPreviewErrors, PostWorkflowsByWorkflowIdBroadcastPreviewResponses, PostWorkflowsByWorkflowIdBroadcastResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -43,6 +43,24 @@ class HeyApiRegistry<T> {
     
     set(value: T, key?: string): void {
         this.instances.set(key ?? this.defaultKey, value);
+    }
+}
+
+export class RequestLogs extends HeyApiClient {
+    /**
+     * List completed API requests in the current environment, newest first
+     */
+    public list<ThrowOnError extends boolean = true>(parameters?: {
+        limit?: number;
+        offset?: number;
+    }, options?: Options<never, ThrowOnError>): RequestResult<GetRequestLogsResponses, GetRequestLogsErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'query', key: 'limit' }, { in: 'query', key: 'offset' }] }]);
+        return (options?.client ?? this.client).get<GetRequestLogsResponses, GetRequestLogsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/request-logs',
+            ...options,
+            ...params
+        });
     }
 }
 
@@ -1199,6 +1217,11 @@ export class Api extends HeyApiClient {
     }) {
         super(args);
         Api.__registry.set(this, args?.key);
+    }
+    
+    private _requestLogs?: RequestLogs;
+    get requestLogs(): RequestLogs {
+        return this._requestLogs ??= new RequestLogs({ client: this.client });
     }
     
     private _billing?: Billing;

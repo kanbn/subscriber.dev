@@ -197,3 +197,12 @@
   color: #a1a1aa;
   pointer-events: none;
 }
+
+@keyframes subscriber-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

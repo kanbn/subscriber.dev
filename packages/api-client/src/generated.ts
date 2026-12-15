@@ -25,6 +25,25 @@ import type {
 } from '@tanstack/react-query';
 
 import { customFetch } from './mutator/custom-fetch';
+export type ListRequestLogsResponseDtoLogsItem = {
+  publicId: string;
+  method: string;
+  endpoint: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  status: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+};
+
+export interface ListRequestLogsResponseDto {
+  logs: ListRequestLogsResponseDtoLogsItem[];
+  limit: number;
+  offset: number;
+}
+
 export interface UserResponseDto {
   publicId: string;
   name: string | null;
@@ -1854,6 +1873,7 @@ export const CreateEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1889,6 +1909,7 @@ export const CreatedEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1922,6 +1943,7 @@ export const ListEnvironmentKeysResponseDtoKeysItemScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1957,6 +1979,7 @@ export const CurrentEnvironmentKeyDtoScopesItem = {
   'integrations:write': 'integrations:write',
   'uploads:write': 'uploads:write',
   'events:read': 'events:read',
+  'logs:read': 'logs:read',
   'analytics:read': 'analytics:read',
   'billing:read': 'billing:read',
 } as const;
@@ -1975,6 +1998,19 @@ export interface CurrentEnvironmentKeyDto {
   workspaceId: string;
   environment: CurrentEnvironmentKeyDtoEnvironment;
 }
+
+export type ListRequestLogsParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 9007199254740991
+ */
+offset?: number;
+};
 
 export type ListSubscribersParams = {
 /**
@@ -2137,6 +2173,127 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type listRequestLogsResponse200 = {
+  data: ListRequestLogsResponseDto
+  status: 200
+}
+
+export type listRequestLogsResponseSuccess = (listRequestLogsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listRequestLogsResponse = (listRequestLogsResponseSuccess)
+
+export const getListRequestLogsUrl = (params?: ListRequestLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/request-logs?${stringifiedParams}` : `/request-logs`
+}
+
+/**
+ * @summary List completed API requests in the current environment, newest first
+ */
+export const listRequestLogs = async (params?: ListRequestLogsParams, options?: Parameters<typeof customFetch>[1]): Promise<listRequestLogsResponse> => {
+
+  return customFetch<listRequestLogsResponse>(getListRequestLogsUrl(params),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRequestLogsQueryKey = (params?: ListRequestLogsParams,) => {
+    return [
+    `/request-logs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRequestLogsQueryOptions = <TData = Awaited<ReturnType<typeof listRequestLogs>>, TError = unknown>(params?: ListRequestLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRequestLogsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRequestLogs>>> = ({ signal }) => listRequestLogs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRequestLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listRequestLogs>>>
+export type ListRequestLogsQueryError = unknown
+
+
+export function useListRequestLogs<TData = Awaited<ReturnType<typeof listRequestLogs>>, TError = unknown>(
+ params: undefined |  ListRequestLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRequestLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listRequestLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRequestLogs<TData = Awaited<ReturnType<typeof listRequestLogs>>, TError = unknown>(
+ params?: ListRequestLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRequestLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listRequestLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRequestLogs<TData = Awaited<ReturnType<typeof listRequestLogs>>, TError = unknown>(
+ params?: ListRequestLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List completed API requests in the current environment, newest first
+ */
+
+export function useListRequestLogs<TData = Awaited<ReturnType<typeof listRequestLogs>>, TError = unknown>(
+ params?: ListRequestLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRequestLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRequestLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type getCurrentUserResponse200 = {
   data: UserResponseDto
