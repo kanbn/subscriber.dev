@@ -30,6 +30,7 @@ import { EmailEditor } from "~/components/editor/EmailEditor";
 import { canEditVisually } from "~/components/editor/html";
 import { Comment, monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
+import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
 import { RecentWorkflowRuns } from "../RecentWorkflowRuns";
 
 type Workflow = ListWorkflowsResponseDtoWorkflowsItem;
@@ -126,7 +127,7 @@ export default function WorkflowEditor({
         }
       >
         {!session || activeQuery.isPending ? (
-          <p>Loading editor…</p>
+          <WorkflowEditorSkeleton />
         ) : activeQuery.isError ? (
           <Message>
             ✕ this environment doesn&apos;t exist, or you can&apos;t see it.

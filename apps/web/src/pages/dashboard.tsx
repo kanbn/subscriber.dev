@@ -30,6 +30,8 @@ import { monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
 import { PlanUsageCard } from "~/components/PlanUsageCard";
 import { SubscriberList } from "~/components/SubscriberList";
+import { TableSkeletonRows } from "~/components/TableSkeletonRows";
+import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
 import { WorkflowList } from "~/components/WorkflowList";
 import { WorkspaceMenu } from "~/components/WorkspaceMenu";
 
@@ -49,21 +51,18 @@ export default function Dashboard() {
   return (
     <div style={{ fontFamily: monoStack }}>
       <PageHead title="Dashboard · subscriber.dev" />
-      {session ? (
-        <Workspace
-          key={session.user.id}
-          user={session.user.id}
-          email={session.user.email}
-        />
-      ) : (
-        <p className="p-5">Loading account…</p>
-      )}
+      <Workspace
+        key={session?.user.id ?? "loading"}
+        user={session?.user.id ?? ""}
+        email={session?.user.email ?? ""}
+      />
     </div>
   );
 }
 
 const WorkflowEditor = dynamic(
   () => import("~/components/editor/WorkflowEditor"),
+  { loading: () => <WorkflowEditorSkeleton /> },
 );
 
 const shareHover = { ...shareAnimation, ip: 70, op: 145 };
@@ -90,7 +89,9 @@ function Workspace({ user, email }: { user: string; email: string }) {
     if (!canLeave()) event.preventDefault();
   };
   const scoped = router.pathname !== "/dashboard";
-  const editing = typeof router.query.workflowId === "string";
+  const editing =
+    router.pathname.endsWith("/[workflowId]") ||
+    typeof router.query.workflowId === "string";
   const slug = editing
     ? "workflows"
     : scoped
@@ -112,7 +113,10 @@ function Workspace({ user, email }: { user: string; email: string }) {
     localStorage.setItem("subscriber.sidebar-collapsed", String(!collapsed));
   };
   const result = useGetWorkspaces({
-    query: { queryKey: ["dashboard", user, "workspaces"] },
+    query: {
+      enabled: Boolean(user),
+      queryKey: ["dashboard", user, "workspaces"],
+    },
   });
   const items = result.data?.status === 200 ? result.data.data : [];
   const workspace = router.query.workspacePublicId
@@ -132,6 +136,13 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const environment = router.query.environmentPublicId
     ? choices.find((item) => item.publicId === router.query.environmentPublicId)
     : choices[0];
+  const contextPending =
+    result.isPending || (Boolean(workspace) && environments.isPending);
+  const envId = environment?.publicId ?? "";
+  const viewKey =
+    typeof router.query.environmentPublicId === "string"
+      ? router.query.environmentPublicId
+      : envId;
   function destination(
     name: (typeof menu)[number]["name"],
     envId = environment?.publicId,
@@ -257,19 +268,28 @@ function Workspace({ user, email }: { user: string; email: string }) {
               ))}
             </ul>
           </div>
-          <div>
-            {workspaceId && (
+          <div className="flex flex-col">
+            {(workspaceId || result.isPending) && (
               <div className={collapsed ? "md:hidden" : undefined}>
                 <PlanUsageCard workspaceId={workspaceId} user={user} />
               </div>
             )}
-            <AccountMenu
-              email={email}
-              collapsed={collapsed}
-              onSignOut={() => {
-                if (canLeave()) void authClient.signOut();
-              }}
-            />
+            {!user ? (
+              <div
+                aria-label="Loading account"
+                className="p-1.5"
+              >
+                <div className="h-6 w-3/4 rounded bg-border motion-safe:animate-pulse" />
+              </div>
+            ) : (
+              <AccountMenu
+                email={email}
+                collapsed={collapsed}
+                onSignOut={() => {
+                  if (canLeave()) void authClient.signOut();
+                }}
+              />
+            )}
           </div>
         </nav>
       )}
@@ -281,48 +301,51 @@ function Workspace({ user, email }: { user: string; email: string }) {
             : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-28 md:py-12"
         }
       >
-        {workspace ? (
+        {workspace || contextPending ? (
           <>
-            {(!environment ||
+            {((!environment && !contextPending) ||
               section === "Dashboard" ||
               section === "Activity" ||
               (section === "Workflows" && !editing)) && (
               <DashboardHeader title={section} />
             )}
-            {environment && section === "Subscribers" ? (
-              <SubscriberList
-                workspace={workspaceId}
-                key={environment.publicId}
-                environment={environment.publicId}
-                user={user}
-              />
-            ) : environment && section === "Activity" ? (
-              <ActivityLog
-                href={destination("Activity")}
-                requests={requests}
-                key={environment.publicId}
-                environment={environment.publicId}
-                user={user}
-              />
-            ) : environment && editing ? (
-              <WorkflowEditor
-                key={environment.publicId}
-                onDirtyChange={setEditorDirty}
-              />
-            ) : environment && section === "Workflows" ? (
-              <WorkflowList
-                workspace={workspaceId}
-                key={environment.publicId}
-                environment={environment.publicId}
-                user={user}
-              />
-            ) : environment ? (
-              <Overview
-                key={environment.publicId}
-                environment={environment.publicId}
-                section={section}
-                user={user}
-              />
+            {environment || contextPending ? (
+              editing ? (
+                environment ? (
+                  <WorkflowEditor key={envId} onDirtyChange={setEditorDirty} />
+                ) : (
+                  <WorkflowEditorSkeleton />
+                )
+              ) : section === "Subscribers" ? (
+                <SubscriberList
+                  key={viewKey}
+                  workspace={workspaceId}
+                  environment={envId}
+                  user={user}
+                />
+              ) : section === "Activity" ? (
+                <ActivityLog
+                  key={viewKey}
+                  href={destination("Activity")}
+                  requests={requests}
+                  environment={envId}
+                  user={user}
+                />
+              ) : section === "Workflows" ? (
+                <WorkflowList
+                  key={viewKey}
+                  workspace={workspaceId}
+                  environment={envId}
+                  user={user}
+                />
+              ) : (
+                <Overview
+                  key={viewKey}
+                  environment={envId}
+                  section={section}
+                  user={user}
+                />
+              )
             ) : (
               <p>
                 {environments.isError
@@ -338,15 +361,17 @@ function Workspace({ user, email }: { user: string; email: string }) {
         ) : (
           <>
             <h1 className="mb-6 font-bold tracking-tight">{section}</h1>
-            <p>
-              {result.isError
-                ? "Couldn’t load your workspaces."
-                : result.isPending
-                  ? "Loading workspaces…"
-                  : router.query.workspacePublicId
-                    ? "Workspace unavailable."
-                    : "Create a workspace from the CLI to get started."}
-            </p>
+            {
+              <p>
+                {result.isError
+                  ? "Couldn’t load your workspaces."
+                  : result.isPending
+                    ? "Loading workspaces…"
+                    : router.query.workspacePublicId
+                      ? "Workspace unavailable."
+                      : "Create a workspace from the CLI to get started."}
+              </p>
+            }
           </>
         )}
       </div>
@@ -370,7 +395,7 @@ function Overview({
     {
       request,
       query: {
-        enabled: section === "Dashboard",
+        enabled: Boolean(environment) && section === "Dashboard",
         queryKey: [...scope, "analytics", 30],
       },
     },
@@ -379,37 +404,47 @@ function Overview({
     analytics.data?.status === 200
       ? analytics.data.data.subscribers
       : undefined;
-  if (section === "Dashboard")
-    return (
-      <section aria-label="Subscriber counts">
-        {counts ? (
-          <dl className="3xl:grid-cols-4 grid h-fit w-full grid-cols-1 gap-3 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
-            {Object.entries({
-              "Total subscribers": counts.total,
-              "New in 30 days": counts.newInPeriod,
-              "Opted out": counts.optedOut,
-            }).map(([label, value]) => (
-              <div
-                key={label}
-                className="group relative flex h-[92px] w-full flex-col justify-between rounded-lg p-4 ring-1 ring-light-400 transition-colors ring-inset hover:bg-light-200 dark:ring-dark-300 dark:hover:bg-dark-100"
-              >
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
-                  {value.toLocaleString()}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p>
-            {analytics.isError
-              ? "Couldn’t load subscriber counts."
-              : "Loading subscriber counts…"}
-          </p>
-        )}
-      </section>
-    );
+  if (section === "Dashboard") {
+    if (!counts && analytics.isError)
+      return <p>Couldn’t load subscriber counts.</p>;
+    return <SubscriberCountCards counts={counts} />;
+  }
   return <BroadcastList environment={environment} user={user} />;
+}
+
+function SubscriberCountCards({
+  counts,
+}: {
+  counts?: { total: number; newInPeriod: number; optedOut: number };
+}) {
+  return (
+    <section aria-label="Subscriber counts" aria-busy={!counts}>
+      <dl className="3xl:grid-cols-4 grid h-fit w-full grid-cols-1 gap-3 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
+        {Object.entries({
+          "Total subscribers": counts?.total,
+          "New in 30 days": counts?.newInPeriod,
+          "Opted out": counts?.optedOut,
+        }).map(([label, value]) => (
+          <div
+            key={label}
+            className="group relative flex h-[92px] w-full flex-col justify-between rounded-lg p-4 ring-1 ring-light-400 transition-colors ring-inset hover:bg-light-200 dark:ring-dark-300 dark:hover:bg-dark-100"
+          >
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums">
+              {value === undefined ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-5 w-14 rounded-xs bg-border align-middle motion-safe:animate-pulse"
+                />
+              ) : (
+                value.toLocaleString()
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
 function BroadcastList({
@@ -449,6 +484,7 @@ function BroadcastResults({
     {
       request: { headers: { "x-environment-id": environment } },
       query: {
+        enabled: Boolean(environment),
         queryKey: [
           "dashboard",
           user,
@@ -469,12 +505,12 @@ function BroadcastResults({
         </button>
       </p>
     );
-  if (result.data?.status !== 200) return <p>Loading broadcasts…</p>;
-  const rows = result.data.data.broadcasts;
+  const rows =
+    result.data?.status === 200 ? result.data.data.broadcasts : undefined;
   return (
     <>
-      {rows.length ? (
-        <table className="w-full text-left text-xs">
+      {!rows || rows.length ? (
+        <table aria-busy={!rows} className="w-full text-left text-xs">
           <caption className="sr-only">Recent broadcasts, newest first</caption>
           <thead className="text-muted-foreground">
             <tr>
@@ -491,27 +527,31 @@ function BroadcastResults({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, pageSize).map((row) => (
-              <tr key={row.publicId} className="border-t">
-                <td className="py-3 break-words">
-                  {row.workflowName}
-                  <div className="text-muted-foreground">
-                    <span className="capitalize">{row.status}</span> ·{" "}
-                    {row.matchedCount === null
-                      ? "Audience pending"
-                      : `${row.matchedCount.toLocaleString()} matched`}
-                  </div>
-                </td>
-                <td className="py-3 pl-4 text-right">
-                  <time dateTime={row.createdAt}>
-                    {new Date(row.createdAt).toLocaleString(undefined, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </time>
-                </td>
-              </tr>
-            ))}
+            {!rows ? (
+              <TableSkeletonRows columns={2} twoLines />
+            ) : (
+              rows.slice(0, pageSize).map((row) => (
+                <tr key={row.publicId} className="border-t">
+                  <td className="py-3 break-words">
+                    {row.workflowName}
+                    <div className="text-muted-foreground">
+                      <span className="capitalize">{row.status}</span> ·{" "}
+                      {row.matchedCount === null
+                        ? "Audience pending"
+                        : `${row.matchedCount.toLocaleString()} matched`}
+                    </div>
+                  </td>
+                  <td className="py-3 pl-4 text-right">
+                    <time dateTime={row.createdAt}>
+                      {new Date(row.createdAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       ) : (
@@ -523,7 +563,7 @@ function BroadcastResults({
               : "No broadcasts yet."}
         </p>
       )}
-      {(offset > 0 || rows.length > pageSize) && (
+      {(offset > 0 || (rows?.length ?? 0) > pageSize) && (
         <nav aria-label="Broadcast pages" className="mt-4 flex gap-4 text-xs">
           {offset > 0 && (
             <button
@@ -533,7 +573,7 @@ function BroadcastResults({
               Previous
             </button>
           )}
-          {rows.length > pageSize && (
+          {(rows?.length ?? 0) > pageSize && (
             <button
               className="underline"
               onClick={() => setOffset(offset + pageSize)}

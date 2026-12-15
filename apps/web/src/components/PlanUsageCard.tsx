@@ -10,12 +10,14 @@ export function PlanUsageCard({
   const query = useGetBilling(workspaceId, {
     query: {
       queryKey: ["dashboard", user, workspaceId, "billing"],
+      enabled: Boolean(workspaceId && user),
       staleTime: 60_000,
       refetchInterval: (query) =>
         query.state.status === "error" ? 30_000 : false,
     },
   });
   const billing = query.data?.status === 200 ? query.data.data : undefined;
+  const loading = query.isPending;
   const now = new Date();
   const periodEnd = billing?.currentPeriodEnd
     ? new Date(billing.currentPeriodEnd)
@@ -24,10 +26,18 @@ export function PlanUsageCard({
       : null;
   return (
     <section
+      aria-busy={loading}
       aria-label="Plan and usage"
-      className="mx-1 mb-2 space-y-2 rounded-md border bg-background px-3 py-2.5 text-xs"
+      className="mx-1 mb-2 min-h-[6.125rem] space-y-2 rounded-md border bg-background px-3 py-2.5 text-xs leading-4"
     >
-      {billing ? (
+      {loading ? (
+        <div aria-hidden="true" className="space-y-2 motion-safe:animate-pulse">
+          <div className="h-4 w-20 rounded-xs bg-border" />
+          <div className="h-4 w-3/4 rounded-xs bg-border" />
+          <div className="h-1 w-full rounded-full bg-border" />
+          <div className="h-4 w-28 rounded-xs bg-border" />
+        </div>
+      ) : billing ? (
         <>
           <p className="font-semibold">
             <span className="capitalize">{billing.plan}</span> plan
@@ -60,20 +70,14 @@ export function PlanUsageCard({
         </>
       ) : (
         <p className="text-muted-foreground">
-          {query.isPending ? (
-            "Loading plan…"
-          ) : (
-            <>
-              Couldn’t load plan usage.{" "}
-              <button
-                className="underline"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                {query.isFetching ? "Retrying…" : "Retry"}
-              </button>
-            </>
-          )}
+          Couldn’t load plan usage.{" "}
+          <button
+            className="underline"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            {query.isFetching ? "Retrying…" : "Retry"}
+          </button>
         </p>
       )}
     </section>

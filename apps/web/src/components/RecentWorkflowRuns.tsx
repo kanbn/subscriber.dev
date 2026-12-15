@@ -1,5 +1,7 @@
 import { useListWorkflowRuns } from "@subscriber.dev/api-client/hooks";
 
+import { TableSkeletonRows } from "~/components/TableSkeletonRows";
+
 export function RecentWorkflowRuns({
   workflowId,
   environment,
@@ -38,12 +40,10 @@ export function RecentWorkflowRuns({
             Retry
           </button>
         </p>
-      ) : !runs ? (
-        <p>Loading runs…</p>
-      ) : !runs.length ? (
+      ) : runs?.length === 0 ? (
         <p>No runs yet.</p>
       ) : (
-        <table className="w-full text-left text-xs">
+        <table aria-busy={!runs} className="w-full text-left text-xs">
           <thead className="text-muted-foreground">
             <tr>
               <th scope="col" className="pb-2 font-medium">
@@ -62,49 +62,54 @@ export function RecentWorkflowRuns({
             </tr>
           </thead>
           <tbody>
-            {runs.map((run) => (
-              <tr key={run.publicId} className="border-t align-top">
-                <td className="py-3">
-                  <details>
-                    <summary className="cursor-pointer break-all">
-                      {run.subscriber.email ||
-                        run.subscriber.name ||
-                        run.subscriber.externalId ||
-                        run.subscriber.publicId}
-                    </summary>
-                    {run.steps.length ? (
-                      <ol
-                        aria-label="Step outcomes"
-                        className="mt-2 list-decimal space-y-1 pl-5"
-                      >
-                        {run.steps.map((step) => (
-                          <li key={step.stepOrder}>
-                            {step.type} · {step.status}
-                            {step.bounceType && ` (${step.bounceType} bounce)`}
-                            {step.errorMessage && (
-                              <div className="break-words text-muted-foreground">
-                                {step.errorMessage}
-                              </div>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p className="mt-2">No steps recorded.</p>
-                    )}
-                  </details>
-                </td>
-                <td className="px-3 py-3 capitalize">{run.status}</td>
-                <td className="py-3 text-right tabular-nums">
-                  <time dateTime={run.triggeredAt}>
-                    {new Date(run.triggeredAt).toLocaleString(undefined, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </time>
-                </td>
-              </tr>
-            ))}
+            {!runs ? (
+              <TableSkeletonRows columns={3} />
+            ) : (
+              runs.map((run) => (
+                <tr key={run.publicId} className="border-t align-top">
+                  <td className="py-3">
+                    <details>
+                      <summary className="cursor-pointer break-all">
+                        {run.subscriber.email ||
+                          run.subscriber.name ||
+                          run.subscriber.externalId ||
+                          run.subscriber.publicId}
+                      </summary>
+                      {run.steps.length ? (
+                        <ol
+                          aria-label="Step outcomes"
+                          className="mt-2 list-decimal space-y-1 pl-5"
+                        >
+                          {run.steps.map((step) => (
+                            <li key={step.stepOrder}>
+                              {step.type} · {step.status}
+                              {step.bounceType &&
+                                ` (${step.bounceType} bounce)`}
+                              {step.errorMessage && (
+                                <div className="break-words text-muted-foreground">
+                                  {step.errorMessage}
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className="mt-2">No steps recorded.</p>
+                      )}
+                    </details>
+                  </td>
+                  <td className="px-3 py-3 capitalize">{run.status}</td>
+                  <td className="py-3 text-right tabular-nums">
+                    <time dateTime={run.triggeredAt}>
+                      {new Date(run.triggeredAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       )}
