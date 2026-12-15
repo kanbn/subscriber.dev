@@ -24,6 +24,8 @@ vi.mock("@subscriber.dev/db/repository/workflow.repo", () => ({
   getWorkflowByPublicId: vi.fn(),
   listStepsForWorkflow: vi.fn(),
   listWorkflows: vi.fn(),
+  listStepsForWorkflows: vi.fn(),
+  listTriggersForWorkflows: vi.fn(),
   createWorkflow: vi.fn(),
   replaceWorkflowSteps: vi.fn(),
   updateWorkflow: vi.fn(),
@@ -111,6 +113,45 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 const testEnvironment = { id: 10, publicId: "env_test" };
+
+describe("listWorkflows", () => {
+  it("batches children for the page and keeps them with their workflow", async () => {
+    vi.mocked(workflowRepo.listWorkflows).mockResolvedValue(
+      [2, 1].map((id) => ({
+        id,
+        publicId: String(id),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })) as any,
+    );
+    vi.mocked(workflowRepo.listStepsForWorkflows).mockResolvedValue([
+      { workflowId: 1, publicId: "step", config: {}, type: "delay" },
+    ] as any);
+    vi.mocked(workflowRepo.listTriggersForWorkflows).mockResolvedValue([
+      {
+        workflowId: 2,
+        action: "start",
+        source: "stripe",
+        event: "invoice.paid",
+      },
+    ] as any);
+    const page = await service.listWorkflows(mockDb, testEnvironment, {
+      limit: 2,
+      offset: 1,
+    });
+    expect(workflowRepo.listStepsForWorkflows).toHaveBeenCalledExactlyOnceWith(
+      mockDb,
+      [2, 1],
+    );
+    expect(
+      workflowRepo.listTriggersForWorkflows,
+    ).toHaveBeenCalledExactlyOnceWith(mockDb, [2, 1]);
+    expect(page.workflows).toMatchObject([
+      { publicId: "2", steps: [], triggers: [{ event: "invoice.paid" }] },
+      { publicId: "1", steps: [{ publicId: "step" }], triggers: [] },
+    ]);
+  });
+});
 
 describe("triggerWorkflow", () => {
   const workflow = { id: 1, key: "user-signup", status: "active" as const };
