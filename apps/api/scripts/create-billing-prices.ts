@@ -31,11 +31,24 @@ for (const plan of PAID_PLANS) {
   for (const interval of ["month", "year"] as BillingInterval[]) {
     const lookupKey = priceLookupKey(plan.key, interval);
     const existing = await stripe.prices.list({ lookup_keys: [lookupKey] });
-    if (existing.data.length > 0) {
+    const dollars = interval === "year" ? yearlyPrice(plan) : plan.monthly;
+    const price = existing.data[0];
+    if (price) {
+      if (
+        !price.active ||
+        price.product !== product.id ||
+        price.currency !== "usd" ||
+        price.unit_amount !== dollars * 100 ||
+        price.recurring?.interval !== interval ||
+        price.recurring.interval_count !== 1
+      ) {
+        throw new Error(
+          `Stripe price ${price.id} for ${lookupKey} does not match the catalog. Expected an active USD ${dollars}/${interval} price on product ${product.id}.`,
+        );
+      }
       console.log(`  ${lookupKey}: exists`);
       continue;
     }
-    const dollars = interval === "year" ? yearlyPrice(plan) : plan.monthly;
     await stripe.prices.create({
       product: product.id,
       currency: "usd",

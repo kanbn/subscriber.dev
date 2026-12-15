@@ -515,14 +515,11 @@ const SUBSCRIBER_STOPS = [
 const SLIDER_LABEL = "subscribers  ";
 const COUNT_WIDTH = 10;
 
-const BILLING = ["monthly", "annual"] as const;
 const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 function Pricing() {
   const [stop, setStop] = useState(SUBSCRIBER_STOPS.indexOf(10_000));
-  const [billing, setBilling] = useState<(typeof BILLING)[number]>("monthly");
-  const annual = billing === "annual";
   const subscribers = SUBSCRIBER_STOPS[stop] ?? 0;
   const planIndex = PLANS.findIndex(([limit]) => subscribers <= limit);
   const plan = PLANS[planIndex];
@@ -531,14 +528,12 @@ function Pricing() {
     ? "custom · talk to us"
     : plan[2] === 0
       ? "free · $0/mo · 10,000 sends a month"
-      : annual
-        ? `${plan[1]} · ${money(plan[2] * 10)}/yr (${money((plan[2] * 10) / 12)}/mo) · no send limit`
-        : `${plan[1]} · ${money(plan[2])}/mo · no send limit`;
+      : `${plan[1]} · ${money(plan[2])}/mo · no send limit`;
   const rows = [
     ...PLANS.map(([limit, name, price]) => [
       name,
       limit.toLocaleString("en-US"),
-      money(annual ? price * 10 : price),
+      money(price),
     ]),
     ["custom", "100,000+", "talk to us"],
   ];
@@ -553,29 +548,6 @@ function Pricing() {
   return (
     <>
       <div className="border border-border bg-background-50">
-        <div className="flex gap-4 border-b border-border px-4 py-1.5 text-muted-foreground">
-          {BILLING.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setBilling(option)}
-              aria-pressed={option === billing}
-              className={
-                option === billing
-                  ? "font-semibold text-foreground"
-                  : "hover:text-foreground"
-              }
-            >
-              {option}
-              {option === "annual" && (
-                <span className="font-normal text-muted-foreground opacity-60">
-                  {" "}
-                  (2 months free)
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
         <pre ref={ref} className="overflow-x-auto p-4 leading-relaxed">
           <Comment>{SLIDER_LABEL}</Comment>
           <span className="relative inline-block">
@@ -621,7 +593,7 @@ function Pricing() {
       </div>
       <div className="mt-4">
         <FitTable
-          head={["plan", "subscribers", annual ? "per year" : "per month"]}
+          head={["plan", "subscribers", "per month"]}
           rows={rows}
           highlight={planIndex === -1 ? rows.length - 1 : planIndex}
         />

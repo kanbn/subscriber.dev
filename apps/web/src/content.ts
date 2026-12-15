@@ -127,7 +127,7 @@ export const PROVIDERS: {
   },
 ].sort((a, b) => a.example - b.example);
 
-export const EXAMPLE_PLAN = { name: "growth", subscribers: 10_000, price: 39 };
+export const EXAMPLE_PLAN = { name: "growth", subscribers: 10_000, price: 59 };
 export const EXAMPLE_EMAILS_EACH = 4;
 
 export interface Comparison {
@@ -150,9 +150,9 @@ const CUSTOMER_IO: Comparison = {
   lead: "Customer.io is a full marketing platform with a visual journey builder and every channel. subscriber.dev does lifecycle email from your agent and terminal, for a fraction of the price.",
   rows: [
     ["priced by", "opted-in subscribers", "profiles (people + objects)"],
-    ["5,000", "$19/mo", "$100/mo"],
-    ["10,000", "$39/mo", "$145/mo"],
-    ["25,000", "$79/mo", "$280/mo"],
+    ["5,000", "$29/mo", "$100/mo"],
+    ["10,000", "$59/mo", "$145/mo"],
+    ["25,000", "$99/mo", "$280/mo"],
     ["sends", "no limit on paid plans", "1M emails/mo, then add-on"],
     ["free", "1,000 subscribers", "trial"],
     ["AI agents", "MCP server", "MCP server, built-in agent"],
@@ -162,8 +162,8 @@ const CUSTOMER_IO: Comparison = {
   ],
   why: [
     [
-      "a fifth of the price",
-      "Customer.io starts at $100 a month for 5,000 profiles. The same list is $19 here, with no limit on sends.",
+      "lower base price",
+      "Customer.io starts at $100 a month for 5,000 profiles. The same list is $29 here, with no limit on sends.",
     ],
     [
       "only people who can receive email count",
@@ -191,14 +191,14 @@ const LOOPS: Comparison = {
   name: "Loops",
   pricingUrl: "https://loops.so/pricing",
   checked: "October 2026",
-  lead: "Loops is a polished email platform for SaaS, sending on its own infrastructure. subscriber.dev sends through your provider, is open source, and costs less than half as much.",
+  lead: "Loops is a polished email platform for SaaS, sending on its own infrastructure. subscriber.dev sends through your provider, is open source, and has a lower base price.",
   rows: [
     ["priced by", "opted-in subscribers", "subscribed contacts"],
     ["free", "1,000 subscribers", "1,000 contacts"],
     ["free sends", "10,000 a month", "4,000 per 30 days"],
-    ["5,000", "$19/mo", "$49/mo"],
-    ["10,000", "$39/mo", "$99/mo"],
-    ["25,000", "$79/mo", "$199/mo"],
+    ["5,000", "$29/mo", "$49/mo"],
+    ["10,000", "$59/mo", "$99/mo"],
+    ["25,000", "$99/mo", "$199/mo"],
     ["sends", "no limit on paid plans", "unlimited on paid plans"],
     ["AI agents", "MCP server", "MCP server"],
     ["terminal", "CLI and TUI", "CLI"],
@@ -207,8 +207,8 @@ const LOOPS: Comparison = {
   ],
   why: [
     [
-      "less than half the price",
-      "$39 a month for 10,000 subscribers against $99, and the gap holds at every tier.",
+      "lower base price",
+      "$59 a month for 10,000 subscribers against $99, before provider costs.",
     ],
     [
       "your provider, your reputation",
@@ -241,8 +241,8 @@ const BREVO: Comparison = {
     ["priced by", "opted-in subscribers", "emails sent a month"],
     ["contacts", "your plan's subscribers", "unlimited"],
     ["free", "1,000 subscribers", "300 emails a day"],
-    ["5,000 × 4 emails", "$19/mo", "$65/mo"],
-    ["25,000 × 4 emails", "$79/mo", "$129/mo"],
+    ["5,000 × 4 emails", "$29/mo", "$65/mo"],
+    ["25,000 × 4 emails", "$99/mo", "$129/mo"],
     ["automation", "every plan", "Standard plan and up"],
     ["sending", "your own provider", "Brevo's infrastructure"],
     ["channels", "email, webhooks", "email, SMS, WhatsApp, chat"],
