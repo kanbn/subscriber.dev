@@ -157,7 +157,7 @@ function FormattingMenu({ editor }: { editor: Editor }) {
         !editor.isActive("image")
       }
       style={{ fontFamily: monoStack }}
-      className="light border-border bg-background text-foreground flex items-center gap-0.5 border p-1 text-[13px]"
+      className="light flex items-center gap-0.5 border border-border bg-background p-1 text-[13px] text-foreground"
     >
       {editingLink ? (
         <LinkInput
@@ -199,7 +199,7 @@ function FormattingMenu({ editor }: { editor: Editor }) {
           >
             <span className="line-through">S</span>
           </MenuButton>
-          <span className="bg-border mx-1 h-5 w-px" />
+          <span className="mx-1 h-5 w-px bg-border" />
           <MenuButton
             label="Link"
             active={state.link}
@@ -264,7 +264,7 @@ function VariableMenu({ editor }: { editor: Editor }) {
         editor.isEditable && editor.isActive("liquid")
       }
       style={{ fontFamily: monoStack }}
-      className="light border-border bg-background text-foreground border p-2 text-[13px]"
+      className="light border border-border bg-background p-2 text-[13px] text-foreground"
     >
       {code && (
         <VariableForm
@@ -307,7 +307,7 @@ function VariableForm({
       }}
     >
       <label className="flex items-center gap-2">
-        <span className="text-muted-foreground w-16">
+        <span className="w-16 text-muted-foreground">
           {isTag ? "code" : "variable"}
         </span>
         <input
@@ -319,7 +319,7 @@ function VariableForm({
       </label>
       {!isTag && (
         <label className="flex items-center gap-2">
-          <span className="text-muted-foreground w-16">fallback</span>
+          <span className="w-16 text-muted-foreground">fallback</span>
           <input
             value={fallback}
             onChange={(event) => setFallback(event.target.value)}
@@ -331,7 +331,7 @@ function VariableForm({
       )}
       <button
         type="submit"
-        className="border-border hover:bg-background-50 self-end border px-2 py-1"
+        className="self-end border border-border px-2 py-1 hover:bg-background-50"
       >
         apply
       </button>
@@ -398,9 +398,9 @@ function LinkInput({
         }}
         placeholder="https://"
         aria-label="Link URL"
-        className="text-foreground w-64 bg-transparent px-2 py-1 outline-none"
+        className="w-64 bg-transparent px-2 py-1 text-foreground outline-none"
       />
-      <button type="submit" className="hover:bg-background-50 px-2 py-1">
+      <button type="submit" className="px-2 py-1 hover:bg-background-50">
         Apply
       </button>
     </form>
@@ -420,7 +420,6 @@ function MediaDialog({
 }) {
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const field =
     "mb-3 w-full border border-border bg-transparent px-3 py-2 outline-none";
@@ -428,11 +427,12 @@ function MediaDialog({
 
   const run = async (task: () => Promise<ImageAttrs>) => {
     setPending(true);
-    setError(null);
     try {
       onInsert(await task());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong");
+      media.onError(
+        cause instanceof Error ? cause.message : "Something went wrong",
+      );
       setPending(false);
     }
   };
@@ -449,7 +449,7 @@ function MediaDialog({
     >
       <form
         style={{ fontFamily: monoStack }}
-        className="light border-border bg-background text-foreground w-full max-w-md border p-5 text-[13px]"
+        className="light w-full max-w-md border border-border bg-background p-5 text-[13px] text-foreground"
         onMouseDown={(event) => event.stopPropagation()}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
@@ -470,7 +470,7 @@ function MediaDialog({
         <h2 className="mb-1 font-semibold">
           {kind === "video" ? "add a video" : "add an image"}
         </h2>
-        <p className="text-muted-foreground mb-4">
+        <p className="mb-4 text-muted-foreground">
           {kind === "video"
             ? "# paste a YouTube, Vimeo or Loom link. emails show its thumbnail with a play button, linked to the video."
             : "# upload a PNG, JPEG, GIF or WebP up to 5 MB, or paste a link."}
@@ -509,12 +509,11 @@ function MediaDialog({
           aria-label={kind === "video" ? "Video link" : "Image URL"}
           className={field}
         />
-        {error && <p className="mb-3 text-red-600">✕ {error}</p>}
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground px-3 py-2"
+            className="px-3 py-2 text-muted-foreground hover:text-foreground"
           >
             cancel
           </button>
@@ -557,12 +556,12 @@ function ImageMenu({ editor }: { editor: Editor }) {
       options={{ placement: "bottom", offset: 8 }}
       shouldShow={({ editor }) => editor.isEditable && editor.isActive("image")}
       style={{ fontFamily: monoStack }}
-      className="light border-border bg-background text-foreground flex flex-col gap-2 border p-2 text-[13px]"
+      className="light flex flex-col gap-2 border border-border bg-background p-2 text-[13px] text-foreground"
     >
       {attrs && (
         <>
           <label className="flex items-center gap-2">
-            <span className="text-muted-foreground w-12">alt</span>
+            <span className="w-12 text-muted-foreground">alt</span>
             <input
               key={`alt-${attrs.src}`}
               defaultValue={attrs.alt ?? ""}
@@ -573,7 +572,7 @@ function ImageMenu({ editor }: { editor: Editor }) {
             />
           </label>
           <label className="flex items-center gap-2">
-            <span className="text-muted-foreground w-12">link</span>
+            <span className="w-12 text-muted-foreground">link</span>
             <input
               key={`href-${attrs.src}`}
               defaultValue={attrs.href ?? ""}
@@ -586,7 +585,7 @@ function ImageMenu({ editor }: { editor: Editor }) {
             />
           </label>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground w-12">size</span>
+            <span className="w-12 text-muted-foreground">size</span>
             {WIDTHS.map((option) => (
               <MenuButton
                 key={option.label}
@@ -599,7 +598,7 @@ function ImageMenu({ editor }: { editor: Editor }) {
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground w-12">align</span>
+            <span className="w-12 text-muted-foreground">align</span>
             <MenuButton
               label="Align left"
               active={attrs.align !== "center"}

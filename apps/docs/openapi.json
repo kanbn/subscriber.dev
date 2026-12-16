@@ -2727,6 +2727,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search workflows by name or key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "type",
             "required": false,
             "in": "query",
@@ -2955,7 +2964,7 @@
         ]
       },
       "patch": {
-        "description": "Updates workflow fields. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.",
+        "description": "Pass draftRevision for draft saves and activation. Activation requires complete steps. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.",
         "operationId": "updateWorkflow",
         "parameters": [
           {
@@ -3000,6 +3009,16 @@
           },
           "404": {
             "description": "Workflow not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Draft changed or workflow key is in use",
             "content": {
               "application/json": {
                 "schema": {
@@ -3093,6 +3112,78 @@
           }
         ],
         "summary": "Delete a workflow",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/workflows/{workflowId}/duplicate": {
+      "post": {
+        "description": "Copies a draft as a draft and other workflows as paused, with a new key, preserving steps, sender settings, triggers and exit conditions. Run history is excluded and webhook URLs remain redacted.",
+        "operationId": "duplicateWorkflow",
+        "parameters": [
+          {
+            "name": "workflowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workflow not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "workflows:write"
+            ]
+          }
+        ],
+        "summary": "Duplicate a workflow",
         "tags": [
           "Workflows"
         ]
@@ -6677,15 +6768,24 @@
         "type": "object",
         "properties": {
           "key": {
+            "description": "Unique trigger key within the environment, e.g. \"user-signup\". Defaults to workflow-<publicId> when omitted.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 255,
-            "description": "Stable identifier used to trigger this workflow, e.g. \"user-signup\". Unique within the environment."
+            "maxLength": 255
           },
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 255
+          },
+          "status": {
+            "description": "Defaults to active. Draft workflows may have incomplete steps and cannot run.",
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "draft"
+            ]
           },
           "description": {
             "type": "string",
@@ -6720,7 +6820,6 @@
             "description": "Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral."
           },
           "steps": {
-            "minItems": 1,
             "maxItems": 50,
             "type": "array",
             "items": {
@@ -6741,12 +6840,10 @@
                     },
                     "subject": {
                       "type": "string",
-                      "minLength": 1,
                       "maxLength": 500
                     },
                     "body": {
                       "type": "string",
-                      "minLength": 1,
                       "description": "HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {\"plan\": \"pro\"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class=\"button\" to a link to render it as a call-to-action button."
                     },
                     "layout": {
@@ -6786,12 +6883,10 @@
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri",
                       "description": "Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again."
                     },
                     "body": {
                       "type": "string",
-                      "minLength": 1,
                       "description": "JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {\"content\": \"{{ subscriber.email | json }} just signed up!\"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON."
                     }
                   },
@@ -6802,7 +6897,8 @@
                   ]
                 }
               ]
-            }
+            },
+            "description": "At least one complete step is required unless status is draft."
           },
           "triggers": {
             "maxItems": 50,
@@ -6856,7 +6952,6 @@
           }
         },
         "required": [
-          "key",
           "name",
           "steps"
         ]
@@ -6887,8 +6982,15 @@
             "type": "string",
             "enum": [
               "active",
-              "paused"
+              "paused",
+              "draft"
             ]
+          },
+          "draftRevision": {
+            "description": "Current draft revision. Required when editing or activating a draft.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "type": {
             "type": "string",
@@ -7085,8 +7187,15 @@
                   "type": "string",
                   "enum": [
                     "active",
-                    "paused"
+                    "paused",
+                    "draft"
                   ]
+                },
+                "draftRevision": {
+                  "description": "Current draft revision. Required when editing or activating a draft.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 },
                 "type": {
                   "type": "string",
@@ -7377,6 +7486,12 @@
                           }
                         ]
                       },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "description": "When the step record was last updated, including failures, skips and cancellations."
+                      },
                       "errorMessage": {
                         "type": [
                           "string",
@@ -7404,6 +7519,7 @@
                       "status",
                       "scheduledAt",
                       "sentAt",
+                      "updatedAt",
                       "errorMessage",
                       "bounceType"
                     ]
@@ -7493,8 +7609,15 @@
             "type": "string",
             "enum": [
               "active",
-              "paused"
+              "paused",
+              "draft"
             ]
+          },
+          "draftRevision": {
+            "description": "Current draft revision. Required when editing or activating a draft.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "type": {
             "type": "string",
@@ -7727,6 +7850,12 @@
               }
             ]
           },
+          "draftRevision": {
+            "description": "Required for draft edits and activation. Use the current revision returned by the workflow.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7767,7 +7896,6 @@
           },
           "steps": {
             "description": "If provided, replaces ALL existing steps for this workflow.",
-            "minItems": 1,
             "maxItems": 50,
             "type": "array",
             "items": {
@@ -7788,12 +7916,10 @@
                     },
                     "subject": {
                       "type": "string",
-                      "minLength": 1,
                       "maxLength": 500
                     },
                     "body": {
                       "type": "string",
-                      "minLength": 1,
                       "description": "HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {\"plan\": \"pro\"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class=\"button\" to a link to render it as a call-to-action button."
                     },
                     "layout": {
@@ -7833,12 +7959,10 @@
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri",
                       "description": "Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again."
                     },
                     "body": {
                       "type": "string",
-                      "minLength": 1,
                       "description": "JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {\"content\": \"{{ subscriber.email | json }} just signed up!\"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON."
                     }
                   },
@@ -8010,6 +8134,12 @@
                           }
                         ]
                       },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "description": "When the step record was last updated, including failures, skips and cancellations."
+                      },
                       "errorMessage": {
                         "type": [
                           "string",
@@ -8037,6 +8167,7 @@
                       "status",
                       "scheduledAt",
                       "sentAt",
+                      "updatedAt",
                       "errorMessage",
                       "bounceType"
                     ]

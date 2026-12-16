@@ -1,7 +1,6 @@
 import { Box, Text, useInput } from "ink";
 import { useState } from "react";
 
-import type { UpdateWorkflowDto } from "@subscriber.dev/api-client/cli";
 import {
   deleteWorkflow,
   getWorkflow,
@@ -10,6 +9,7 @@ import {
 } from "@subscriber.dev/api-client/cli";
 
 import type { WorkflowMetaValues } from "../components/WorkflowMetaForm.js";
+import { workflowWriteError } from "../../workflow-error.js";
 import { AsyncBoundary } from "../components/AsyncBoundary.js";
 import { ConfirmPrompt } from "../components/ConfirmPrompt.js";
 import { Hints } from "../components/Hints.js";
@@ -87,11 +87,10 @@ export function WorkflowDetailScreen({
       const response = await updateWorkflow(workflowId, {
         name: values.name.trim(),
         description: values.description.trim() || null,
-        status: values.status,
-      } as UpdateWorkflowDto);
-      if (response.status === 404) {
-        return "Workflow not found.";
-      }
+        status: values.status === "draft" ? undefined : values.status,
+        draftRevision: workflow?.draftRevision,
+      });
+      if (response.status !== 200) return workflowWriteError(response);
       setMetaMode("idle");
       setRefreshKey((k) => k + 1);
       return undefined;

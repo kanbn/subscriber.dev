@@ -4,15 +4,7 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 
 import type { MediaHandlers } from "./EmailEditor";
-
-export function errorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = error.message;
-    if (typeof message === "string") return message;
-    if (Array.isArray(message)) return message.join(", ");
-  }
-  return fallback;
-}
+import { errorMessage } from "../errorMessage";
 
 export function emailMedia(
   environment: string,

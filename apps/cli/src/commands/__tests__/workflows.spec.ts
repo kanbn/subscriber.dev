@@ -395,6 +395,32 @@ describe("workflows create", () => {
 });
 
 describe("workflows update", () => {
+  it.each([400, 409, 500])(
+    "reports an unsuccessful update (%i)",
+    async (status) => {
+      vi.mocked(readFileSync).mockReturnValue(
+        JSON.stringify({ status: "active" }),
+      );
+      vi.mocked(updateWorkflow).mockResolvedValue({
+        status,
+        data: { message: "Update rejected" },
+        headers: new Headers(),
+      } as never);
+      const error = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      try {
+        await buildProgram().parseAsync(
+          ["workflows", "update", "draft", "--file", "patch.json"],
+          { from: "user" },
+        );
+        expect(error).toHaveBeenCalledWith("Update rejected");
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = undefined;
+      }
+    },
+  );
   it("sends the parsed partial update", async () => {
     vi.mocked(readFileSync).mockReturnValue(
       JSON.stringify({ status: "paused" }),

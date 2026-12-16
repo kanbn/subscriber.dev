@@ -12,6 +12,14 @@ export const UpdateWorkflowSchema = z.object({
   key: z.string().min(1).max(255).optional(),
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
+  draftRevision: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(
+      "Required for draft edits and activation. Use the current revision returned by the workflow.",
+    ),
   status: z.enum(["active", "paused"]).optional(),
   channels: z
     .object({
@@ -28,7 +36,6 @@ export const UpdateWorkflowSchema = z.object({
     ),
   steps: z
     .array(WorkflowStepSchema)
-    .min(1)
     .max(50)
     .optional()
     .describe("If provided, replaces ALL existing steps for this workflow."),

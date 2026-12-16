@@ -26,11 +26,10 @@ vi.mock("@subscriber.dev/db/repository/workflow.repo", () => ({
   listStepsForWorkflows: vi.fn(),
   listTriggersForWorkflows: vi.fn(),
   createWorkflow: vi.fn(),
-  replaceWorkflowSteps: vi.fn(),
-  updateWorkflow: vi.fn(),
+  saveWorkflowDefinition: vi.fn(),
+  getWorkflowDefinition: vi.fn(),
   softDeleteWorkflow: vi.fn(),
   listTriggersForWorkflow: vi.fn(),
-  replaceWorkflowTriggers: vi.fn(),
 }));
 
 vi.mock("@subscriber.dev/db/repository/environmentIntegrations.repo", () => ({
@@ -114,6 +113,187 @@ beforeEach(() => {
 
 const testEnvironment = { id: 10, publicId: "env_test" };
 
+describe("workflow drafts", () => {
+  const draft = {
+    id: 1,
+    publicId: "draft",
+    environmentId: 10,
+    key: "example",
+    name: "Example",
+    status: "draft" as const,
+    draftRevision: 2,
+    type: "automation" as const,
+    channels: null,
+    description: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
+    createdBy: null,
+    updatedBy: null,
+    deletedBy: null,
+  };
+  const email = {
+    type: "email" as const,
+    delayMs: 0,
+    subject: "Welcome",
+    body: "",
+    layout: "default" as const,
+  };
+  beforeEach(() => {
+    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValueOnce(draft);
+    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
+  });
+  it("accepts an incomplete step without making it runnable", async () => {
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockResolvedValueOnce({
+      workflow: { ...draft, draftRevision: 3 },
+      steps: [],
+      triggers: [],
+    });
+    const result = await service.updateWorkflow(
+      mockDb,
+      testEnvironment,
+      "draft",
+      { steps: [email], draftRevision: 2, updatedBy: null },
+    );
+    expect(result).toMatchObject({ status: "draft", draftRevision: 3 });
+  });
+  it("rejects empty and unfinished drafts on activation", async () => {
+    await expect(
+      service.updateWorkflow(mockDb, testEnvironment, "draft", {
+        draftRevision: 2,
+        status: "active",
+        updatedBy: null,
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(workflowRepo.saveWorkflowDefinition).not.toHaveBeenCalled();
+  });
+  it("validates replacement steps before activating", async () => {
+    await expect(
+      service.updateWorkflow(mockDb, testEnvironment, "draft", {
+        draftRevision: 2,
+        status: "active",
+        steps: [email],
+        updatedBy: null,
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(workflowRepo.saveWorkflowDefinition).not.toHaveBeenCalled();
+  });
+  it("rejects a stale autosave without changing steps", async () => {
+    await expect(
+      service.updateWorkflow(mockDb, testEnvironment, "draft", {
+        draftRevision: 1,
+        steps: [email],
+        updatedBy: null,
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(workflowRepo.saveWorkflowDefinition).not.toHaveBeenCalled();
+  });
+  it("reports a concurrent edit that won the revision check", async () => {
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockResolvedValueOnce(
+      undefined,
+    );
+    await expect(
+      service.updateWorkflow(mockDb, testEnvironment, "draft", {
+        draftRevision: 2,
+        name: "Test",
+        updatedBy: null,
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+});
+
+describe("duplicateWorkflow", () => {
+  it("rejects missing or inaccessible workflows", async () => {
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValueOnce(
+      undefined,
+    );
+    await expect(
+      service.duplicateWorkflow(mockDb, testEnvironment, "missing", null),
+    ).rejects.toThrow(NotFoundException);
+    expect(workflowRepo.getWorkflowDefinition).toHaveBeenCalledWith(
+      mockDb,
+      10,
+      "missing",
+    );
+    expect(workflowRepo.createWorkflow).not.toHaveBeenCalled();
+  });
+  it("copies the original webhook and event rules paused, redacting the response", async () => {
+    const dates = { createdAt: new Date(), updatedAt: new Date() };
+    const workflow = {
+      ...dates,
+      id: 1,
+      environmentId: 10,
+      publicId: "source",
+      draftRevision: 0,
+      key: "invoice",
+      name: "Invoice",
+      type: "automation" as const,
+      status: "active" as const,
+      channels: null,
+      description: null,
+      deletedAt: null,
+      deletedBy: null,
+      createdBy: null,
+      updatedBy: null,
+    };
+    const steps = [
+      {
+        ...dates,
+        id: 1,
+        workflowId: 1,
+        publicId: "step",
+        stepOrder: 0,
+        type: "webhook",
+        delayMs: 1000,
+        config: { url: "https://example.com/private/1234", body: "{}" },
+      },
+    ];
+    const event = {
+      createdAt: new Date(),
+      workflowId: 1,
+      environmentId: 10,
+      source: "stripe",
+    };
+    const triggers = [
+      { ...event, id: 1, action: "start" as const, event: "invoice.paid" },
+      { ...event, id: 2, action: "exit" as const, event: "invoice.voided" },
+    ];
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValueOnce({
+      ...workflow,
+      steps,
+      triggers,
+    });
+    vi.mocked(workflowRepo.createWorkflow).mockResolvedValueOnce({
+      workflow: { ...workflow, id: 2, publicId: "copy", status: "paused" },
+      steps,
+      triggers,
+    });
+    const result = await service.duplicateWorkflow(
+      mockDb,
+      testEnvironment,
+      "source",
+      42,
+    );
+    expect(workflowRepo.createWorkflow).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({
+        environmentId: 10,
+        createdBy: 42,
+        status: "paused",
+
+        name: "Copy of Invoice",
+        steps,
+        triggers: [triggers[0]],
+        exitConditions: [triggers[1]],
+      }),
+    );
+    expect(
+      vi.mocked(workflowRepo.createWorkflow).mock.calls[0]?.[1].key,
+    ).toMatch(/^invoice-copy-.+/);
+    expect(result.steps[0]?.url).toBe("https://example.com/***1234");
+  });
+});
+
 describe("listWorkflows", () => {
   it("batches children for the page and keeps them with their workflow", async () => {
     vi.mocked(workflowRepo.listWorkflows).mockResolvedValue(
@@ -183,6 +363,24 @@ describe("triggerWorkflow", () => {
         triggeredBy: 1,
       }),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it("returns triggered:false without creating a run when the workflow is a draft", async () => {
+    vi.mocked(workflowRepo.getWorkflowByKey, {
+      partial: true,
+    }).mockResolvedValue({
+      ...workflow,
+      status: "draft",
+    });
+
+    const result = await service.triggerWorkflow(mockDb, 10, {
+      key: "user-signup",
+      subscriber: { email: "a@example.com" },
+      triggeredBy: 1,
+    });
+
+    expect(result).toEqual({ triggered: false, reason: "workflow_draft" });
+    expect(workflowRunRepo.createRunWithSteps).not.toHaveBeenCalled();
   });
 
   it("returns triggered:false without creating a run when the workflow is paused", async () => {
@@ -551,13 +749,13 @@ describe("cancelPendingRunsForSubscriber", () => {
 // ---------------------------------------------------------------------------
 
 describe("createWorkflow", () => {
-  it("passes email step config straight through", async () => {
+  it("creates a paused workflow with the supplied email settings", async () => {
     const workflow = {
       publicId: "wf_abc",
       key: "user-signup",
       name: "Signup",
       description: null,
-      status: "active" as const,
+      status: "paused" as const,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -579,6 +777,7 @@ describe("createWorkflow", () => {
       key: "user-signup",
       name: "Signup",
       type: "automation",
+      status: "paused",
       steps: [
         {
           type: "email",
@@ -594,6 +793,7 @@ describe("createWorkflow", () => {
     expect(workflowRepo.createWorkflow).toHaveBeenCalledWith(
       mockDb,
       expect.objectContaining({
+        status: "paused",
         steps: [
           {
             type: "email",
@@ -667,6 +867,12 @@ describe("createWorkflow", () => {
 describe("workflow triggers", () => {
   const workflow = {
     id: 1,
+    channels: null,
+    draftRevision: 0,
+    deletedAt: null,
+    deletedBy: null,
+    createdBy: null,
+    updatedBy: null,
     publicId: "wf_abc",
     environmentId: 10,
     key: "trial-welcome",
@@ -789,57 +995,64 @@ describe("workflow triggers", () => {
 
   it("replaces the triggers on update, and keeps them when omitted", async () => {
     connectStripe();
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.updateWorkflow).mockResolvedValue(workflow as any);
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
-    vi.mocked(workflowRepo.replaceWorkflowTriggers).mockResolvedValue([
-      { source: "stripe", event: "payment_failed" },
-    ] as any);
+    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(workflow);
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockResolvedValue({
+      workflow,
+      steps: [],
+      triggers: [],
+    });
 
     await service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
       triggers: [{ source: "stripe", event: "payment_failed" }],
       updatedBy: 1,
     });
-    expect(workflowRepo.replaceWorkflowTriggers).toHaveBeenCalledWith(
+    expect(workflowRepo.saveWorkflowDefinition).toHaveBeenCalledWith(
       mockDb,
       workflow,
-      "start",
+      expect.anything(),
+      undefined,
       [{ source: "stripe", event: "payment_failed" }],
+      undefined,
     );
 
-    vi.mocked(workflowRepo.replaceWorkflowTriggers).mockClear();
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockClear();
     await service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
       name: "Renamed",
       updatedBy: 1,
     });
-    expect(workflowRepo.replaceWorkflowTriggers).not.toHaveBeenCalled();
+    expect(workflowRepo.saveWorkflowDefinition).toHaveBeenCalledWith(
+      mockDb,
+      workflow,
+      expect.anything(),
+      undefined,
+      undefined,
+      undefined,
+    );
   });
 
   it("keeps a workflow's existing triggers editable while their integration is disconnected, but refuses new ones", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.updateWorkflow).mockResolvedValue(workflow as any);
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
+    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(workflow);
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockResolvedValue({
+      workflow,
+      steps: [],
+      triggers: [],
+    });
     vi.mocked(workflowRepo.listTriggersForWorkflow).mockResolvedValue([
       { action: "start", source: "stripe", event: "trial_started" },
       { action: "start", source: "stripe", event: "payment_failed" },
-    ] as any);
-    vi.mocked(workflowRepo.replaceWorkflowTriggers).mockResolvedValue([
-      { source: "stripe", event: "trial_started" },
     ] as any);
 
     await service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
       triggers: [{ source: "stripe", event: "trial_started" }],
       updatedBy: 1,
     });
-    expect(workflowRepo.replaceWorkflowTriggers).toHaveBeenCalledWith(
+    expect(workflowRepo.saveWorkflowDefinition).toHaveBeenCalledWith(
       mockDb,
       workflow,
-      "start",
+      expect.anything(),
+      undefined,
       [{ source: "stripe", event: "trial_started" }],
+      undefined,
     );
 
     await expect(
@@ -911,31 +1124,38 @@ describe("workflow triggers", () => {
 
   it("replaces exit conditions on update without touching the triggers", async () => {
     connectStripe();
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.updateWorkflow).mockResolvedValue(workflow as any);
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
+    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(workflow);
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockResolvedValue({
+      workflow,
+      steps: [],
+      triggers: [],
+    });
 
     await service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
       exitConditions: [{ source: "stripe", event: "trial_converted" }],
       updatedBy: 1,
     });
 
-    expect(workflowRepo.replaceWorkflowTriggers).toHaveBeenCalledTimes(1);
-    expect(workflowRepo.replaceWorkflowTriggers).toHaveBeenCalledWith(
+    expect(workflowRepo.saveWorkflowDefinition).toHaveBeenCalledTimes(1);
+    expect(workflowRepo.saveWorkflowDefinition).toHaveBeenCalledWith(
       mockDb,
       workflow,
-      "exit",
+      expect.anything(),
+      undefined,
+      undefined,
       [{ source: "stripe", event: "trial_converted" }],
     );
   });
 
   it("links to the editor only when the workflow has an email step", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listTriggersForWorkflow).mockResolvedValue([]);
+    const step = {
+      id: 1,
+      workflowId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      stepOrder: 0,
+      delayMs: 0,
+    };
     vi.mocked(workflowRunRepo.getWorkflowStepCounts).mockResolvedValue({
       sent: 0,
       failed: 0,
@@ -948,9 +1168,11 @@ describe("workflow triggers", () => {
       soft: 0,
     } as any);
 
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([
-      { publicId: "st_1", stepOrder: 0, type: "email", delayMs: 0, config: {} },
-    ] as any);
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValueOnce({
+      ...workflow,
+      triggers: [],
+      steps: [{ ...step, publicId: "st_1", type: "email", config: {} }],
+    });
     const withEmail = await service.getWorkflow(
       mockDb,
       testEnvironment,
@@ -958,15 +1180,18 @@ describe("workflow triggers", () => {
     );
     expect(withEmail.editUrl).toMatch(/\/editor\/env_test\/wf_abc$/);
 
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([
-      {
-        publicId: "st_2",
-        stepOrder: 0,
-        type: "webhook",
-        delayMs: 0,
-        config: { url: "https://example.com/hook", body: "{}" },
-      },
-    ] as any);
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValueOnce({
+      ...workflow,
+      triggers: [],
+      steps: [
+        {
+          ...step,
+          publicId: "st_2",
+          type: "webhook",
+          config: { url: "https://example.com/hook", body: "{}" },
+        },
+      ],
+    });
     const webhookOnly = await service.getWorkflow(
       mockDb,
       testEnvironment,
@@ -976,13 +1201,21 @@ describe("workflow triggers", () => {
   });
 
   it("shows triggers as inactive while their integration is disconnected", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
-    vi.mocked(workflowRepo.listTriggersForWorkflow).mockResolvedValue([
-      { action: "start", source: "stripe", event: "trial_started" },
-    ] as any);
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValueOnce({
+      ...workflow,
+      steps: [],
+      triggers: [
+        {
+          id: 1,
+          workflowId: 1,
+          environmentId: 10,
+          createdAt: new Date(),
+          action: "start",
+          source: "stripe",
+          event: "trial_started",
+        },
+      ],
+    });
     vi.mocked(workflowRunRepo.getWorkflowStepCounts).mockResolvedValue({
       sent: 0,
       failed: 0,
@@ -1007,6 +1240,13 @@ describe("updateWorkflow webhook URLs", () => {
   const realUrl = "https://discord.com/api/webhooks/123/secret-token";
   const workflow = {
     id: 1,
+    environmentId: 10,
+    channels: null,
+    draftRevision: 0,
+    deletedAt: null,
+    deletedBy: null,
+    createdBy: null,
+    updatedBy: null,
     publicId: "wf_abc",
     key: "user-signup",
     name: "Signup",
@@ -1018,28 +1258,108 @@ describe("updateWorkflow webhook URLs", () => {
   };
 
   beforeEach(() => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.updateWorkflow).mockResolvedValue(workflow as any);
+    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(workflow);
     vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([
-      {
-        publicId: "step_1",
-        stepOrder: 0,
-        type: "webhook",
-        delayMs: 0,
-        config: { url: realUrl, body: "{}" },
-      },
-    ] as any);
-    vi.mocked(workflowRepo.replaceWorkflowSteps).mockImplementation(
-      async (_db, _id, steps) =>
-        steps.map((s, i) => ({
-          ...s,
-          publicId: `step_${i}`,
-          stepOrder: i,
-        })) as any,
+      stored(realUrl, 0),
+    ]);
+    vi.mocked(workflowRepo.saveWorkflowDefinition).mockImplementation(
+      (_db, _existing, changes, steps) =>
+        Promise.resolve({
+          workflow: { ...workflow, status: changes.status ?? workflow.status },
+          triggers: [],
+          steps: (steps ?? []).map((s, i) => ({ ...stored("", i), ...s })),
+        }),
     );
   });
+
+  function stored(url: string, index: number) {
+    return {
+      id: index + 1,
+      workflowId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      publicId: "step_" + index,
+      stepOrder: index,
+      type: "webhook",
+      delayMs: 0,
+      config: { url, body: "{}" },
+    };
+  }
+
+  it("preserves colliding webhook destinations even when reversed and then removed", async () => {
+    const other = "https://discord.com/api/webhooks/456/other-token";
+    const steps = [realUrl, other].map((url) => ({
+      type: "webhook" as const,
+      url,
+      body: "{}",
+      delayMs: 0,
+    }));
+    const result = await service.updateWorkflow(
+      mockDb,
+      testEnvironment,
+      "wf_abc",
+      { steps, updatedBy: null },
+    );
+    expect(result.steps.map((s) => s.url)).toEqual([
+      "https://discord.com/***oken#step_0",
+      "https://discord.com/***oken#step_1",
+    ]);
+    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([
+      stored(realUrl, 0),
+      stored(other, 1),
+    ]);
+    const reversed = result.steps
+      .map((s) => ({
+        type: "webhook" as const,
+        delayMs: 0,
+        body: "{}",
+        url: s.url ?? "",
+      }))
+      .reverse();
+    for (const input of [reversed, reversed.slice(0, 1)]) {
+      await service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
+        steps: input,
+        updatedBy: null,
+      });
+      expect(
+        vi
+          .mocked(workflowRepo.saveWorkflowDefinition)
+          .mock.lastCall?.[3]?.map((s) => s.config.url),
+      ).toEqual([other, realUrl].slice(0, input.length));
+    }
+    await expect(
+      service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
+        steps: [
+          {
+            type: "webhook",
+            delayMs: 0,
+            body: "{}",
+            url: "https://discord.com/***oken",
+          },
+        ],
+        updatedBy: null,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it.each(["active", "paused"] as const)(
+    "returns 409 for a duplicate key on a %s workflow",
+    async (status) => {
+      vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValueOnce({
+        ...workflow,
+        status,
+      });
+      vi.mocked(workflowRepo.saveWorkflowDefinition).mockRejectedValueOnce({
+        cause: { code: "23505" },
+      });
+      await expect(
+        service.updateWorkflow(mockDb, testEnvironment, "wf_abc", {
+          key: "taken",
+          updatedBy: null,
+        }),
+      ).rejects.toThrow(ConflictException);
+    },
+  );
 
   it("restores the stored URL when the redacted form is sent back", async () => {
     const result = await service.updateWorkflow(
@@ -1059,7 +1379,9 @@ describe("updateWorkflow webhook URLs", () => {
       },
     );
 
-    expect(workflowRepo.replaceWorkflowSteps).toHaveBeenCalledWith(mockDb, 1, [
+    expect(
+      vi.mocked(workflowRepo.saveWorkflowDefinition).mock.lastCall?.[3],
+    ).toEqual([
       {
         type: "webhook",
         delayMs: 0,
@@ -1076,7 +1398,9 @@ describe("updateWorkflow webhook URLs", () => {
       updatedBy: 1,
     });
 
-    expect(workflowRepo.replaceWorkflowSteps).toHaveBeenCalledWith(mockDb, 1, [
+    expect(
+      vi.mocked(workflowRepo.saveWorkflowDefinition).mock.lastCall?.[3],
+    ).toEqual([
       { type: "webhook", delayMs: 0, config: { url: newUrl, body: "{}" } },
     ]);
   });
@@ -1111,7 +1435,17 @@ describe("listRuns", () => {
             status: "sent",
             scheduledAt: new Date("2026-01-01T00:00:00Z"),
             sentAt: new Date("2026-01-01T00:00:01Z"),
+            updatedAt: new Date("2026-01-01T00:00:02Z"),
             errorMessage: null,
+          },
+          {
+            stepOrder: 1,
+            type: "webhook",
+            status: "failed",
+            scheduledAt: new Date("2026-01-01T00:01:00Z"),
+            sentAt: null,
+            updatedAt: new Date("2026-01-01T00:01:03Z"),
+            errorMessage: "Webhook responded with 405",
           },
         ],
       },
@@ -1128,9 +1462,20 @@ describe("listRuns", () => {
       name: null,
       externalId: null,
     });
-    expect(result.runs[0]?.steps[0]).toEqual(
-      expect.objectContaining({ type: "email", status: "sent" }),
-    );
+    expect(result.runs[0]?.steps).toMatchObject([
+      {
+        type: "email",
+        status: "sent",
+        sentAt: "2026-01-01T00:00:01.000Z",
+        updatedAt: "2026-01-01T00:00:02.000Z",
+      },
+      {
+        type: "webhook",
+        status: "failed",
+        sentAt: null,
+        updatedAt: "2026-01-01T00:01:03.000Z",
+      },
+    ]);
   });
 
   it("throws NotFoundException when the workflow does not exist", async () => {
@@ -1172,7 +1517,17 @@ describe("listRunsForEnvironment", () => {
             status: "sent",
             scheduledAt: new Date("2026-01-01T00:00:00Z"),
             sentAt: new Date("2026-01-01T00:00:01Z"),
+            updatedAt: new Date("2026-01-01T00:00:02Z"),
             errorMessage: null,
+          },
+          {
+            stepOrder: 1,
+            type: "webhook",
+            status: "failed",
+            scheduledAt: new Date("2026-01-01T00:01:00Z"),
+            sentAt: null,
+            updatedAt: new Date("2026-01-01T00:01:03Z"),
+            errorMessage: "Webhook responded with 405",
           },
         ],
       },
@@ -1194,9 +1549,20 @@ describe("listRunsForEnvironment", () => {
       name: null,
       externalId: null,
     });
-    expect(result.runs[0]?.steps[0]).toEqual(
-      expect.objectContaining({ type: "email", status: "sent" }),
-    );
+    expect(result.runs[0]?.steps).toMatchObject([
+      {
+        type: "email",
+        status: "sent",
+        sentAt: "2026-01-01T00:00:01.000Z",
+        updatedAt: "2026-01-01T00:00:02.000Z",
+      },
+      {
+        type: "webhook",
+        status: "failed",
+        sentAt: null,
+        updatedAt: "2026-01-01T00:01:03.000Z",
+      },
+    ]);
   });
 });
 
@@ -1403,8 +1769,16 @@ describe("broadcast pause/resume/cancel", () => {
 // ---------------------------------------------------------------------------
 describe("getWorkflow", () => {
   it("returns the workflow with derived step-outcome counts", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValue({
       id: 1,
+      environmentId: 10,
+      draftRevision: 0,
+      channels: null,
+      deletedAt: null,
+      createdBy: null,
+      updatedBy: null,
+      deletedBy: null,
+      triggers: [],
       publicId: "wf_abc",
       key: "user-signup",
       name: "Signup",
@@ -1413,16 +1787,20 @@ describe("getWorkflow", () => {
       type: "automation",
       createdAt: new Date("2026-01-01T00:00:00Z"),
       updatedAt: new Date("2026-01-01T00:00:00Z"),
-    } as any);
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([
-      {
-        publicId: "step_1",
-        stepOrder: 0,
-        type: "email",
-        delayMs: 0,
-        config: { subject: "hi", body: "hi" },
-      },
-    ] as any);
+      steps: [
+        {
+          id: 1,
+          workflowId: 1,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          publicId: "step_1",
+          stepOrder: 0,
+          type: "email",
+          delayMs: 0,
+          config: { subject: "hi", body: "hi" },
+        },
+      ],
+    });
     vi.mocked(workflowRunRepo.getWorkflowStepCounts).mockResolvedValue({
       pending: 2,
       sent: 5,
@@ -1462,8 +1840,16 @@ describe("getWorkflow", () => {
   });
 
   it("reports a null successRate when there have been no sends or failures yet", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValue({
       id: 1,
+      environmentId: 10,
+      draftRevision: 0,
+      channels: null,
+      deletedAt: null,
+      createdBy: null,
+      updatedBy: null,
+      deletedBy: null,
+      triggers: [],
       publicId: "wf_abc",
       key: "user-signup",
       name: "Signup",
@@ -1472,8 +1858,8 @@ describe("getWorkflow", () => {
       type: "automation",
       createdAt: new Date("2026-01-01T00:00:00Z"),
       updatedAt: new Date("2026-01-01T00:00:00Z"),
-    } as any);
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([] as any);
+      steps: [],
+    });
     vi.mocked(workflowRunRepo.getWorkflowStepCounts).mockResolvedValue({
       pending: 3,
       sent: 0,
@@ -1493,7 +1879,7 @@ describe("getWorkflow", () => {
   });
 
   it("throws NotFoundException when the workflow does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(undefined);
+    vi.mocked(workflowRepo.getWorkflowDefinition).mockResolvedValue(undefined);
 
     await expect(
       service.getWorkflow(mockDb, testEnvironment, "wf_missing"),

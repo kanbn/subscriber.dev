@@ -58,7 +58,7 @@ export function WorkflowsScreen({
           : { type: "webhook", url: values.url.trim(), body: values.body };
 
       const response = await createWorkflow({
-        key: values.key.trim(),
+        key: values.key.trim() || undefined,
         name: values.name.trim(),
         description: values.description.trim() || undefined,
         type: "automation",

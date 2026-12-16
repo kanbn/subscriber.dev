@@ -4,10 +4,6 @@ import {
   ComboboxInput,
   ComboboxOption,
   ComboboxOptions,
-  Listbox,
-  ListboxButton,
-  ListboxOption,
-  ListboxOptions,
 } from "@headlessui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -24,67 +20,13 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 
 import { BroadcastRecipients } from "./BroadcastRecipients";
+import { DashboardSelect } from "./DashboardSelect";
 import { monoStack } from "./Marketing";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 
 type Rule = TagCondition | AttributeCondition;
 const optedIn = { type: "optedIn" } as const;
 const input = "min-w-0 rounded-md border bg-background px-3 py-2";
-export function BroadcastSelect<T extends string>({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-  compact = false,
-}: {
-  id?: string;
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange: (value: T) => void;
-  compact?: boolean;
-}) {
-  return (
-    <Listbox value={value} onChange={onChange}>
-      <ListboxButton
-        id={id}
-        aria-label={label}
-        className={`flex min-w-0 items-center justify-between gap-3 rounded-md border bg-background text-left text-xs text-foreground transition-colors outline-none hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-foreground/30 data-open:border-foreground/30 ${compact ? "px-2.5 py-1" : "px-3 py-2"}`}
-      >
-        <span className="truncate">
-          {options.find(([key]) => key === value)?.[1]}
-        </span>
-        <TbChevronDown
-          aria-hidden="true"
-          size={14}
-          className="shrink-0 text-muted-foreground"
-        />
-      </ListboxButton>
-      <ListboxOptions
-        anchor={{ to: "bottom start", gap: 4 }}
-        style={{ fontFamily: monoStack }}
-        className={menuContentClass + " w-(--button-width)! min-w-28 text-xs"}
-      >
-        {options.map(([key, text]) => (
-          <ListboxOption
-            key={key}
-            value={key}
-            className={menuItemClass + " group justify-between text-xs!"}
-          >
-            <span>{text}</span>
-            <TbCheck
-              aria-hidden="true"
-              size={14}
-              className="invisible shrink-0 group-data-selected:visible"
-            />
-          </ListboxOption>
-        ))}
-      </ListboxOptions>
-    </Listbox>
-  );
-}
-
 function isRule(condition: AudienceCondition): condition is Rule {
   return condition.type === "tag" || condition.type === "attribute";
 }
@@ -261,7 +203,7 @@ export function BroadcastAudience({
             {describeAudience(value)}
           </span>
         ) : (
-          <BroadcastSelect
+          <DashboardSelect
             id="broadcast-audience"
             label="Audience"
             options={[
@@ -317,7 +259,7 @@ export function BroadcastAudience({
             {rules.length > 1 ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 Opted-in subscribers matching
-                <BroadcastSelect
+                <DashboardSelect
                   label="Match filters"
                   compact
                   options={[
@@ -377,7 +319,7 @@ export function BroadcastAudience({
                     replace({ ...rule, field: event.target.value })
                   }
                 />
-                <BroadcastSelect<AttributeCondition["op"]>
+                <DashboardSelect<AttributeCondition["op"]>
                   label="Comparison"
                   options={[
                     ["equals", "equals"],

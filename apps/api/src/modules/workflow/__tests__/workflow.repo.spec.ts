@@ -6,8 +6,8 @@ import {
   getWorkflowById,
   getWorkflowByKey,
   replaceWorkflowSteps,
+  saveWorkflowDefinition,
   softDeleteWorkflow,
-  updateWorkflow,
 } from "@subscriber.dev/db/repository/workflow.repo";
 
 // ---------------------------------------------------------------------------
@@ -106,6 +106,23 @@ describe("getWorkflowByKey", () => {
 // ---------------------------------------------------------------------------
 
 describe("createWorkflow", () => {
+  it("defaults the key to the public ID of the inserted workflow", async () => {
+    const insertChain = makeInsertChain([{ id: 1 }]);
+    await createWorkflow(makeMockDb({ insertChain }), {
+      environmentId: 10,
+      name: "Untitled workflow",
+      status: "draft",
+      steps: [],
+      createdBy: null,
+    });
+    const row = insertChain.values.mock.calls[0]?.[0] as {
+      publicId: string;
+      key: string;
+    };
+    expect(row.publicId).toBeTruthy();
+    expect(row.key).toBe("workflow-" + row.publicId);
+  });
+
   it("creates the workflow then its steps inside a transaction", async () => {
     const workflow = { id: 1, key: "user-signup" };
     const steps = [{ id: 1, stepOrder: 0 }];
@@ -129,6 +146,10 @@ describe("createWorkflow", () => {
     });
 
     expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(insertChain.values).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ key: "user-signup" }),
+    );
     expect(result).toEqual({ workflow, steps, triggers: [] });
   });
 
@@ -173,19 +194,57 @@ describe("replaceWorkflowSteps", () => {
 });
 
 // ---------------------------------------------------------------------------
-// updateWorkflow / softDeleteWorkflow
+// saveWorkflowDefinition / softDeleteWorkflow
 // ---------------------------------------------------------------------------
 
-describe("updateWorkflow", () => {
-  it("updates and returns the workflow", async () => {
-    const updated = { id: 1, name: "New name" };
-    const db = makeMockDb({ updateChain: makeUpdateChain([updated]) });
+describe("saveWorkflowDefinition", () => {
+  it.each(["draft", "paused", "active"] as const)(
+    "stops before replacing children after a concurrent %s edit",
+    async (status) => {
+      const updateChain = makeUpdateChain([]);
+      const deleteChain = makeDeleteChain();
+      const db = makeMockDb({ updateChain, deleteChain });
+      const result = await saveWorkflowDefinition(
+        db,
+        { id: 1, status, draftRevision: 3 },
+        { status: "active", updatedBy: 1 },
+        [],
+        [],
+        [],
+      );
+      expect(result).toBeUndefined();
+      expect(updateChain.set).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "active", draftRevision: 4 }),
+      );
+      expect(deleteChain.where).not.toHaveBeenCalled();
+    },
+  );
 
-    const result = await updateWorkflow(db, 1, {
-      name: "New name",
-      updatedBy: 1,
+  it("propagates a failed step insert to the outer activation transaction", async () => {
+    const insertChain = makeInsertChain([]);
+    insertChain.returning.mockRejectedValueOnce(new Error("Insert failed"));
+    const db = makeMockDb({
+      updateChain: makeUpdateChain([{ id: 1, status: "active" }]),
+      insertChain,
     });
-    expect(result).toEqual(updated);
+    const transaction = vi.spyOn(db, "transaction");
+    await expect(
+      saveWorkflowDefinition(
+        db,
+        { id: 1, status: "paused", draftRevision: 0 },
+        { status: "active", updatedBy: 1 },
+        [
+          {
+            type: "email",
+            delayMs: 0,
+            config: { subject: "Hello", body: "Hi" },
+          },
+        ],
+        undefined,
+        undefined,
+      ),
+    ).rejects.toThrow("Insert failed");
+    expect(transaction).toHaveBeenCalledTimes(2);
   });
 });
 

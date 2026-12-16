@@ -22,6 +22,8 @@ import {
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
 
+import { literalSubstring } from "./search.js";
+
 export const getEnvironmentById = async (
   db: dbClient,
   environmentId: number,
@@ -447,10 +449,6 @@ export async function countAudience(
     .from(subscribers)
     .where(audienceFilter(environmentId, condition));
   return row?.matchedCount ?? 0;
-}
-
-export function literalSubstring(value: string) {
-  return "%" + value.replace(/[\\%_]/g, "\\$&") + "%";
 }
 
 export function listAudienceRecipients(

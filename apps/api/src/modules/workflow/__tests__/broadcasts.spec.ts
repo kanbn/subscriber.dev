@@ -245,6 +245,26 @@ it("migrates and enforces broadcast lifecycle and concurrency rules", async () =
       (await workflows.listWorkflows(db, e, { limit: 20, offset: 0 })).length,
       0,
     );
+    // Search only automations, even when an underlying broadcast has the same name.
+    await db.insert(schema.workflows).values([
+      { environmentId: e, key: "welcome_v2", name: "Test" },
+      { environmentId: e, key: "welcome-v2", name: "Welcome" },
+      {
+        environmentId: e,
+        key: "welcome-old",
+        name: "Test",
+        deletedAt: new Date(),
+      },
+    ]);
+    const searchWorkflows = async (q: string, offset = 0) =>
+      (await workflows.listWorkflows(db, e, { limit: 1, offset, q })).map(
+        (row) => row.key,
+      );
+    assert.deepEqual(await searchWorkflows("TEST"), ["welcome_v2"]);
+    assert.deepEqual(await searchWorkflows("test", 1), []);
+    assert.deepEqual(await searchWorkflows("WELCOME_v2"), ["welcome_v2"]);
+    assert.deepEqual(await searchWorkflows("welcome", 1), ["welcome-v2"]);
+    assert.deepEqual(await searchWorkflows("%"), []);
     await assert.rejects(service.getCampaign(db, e + 1, id), { status: 404 });
     const sent = await Promise.allSettled([
       service.sendCampaign(db, e, id),

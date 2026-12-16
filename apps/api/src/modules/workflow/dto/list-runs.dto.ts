@@ -19,6 +19,11 @@ export const WorkflowRunStepSummarySchema = z.object({
   ]),
   scheduledAt: z.iso.datetime(),
   sentAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso
+    .datetime()
+    .describe(
+      "When the step record was last updated, including failures, skips and cancellations.",
+    ),
   errorMessage: z.string().nullable(),
   bounceType: z.enum(["hard", "soft"]).nullable(),
 });

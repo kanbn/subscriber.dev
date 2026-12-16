@@ -7,7 +7,7 @@ import TextInput from "./TextInput.js";
 export interface WorkflowMetaValues {
   name: string;
   description: string;
-  status: "active" | "paused";
+  status: "active" | "paused" | "draft";
 }
 
 const SUBMIT_VALUE = "__submit__";
@@ -67,6 +67,9 @@ export function WorkflowMetaForm({
         <Text color="yellow">Status:</Text>
         <SelectInput
           items={[
+            ...(initialValues.status === "draft"
+              ? [{ label: "Draft", value: "draft" as const }]
+              : []),
             { label: "Active", value: "active" as const },
             { label: "Paused", value: "paused" as const },
           ]}
@@ -94,7 +97,7 @@ export function WorkflowMetaForm({
             value: "description",
           },
           {
-            label: `Status: ${values.status === "active" ? "Active" : "Paused"}`,
+            label: `Status: ${values.status.charAt(0).toUpperCase() + values.status.slice(1)}`,
             value: STATUS_VALUE,
           },
           { label: "Save changes", value: SUBMIT_VALUE },

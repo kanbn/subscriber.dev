@@ -1,18 +1,7 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import {
-  Dialog,
-  DialogPanel,
-  DialogTitle,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-} from "@headlessui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { TbCopy, TbDots, TbEdit, TbEye, TbTrash } from "react-icons/tb";
-import { twMerge } from "tailwind-merge";
 
 import type { ListEnvironmentBroadcastsResponseDtoBroadcastsItem as Broadcast } from "@subscriber.dev/api-client/hooks";
 import {
@@ -23,9 +12,10 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
-import { ListSearchHeader } from "./ListSearchHeader";
-import { monoStack } from "./Marketing";
-import { menuContentClass, menuItemClass } from "./menuStyles";
+import { useErrorToast } from "~/components/Toast";
+import { errorMessage } from "./errorMessage";
+import { DeleteListItemDialog, ListRowActions } from "./ListRowActions";
+import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
 
 const pageSize = 25;
 
@@ -40,39 +30,18 @@ export function BroadcastList({
 }) {
   const [search, setSearch] = useState("");
   const [selected, select] = useState<Broadcast>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function remove() {
-    if (!selected || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await deleteBroadcast(encodeURIComponent(selected.publicId), {
-        headers: { "x-environment-id": environment },
-      });
-      await cache.invalidateQueries({
-        queryKey: ["dashboard", user, environment, "recent-broadcasts"],
-      });
-      select(undefined);
-    } catch {
-      setError(
-        "Couldn’t delete this broadcast. Check its status and try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
   const cache = useQueryClient();
   return (
     <>
       <ListSearchHeader title="Broadcasts" setSearch={setSearch}>
-        {environment && (
-          <Link
-            className="shrink-0 rounded-md border px-3 py-2 text-xs"
-            href={href + "/new"}
-          >
+        {environment ? (
+          <Link className={listCreateClass} href={href + "/new"}>
             New broadcast
           </Link>
+        ) : (
+          <button disabled className={listCreateClass}>
+            New broadcast
+          </button>
         )}
       </ListSearchHeader>
       <BroadcastResults
@@ -80,55 +49,24 @@ export function BroadcastList({
         environment={environment}
         user={user}
         href={href}
-        onDelete={(row) => {
-          setError("");
-          select(row);
-        }}
+        onDelete={select}
         search={search}
       />
-      <Dialog
-        open={!!selected}
-        onClose={() => {
-          if (!busy) select(undefined);
-        }}
-        className="relative z-50"
-      >
-        <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
-        <div className="fixed inset-0 grid place-items-center">
-          <DialogPanel
-            style={{ fontFamily: monoStack }}
-            className="w-[min(26rem,92vw)] space-y-4 rounded-lg border bg-background p-5 text-xs shadow-lg"
-          >
-            <DialogTitle className="text-sm font-semibold">
-              Delete broadcast
-            </DialogTitle>
-            <p className="break-words">
-              Delete “{selected?.name}” from this environment?
-            </p>
-            {error && (
-              <p role="alert" className="text-red-600">
-                {error}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                className="rounded-md border px-3 py-2"
-                disabled={busy}
-                onClick={() => select(undefined)}
-              >
-                Cancel
-              </button>
-              <button
-                className="rounded-md bg-red-700 px-3 py-2 text-white"
-                disabled={busy}
-                onClick={() => void remove()}
-              >
-                {busy ? "Deleting…" : "Delete"}
-              </button>
-            </div>
-          </DialogPanel>
-        </div>
-      </Dialog>
+      {selected && (
+        <DeleteListItemDialog
+          resource="broadcast"
+          name={selected.name}
+          onClose={() => select(undefined)}
+          onDelete={async () => {
+            await deleteBroadcast(encodeURIComponent(selected.publicId), {
+              headers: { "x-environment-id": environment },
+            });
+            await cache.invalidateQueries({
+              queryKey: ["dashboard", user, environment, "recent-broadcasts"],
+            });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -149,13 +87,12 @@ function BroadcastResults({
   const [offset, setOffset] = useState(0);
   const copyKeys = useRef(new Map<string, string>());
   const [copying, setCopying] = useState(false);
-  const [copyError, setCopyError] = useState("");
+  const showError = useErrorToast();
   const router = useRouter();
   const cache = useQueryClient();
   async function duplicate(id: string) {
     if (copying) return;
     setCopying(true);
-    setCopyError("");
     const request = { headers: { "x-environment-id": environment } };
     const origin = router.asPath;
     try {
@@ -165,7 +102,7 @@ function BroadcastResults({
         source.data.body === null ||
         source.data.subject === null
       ) {
-        setCopyError(
+        showError(
           "The original email content is unavailable for this broadcast.",
         );
         return;
@@ -200,7 +137,7 @@ function BroadcastResults({
         request,
       );
       if (copy.status !== 201) {
-        setCopyError("Couldn’t duplicate this broadcast.");
+        showError("Couldn’t duplicate this broadcast.");
         return;
       }
       copyKeys.current.delete(sourceKey);
@@ -209,9 +146,12 @@ function BroadcastResults({
       });
       if (router.asPath === origin)
         await router.push(href + "/" + encodeURIComponent(copy.data.publicId));
-    } catch {
-      setCopyError(
-        "Couldn’t duplicate this broadcast. Check your drafts before trying again.",
+    } catch (cause) {
+      showError(
+        errorMessage(
+          cause,
+          "Couldn’t duplicate this broadcast. Check your drafts before trying again.",
+        ),
       );
     } finally {
       setCopying(false);
@@ -257,11 +197,6 @@ function BroadcastResults({
       {copying && (
         <p role="status" className="mb-3 text-xs">
           Creating draft…
-        </p>
-      )}
-      {copyError && (
-        <p role="alert" className="mb-3 text-xs text-red-600">
-          {copyError}
         </p>
       )}
       {!rows || rows.length ? (
@@ -325,61 +260,14 @@ function BroadcastResults({
                       </time>
                     </td>
                     <td className="px-3 text-right">
-                      <Menu>
-                        <MenuButton
-                          aria-label={`Actions for ${row.name}`}
-                          className="relative z-10 inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
-                        >
-                          <TbDots size={16} aria-hidden="true" />
-                        </MenuButton>
-                        <MenuItems
-                          style={{ fontFamily: monoStack }}
-                          anchor="bottom end"
-                          className={twMerge(
-                            menuContentClass,
-                            "w-40 [--anchor-gap:4px]",
-                          )}
-                        >
-                          <MenuItem>
-                            <Link
-                              className={twMerge(menuItemClass, "text-[13px]")}
-                              href={url}
-                            >
-                              {draft ? (
-                                <TbEdit size={14} />
-                              ) : (
-                                <TbEye size={14} />
-                              )}
-                              {draft ? "Edit" : "View"}
-                            </Link>
-                          </MenuItem>
-                          <MenuItem disabled={copying}>
-                            <button
-                              type="button"
-                              className={twMerge(menuItemClass, "text-[13px]")}
-                              disabled={copying}
-                              onClick={() => void duplicate(row.publicId)}
-                            >
-                              <TbCopy size={14} />
-                              Duplicate
-                            </button>
-                          </MenuItem>
-                          {canDelete && (
-                            <MenuItem>
-                              <button
-                                className={twMerge(
-                                  menuItemClass,
-                                  "text-[13px]",
-                                )}
-                                onClick={() => onDelete(row)}
-                              >
-                                <TbTrash size={14} />
-                                Delete
-                              </button>
-                            </MenuItem>
-                          )}
-                        </MenuItems>
-                      </Menu>
+                      <ListRowActions
+                        name={row.name}
+                        url={url}
+                        editable={draft}
+                        copying={copying}
+                        onDuplicate={() => void duplicate(row.publicId)}
+                        onDelete={canDelete ? () => onDelete(row) : undefined}
+                      />
                     </td>
                   </tr>
                 );

@@ -12,6 +12,9 @@ import {
   updateSubscriber,
 } from "@subscriber.dev/api-client/hooks";
 
+import { useErrorToast } from "~/components/Toast";
+import { errorMessage } from "./errorMessage";
+
 export type SubscriberAction =
   { kind: "add" } | { kind: "edit" | "delete"; subscriber: Subscriber };
 const fields = [
@@ -37,7 +40,7 @@ export function SubscriberDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const showError = useErrorToast();
   const subscriber = action.kind === "add" ? undefined : action.subscriber;
   const sidePanel = action.kind !== "delete";
   const title =
@@ -78,7 +81,6 @@ export function SubscriberDialog({
     if (busy || closing) return;
     const form = new FormData(event.currentTarget);
     const request = { headers: { "x-environment-id": environment } };
-    setError("");
     setBusy(true);
     try {
       if (action.kind === "delete") {
@@ -90,13 +92,14 @@ export function SubscriberDialog({
         const create: CreateSubscriberDto = {};
         const update: UpdateSubscriberDto = {};
         for (const [key] of fields) {
-          const value = String(form.get(key) ?? "").trim();
+          const raw = form.get(key);
+          const value = typeof raw === "string" ? raw.trim() : "";
           if (value) create[key] = value;
           if (value !== (subscriber?.[key] ?? "")) update[key] = value || null;
         }
         if (action.kind === "add") {
           if (!create.email && !create.externalId) {
-            setError("Enter an email address or an external ID.");
+            showError("Enter an email address or an external ID.");
             return;
           }
           await createSubscriber(create, request);
@@ -111,13 +114,8 @@ export function SubscriberDialog({
       await onSaved();
       close();
     } catch (cause) {
-      setError(
-        cause &&
-          typeof cause === "object" &&
-          "message" in cause &&
-          typeof cause.message === "string"
-          ? cause.message
-          : "Couldn’t save this change. Please try again.",
+      showError(
+        errorMessage(cause, "Couldn’t save this change. Please try again."),
       );
     } finally {
       setBusy(false);
@@ -160,10 +158,11 @@ export function SubscriberDialog({
         {action.kind === "delete" ? (
           <p>
             Delete{" "}
-            {action.subscriber.email ||
-              action.subscriber.name ||
-              action.subscriber.externalId ||
-              action.subscriber.publicId}{" "}
+            {[
+              action.subscriber.email,
+              action.subscriber.name,
+              action.subscriber.externalId,
+            ].find(Boolean) ?? action.subscriber.publicId}{" "}
             from this environment?
           </p>
         ) : (
@@ -183,11 +182,6 @@ export function SubscriberDialog({
               </label>
             ))}
           </fieldset>
-        )}
-        {error && (
-          <p role="alert" className="text-red-600 dark:text-red-400">
-            {error}
-          </p>
         )}
         <div
           className={`flex justify-end gap-2 ${sidePanel ? "mt-auto border-t pt-4" : ""}`}

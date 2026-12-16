@@ -1,4 +1,14 @@
-import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+} from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import type {
@@ -11,6 +21,8 @@ import {
   workflowTriggers,
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
+
+import { literalSubstring } from "./search.js";
 
 interface WorkflowStepInput {
   type: string;
@@ -44,6 +56,24 @@ export const getWorkflowByPublicId = async (
   });
 };
 
+export const getWorkflowDefinition = (
+  db: dbClient,
+  environmentId: number,
+  publicId: string,
+) =>
+  db.query.workflows.findFirst({
+    where: and(
+      eq(workflows.environmentId, environmentId),
+      eq(workflows.type, "automation"),
+      eq(workflows.publicId, publicId),
+      isNull(workflows.deletedAt),
+    ),
+    with: {
+      steps: { orderBy: asc(workflowSteps.stepOrder) },
+      triggers: { orderBy: asc(workflowTriggers.id) },
+    },
+  });
+
 export const getWorkflowByKey = async (
   db: dbClient,
   environmentId: number,
@@ -62,7 +92,12 @@ export const getWorkflowByKey = async (
 export const listWorkflows = async (
   db: dbClient,
   environmentId: number,
-  opts: { limit: number; offset: number; type?: "automation" | "broadcast" },
+  opts: {
+    limit: number;
+    offset: number;
+    type?: "automation" | "broadcast";
+    q?: string;
+  },
 ) => {
   return await db.query.workflows.findMany({
     where: and(
@@ -70,8 +105,14 @@ export const listWorkflows = async (
       eq(workflows.type, "automation"),
       isNull(workflows.deletedAt),
       opts.type ? eq(workflows.type, opts.type) : undefined,
+      opts.q
+        ? or(
+            ilike(workflows.name, literalSubstring(opts.q)),
+            ilike(workflows.key, literalSubstring(opts.q)),
+          )
+        : undefined,
     ),
-    orderBy: asc(workflows.createdAt),
+    orderBy: [asc(workflows.createdAt), asc(workflows.id)],
     limit: opts.limit,
     offset: opts.offset,
   });
@@ -105,10 +146,11 @@ export const createWorkflow = async (
   db: dbClient,
   data: {
     environmentId: number;
-    key: string;
+    key?: string;
     name: string;
     description?: string | null;
     type?: "automation" | "broadcast";
+    status?: "active" | "paused" | "draft";
     channels?: WorkflowChannels | null;
     steps: WorkflowStepInput[];
     triggers?: WorkflowTriggerInput[];
@@ -117,15 +159,17 @@ export const createWorkflow = async (
   },
 ) => {
   return await db.transaction(async (tx) => {
+    const publicId = generateUID();
     const [workflow] = await tx
       .insert(workflows)
       .values({
-        publicId: generateUID(),
+        publicId,
         environmentId: data.environmentId,
-        key: data.key,
+        key: data.key ?? "workflow-" + publicId,
         name: data.name,
         description: data.description ?? null,
         type: data.type ?? "automation",
+        status: data.status,
         channels: data.channels ?? null,
         createdBy: data.createdBy,
         updatedBy: data.createdBy,
@@ -134,19 +178,21 @@ export const createWorkflow = async (
 
     if (!workflow) throw new Error("Failed to create workflow");
 
-    const stepRows = await tx
-      .insert(workflowSteps)
-      .values(
-        data.steps.map((s, i) => ({
-          publicId: generateUID(),
-          workflowId: workflow.id,
-          stepOrder: i,
-          type: s.type,
-          delayMs: s.delayMs,
-          config: s.config,
-        })),
-      )
-      .returning();
+    const stepRows = data.steps.length
+      ? await tx
+          .insert(workflowSteps)
+          .values(
+            data.steps.map((s, i) => ({
+              publicId: generateUID(),
+              workflowId: workflow.id,
+              stepOrder: i,
+              type: s.type,
+              delayMs: s.delayMs,
+              config: s.config,
+            })),
+          )
+          .returning()
+      : [];
 
     const triggerValues = [
       ...(data.triggers ?? []).map((t) => ({ ...t, action: "start" as const })),
@@ -175,7 +221,7 @@ export const createWorkflow = async (
 };
 
 export const replaceWorkflowSteps = async (
-  db: dbClient,
+  db: Pick<dbClient, "transaction">,
   workflowId: number,
   steps: WorkflowStepInput[],
 ) => {
@@ -184,6 +230,7 @@ export const replaceWorkflowSteps = async (
       .delete(workflowSteps)
       .where(eq(workflowSteps.workflowId, workflowId));
 
+    if (!steps.length) return [];
     return await tx
       .insert(workflowSteps)
       .values(
@@ -200,9 +247,12 @@ export const replaceWorkflowSteps = async (
   });
 };
 
-export const updateWorkflow = async (
+export const saveWorkflowDefinition = async (
   db: dbClient,
-  id: number,
+  existing: Pick<
+    typeof workflows.$inferSelect,
+    "id" | "status" | "draftRevision"
+  >,
   data: {
     key?: string;
     name?: string;
@@ -211,15 +261,45 @@ export const updateWorkflow = async (
     channels?: WorkflowChannels | null;
     updatedBy: number | null;
   },
-) => {
-  const [result] = await db
-    .update(workflows)
-    .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(workflows.id, id), isNull(workflows.deletedAt)))
-    .returning();
-
-  return result;
-};
+  steps: WorkflowStepInput[] | undefined,
+  starts: WorkflowTriggerInput[] | undefined,
+  exits: WorkflowTriggerInput[] | undefined,
+) =>
+  db.transaction(async (tx) => {
+    const [workflow] = await tx
+      .update(workflows)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+        draftRevision: existing.draftRevision + 1,
+      })
+      .where(
+        and(
+          eq(workflows.id, existing.id),
+          eq(workflows.status, existing.status),
+          eq(workflows.draftRevision, existing.draftRevision),
+          isNull(workflows.deletedAt),
+        ),
+      )
+      .returning();
+    if (!workflow) return;
+    if (steps) await replaceWorkflowSteps(tx, workflow.id, steps);
+    if (starts) await replaceWorkflowTriggers(tx, workflow, "start", starts);
+    if (exits) await replaceWorkflowTriggers(tx, workflow, "exit", exits);
+    return {
+      workflow,
+      steps: await tx
+        .select()
+        .from(workflowSteps)
+        .where(eq(workflowSteps.workflowId, workflow.id))
+        .orderBy(asc(workflowSteps.stepOrder)),
+      triggers: await tx
+        .select()
+        .from(workflowTriggers)
+        .where(eq(workflowTriggers.workflowId, workflow.id))
+        .orderBy(asc(workflowTriggers.id)),
+    };
+  });
 
 export const softDeleteWorkflow = async (
   db: dbClient,
@@ -247,7 +327,7 @@ export const listTriggersForWorkflow = async (
 };
 
 export const replaceWorkflowTriggers = async (
-  db: dbClient,
+  db: Pick<dbClient, "transaction">,
   workflow: { id: number; environmentId: number },
   action: WorkflowTriggerAction,
   triggers: WorkflowTriggerInput[],
@@ -294,6 +374,7 @@ export const listWorkflowsTriggeredBy = async (
       and(
         eq(workflowTriggers.environmentId, environmentId),
         eq(workflowTriggers.action, action),
+        ne(workflows.status, "draft"),
         eq(workflowTriggers.source, source),
         inArray(workflowTriggers.event, events),
         isNull(workflows.deletedAt),

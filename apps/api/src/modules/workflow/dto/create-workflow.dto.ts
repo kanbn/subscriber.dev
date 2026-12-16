@@ -58,10 +58,9 @@ export const workflowChannelsSchema = z
 const EmailWorkflowStepSchema = z.object({
   type: z.literal("email"),
   delayMs: delayMsSchema,
-  subject: z.string().min(1).max(500),
+  subject: z.string().max(500),
   body: z
     .string()
-    .min(1)
     .describe(
       'HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber\'s unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button.',
     ),
@@ -74,14 +73,15 @@ const WebhookWorkflowStepSchema = z.object({
   delayMs: delayMsSchema,
   url: z
     .string()
-    .url()
-    .refine((u) => u.startsWith("https://"), "url must use https")
+    .refine(
+      (u) => !u || (u.startsWith("https://") && URL.canParse(u)),
+      "Enter an HTTPS URL or leave it empty for drafts",
+    )
     .describe(
       "Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again.",
     ),
   body: z
     .string()
-    .min(1)
     .describe(
       'JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON.',
     ),
@@ -134,14 +134,24 @@ export const CreateWorkflowSchema = z.object({
     .string()
     .min(1)
     .max(255)
+    .optional()
     .describe(
-      'Stable identifier used to trigger this workflow, e.g. "user-signup". Unique within the environment.',
+      'Unique trigger key within the environment, e.g. "user-signup". Defaults to workflow-<publicId> when omitted.',
     ),
   name: z.string().min(1).max(255),
+  status: z
+    .enum(["active", "paused", "draft"])
+    .optional()
+    .describe(
+      "Defaults to active. Draft workflows may have incomplete steps and cannot run.",
+    ),
   description: z.string().max(2000).optional(),
   type: z.literal("automation").default("automation"),
   channels: workflowChannelsSchema.optional(),
-  steps: z.array(WorkflowStepSchema).min(1).max(50),
+  steps: z
+    .array(WorkflowStepSchema)
+    .max(50)
+    .describe("At least one complete step is required unless status is draft."),
   triggers: workflowTriggersSchema.optional(),
   exitConditions: workflowExitConditionsSchema.optional(),
 });
@@ -173,7 +183,14 @@ export const WorkflowSchema = z.object({
   key: z.string(),
   name: z.string(),
   description: z.string().nullable(),
-  status: z.enum(["active", "paused"]),
+  status: z.enum(["active", "paused", "draft"]),
+  draftRevision: z
+    .number()
+    .int()
+    .optional()
+    .describe(
+      "Current draft revision. Required when editing or activating a draft.",
+    ),
   type: z.enum(["automation", "broadcast"]),
   channels: z
     .object({

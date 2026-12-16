@@ -33,10 +33,11 @@ You describe a workflow as JSON:
 
 | Field | Description |
 | --- | --- |
-| `key` | Stable identifier you trigger the workflow by, such as `welcome`. Unique within the environment. |
+| `key` | Optional trigger key, unique within the environment. Defaults to `workflow-<publicId>`, for example `workflow-5fg2txefr7ye`. |
 | `name`, `description` | For you and your agent. |
 | `type` | Optional. Defaults to `automation`. |
-| `steps` | 1 to 50 email or webhook steps. |
+| `status` | Defaults to `active`. Use `draft` to save unfinished work or `paused` for a complete workflow that should not run yet. |
+| `steps` | Up to 50 email or webhook steps. Only drafts can have zero steps. |
 | `triggers`, `exitConditions` | Events from connected integrations that start or stop the workflow. See [Stripe triggers](/integrations/stripe). |
 
 ## Creating a workflow
@@ -63,6 +64,18 @@ Or ask [your agent](/mcp): "Create a trial onboarding workflow: an email when th
     ```
   </Tab>
 </Tabs>
+
+### Drafts
+
+Select **New workflow** in the dashboard to open an untitled draft. Changes save automatically. Choose **Activate** when every step is ready. Drafts ignore API triggers and integration events.
+
+To create a draft through the API, pass `status: "draft"` and `steps: []` to `POST /workflows` along with a name. The response includes the generated key. You can save incomplete email steps using empty strings for the subject or body. Include the latest `draftRevision` in each `PATCH /workflows/{workflowId}` request. A successful save returns the next revision. A stale revision returns HTTP 409 with the code `WORKFLOW_CHANGED`. Fetch the workflow again before retrying. In the dashboard, **Reapply edits** merges changes to separate fields. If both versions changed the same field, copy your edits before choosing **Reload latest**.
+
+Set `status: "active"` in a patch to activate a draft. Activation requires at least one complete step. To stop new runs after activation, set the status to `paused`.
+
+### Find a workflow
+
+Search by name or key in **Workflows** or call `GET /workflows?q=trial`. Search ignores case and matches literal text before pagination.
 
 ### Sender
 
@@ -112,6 +125,8 @@ Posts JSON to an HTTPS URL, for example to tell your team in Slack or Discord wh
 ```
 
 `body` is rendered as a [template](/templates) and sent as-is with `Content-Type: application/json`. Wrap values in the `json` filter so the result stays valid JSON.
+
+When updating a webhook, pass back the complete redacted URL from the latest response to keep its destination. Two endpoints can share the same visible suffix. In that case the URL includes a fragment identifying the step. Keep the fragment intact, including when reordering steps.
 
 ### Delays
 

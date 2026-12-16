@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 
 import { DashboardHeader } from "./DashboardHeader";
 
+export const listCreateClass =
+  "shrink-0 rounded-md border border-transparent bg-foreground px-3 py-2 text-xs text-background hover:bg-foreground/90 disabled:opacity-50";
+
 export function ListSearchHeader({
   title,
   setSearch,

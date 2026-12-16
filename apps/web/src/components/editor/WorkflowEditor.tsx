@@ -1,10 +1,14 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import { Switch } from "@headlessui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TbArrowLeft, TbMail, TbWebhook } from "react-icons/tb";
+import { z } from "zod";
 
 import type {
+  getWorkflowResponse,
   ListWorkflowsResponseDtoWorkflowsItem,
   ListWorkflowsResponseDtoWorkflowsItemStepsItem,
   UpdateWorkflowDtoStepsItem,
@@ -14,25 +18,130 @@ import {
   getGetWorkflowQueryKey,
   getListIntegrationsQueryKey,
   getListWorkflowsQueryKey,
+  getWorkflow,
   useGetWorkflow,
   useListIntegrations,
   useListWorkflows,
-  usePreviewEmail,
-  useSendTestEmail,
   useUpdateWorkflow,
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
+import { hasEmailBody } from "@subscriber.dev/shared/utils";
 
-import { EmailEditor } from "~/components/editor/EmailEditor";
-import { canEditVisually } from "~/components/editor/html";
-import { Comment, monoStack } from "~/components/Marketing";
+import { monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
+import { useErrorToast } from "~/components/Toast";
 import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
+import { errorMessage } from "../errorMessage";
 import { RecentWorkflowRuns } from "../RecentWorkflowRuns";
-import { emailMedia, errorMessage } from "./emailMedia";
+import {
+  EditorSettings,
+  SettingsToggle,
+  useEditorSettings,
+} from "./EditorSettings";
+import { EmailComposer } from "./EmailComposer";
+import { TestEmailDialog } from "./TestEmailDialog";
+import { useUnsavedEmail } from "./useUnsavedEmail";
+import {
+  AddStep,
+  StepDelay,
+  SubjectText,
+  WorkflowEvents,
+  WorkflowSubject,
+} from "./WorkflowControls";
 
-type Workflow = ListWorkflowsResponseDtoWorkflowsItem;
+type Workflow = Pick<
+  ListWorkflowsResponseDtoWorkflowsItem,
+  | "name"
+  | "publicId"
+  | "draftRevision"
+  | "status"
+  | "steps"
+  | "channels"
+  | "key"
+  | "triggers"
+  | "exitConditions"
+>;
 type Step = ListWorkflowsResponseDtoWorkflowsItemStepsItem;
+
+// Step replacement issues new public IDs. Refresh masked URLs by local identity
+// without replacing the editor or changing URLs typed during the save.
+function refreshWebhookAliases(
+  current: Workflow,
+  submitted: Workflow,
+  result: Workflow,
+) {
+  const replacements = new Map<string, { before: string; after: string }>();
+  for (const step of submitted.steps) {
+    if (step.type !== "webhook" || !step.url?.includes("/***")) continue;
+    const after = result.steps[step.stepOrder]?.url;
+    if (after && after !== step.url)
+      replacements.set(step.publicId, { before: step.url, after });
+  }
+  if (!replacements.size) return current;
+  return {
+    ...current,
+    steps: current.steps.map((step) => {
+      const match = replacements.get(step.publicId);
+      return match && step.url === match.before
+        ? { ...step, url: match.after }
+        : step;
+    }),
+  };
+}
+
+function mergeDraft(
+  base: Workflow,
+  local: Workflow,
+  remote: Workflow,
+  stored: Workflow,
+) {
+  const conflicts: string[] = [];
+  function merge<T>(
+    label: string,
+    before: T,
+    edited: T,
+    latest: T,
+    previous = before,
+  ) {
+    const original = JSON.stringify(before);
+    const change = JSON.stringify(edited);
+    if (change === original) return latest;
+    const fresh = JSON.stringify(latest);
+    if (fresh !== JSON.stringify(previous) && fresh !== change)
+      conflicts.push(label);
+    return edited;
+  }
+  const workflow = {
+    ...remote,
+    name: merge("name", base.name, local.name, remote.name),
+    key: merge("key", base.key, local.key, remote.key),
+    steps: merge("steps", base.steps, local.steps, remote.steps, stored.steps),
+    triggers: merge("triggers", base.triggers, local.triggers, remote.triggers),
+    exitConditions: merge(
+      "exit conditions",
+      base.exitConditions,
+      local.exitConditions,
+      remote.exitConditions,
+    ),
+    channels: {
+      email: {
+        fromName: merge(
+          "sender",
+          base.channels.email?.fromName ?? "",
+          local.channels.email?.fromName ?? "",
+          remote.channels.email?.fromName ?? "",
+        ),
+        replyTo: merge(
+          "reply-to",
+          base.channels.email?.replyTo ?? "",
+          local.channels.email?.replyTo ?? "",
+          remote.channels.email?.replyTo ?? "",
+        ),
+      },
+    },
+  };
+  return { workflow, conflicts };
+}
 
 const button =
   "rounded-md border-border hover:bg-background-50 border px-3 py-2 disabled:opacity-50";
@@ -56,6 +165,13 @@ export default function WorkflowEditor({
     : typeof router.query.workflowId === "string"
       ? router.query.workflowId
       : undefined;
+  const legacyNew = scoped && workflowId === "new";
+  useEffect(() => {
+    if (legacyNew)
+      void router.replace(
+        router.asPath.split("?")[0]?.replace(/\/new$/, "") ?? "/dashboard",
+      );
+  }, [legacyNew, router]);
   const stepOrder =
     typeof router.query.step === "string" ? Number(router.query.step) : null;
 
@@ -70,6 +186,8 @@ export default function WorkflowEditor({
     {
       query: {
         enabled: Boolean(environmentId && session && !workflowId),
+        refetchOnMount: "always",
+        refetchOnWindowFocus: false,
         queryKey: [environmentId, ...getListWorkflowsQueryKey({ limit: 100 })],
       },
     },
@@ -79,7 +197,9 @@ export default function WorkflowEditor({
   ).filter((workflow) => emailSteps(workflow).length > 0);
   const detail = useGetWorkflow(workflowId ?? "", {
     query: {
-      enabled: Boolean(workflowId && environmentId && session),
+      refetchOnMount: "always",
+      refetchOnWindowFocus: false,
+      enabled: Boolean(!legacyNew && workflowId && environmentId && session),
       queryKey: [environmentId, ...getGetWorkflowQueryKey(workflowId ?? "")],
     },
   });
@@ -89,136 +209,134 @@ export default function WorkflowEditor({
       : undefined
     : list[0];
   const activeQuery = workflowId ? detail : workflows;
-  const steps = workflow ? emailSteps(workflow) : [];
-  const step =
-    steps.find((item) => item.stepOrder === stepOrder) ?? steps[0] ?? null;
-
+  const panel = useEditorSettings();
   return (
     <div
       style={{ fontFamily: monoStack }}
-      className="text-[13px] leading-relaxed text-foreground"
+      className="flex min-h-full min-w-0 flex-col text-xs text-foreground"
     >
       <PageHead
         title={
           workflow
-            ? `Edit ${workflow.name} · subscriber.dev`
-            : "Edit email · subscriber.dev"
+            ? workflow.name + " · subscriber.dev"
+            : "Workflow · subscriber.dev"
         }
       />
       <Head>
         <meta name="robots" content="noindex" />
       </Head>
-      <section
-        className={
-          scoped
-            ? "min-w-0"
-            : "mx-auto min-h-screen max-w-[880px] border-x border-border"
-        }
-      >
-        {!session || activeQuery.isPending ? (
-          <WorkflowEditorSkeleton />
-        ) : activeQuery.isError ? (
-          <Message>
-            ✕ this environment doesn&apos;t exist, or you can&apos;t see it.
-          </Message>
-        ) : workflow && scoped && !step ? (
-          <header>
-            <h1 className="text-base font-bold">{workflow.name}</h1>
-          </header>
-        ) : !workflow || !step ? (
-          <Message>
-            ✕ no emails here yet. ask your agent to create a workflow, then open
-            the link it gives you.
-          </Message>
-        ) : (
-          <EmailPane
-            key={`${workflow.publicId}:${step.stepOrder}`}
-            onDirtyChange={onDirtyChange}
-            scoped={scoped}
-            environmentId={environmentId}
-            workflow={workflow}
-            steps={steps}
-            step={step}
-            userEmail={session.user.email}
-          />
-        )}
-        {scoped && workflow && session && (
-          <RecentWorkflowRuns
-            workflowId={workflow.publicId}
-            environment={environmentId}
-            user={session.user.id}
-          />
-        )}
-      </section>
+      {!session || activeQuery.isPending || !activeQuery.isFetchedAfterMount ? (
+        <WorkflowEditorSkeleton />
+      ) : activeQuery.isError || !workflow ? (
+        <p className="p-6">
+          Couldn’t load workflow.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void activeQuery.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      ) : (
+        <WorkflowPane
+          key={workflow.publicId}
+          panel={panel}
+          onDirtyChange={onDirtyChange}
+          scoped={scoped}
+          environmentId={environmentId}
+          workflow={workflow}
+          stepOrder={stepOrder}
+          user={session.user.id}
+          userEmail={session.user.email}
+        />
+      )}
     </div>
   );
 }
 
-function Message({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <p className="px-4 py-12 sm:px-8">{children}</p>
-    </>
-  );
-}
-
-function EmailPane({
+function WorkflowPane({
+  panel,
   onDirtyChange,
   scoped,
   environmentId,
-  workflow,
-  steps,
-  step,
+  workflow: initial,
+  stepOrder,
+  user,
   userEmail,
 }: {
+  panel: ReturnType<typeof useEditorSettings>;
   onDirtyChange?: (dirty: boolean) => void;
   scoped: boolean;
   environmentId: string;
   workflow: Workflow;
-  steps: Step[];
-  step: Step;
+  stepOrder: number | null;
+  user: string;
   userEmail: string;
 }) {
+  const [runs, setRuns] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [saved, setSaved] = useState(initial);
+  // The mounted editor keeps its own step IDs. Compare server snapshots on recovery.
+  const stored = useRef(initial);
+  const [workflow, setWorkflow] = useState(initial);
+  const step =
+    workflow.steps.find((item) => item.stepOrder === stepOrder) ??
+    workflow.steps.find((item) => item.type === "email") ??
+    workflow.steps[0];
+  const isDraft = saved.status === "draft";
+  const isNew = !!step && (isDraft || step.stepOrder >= saved.steps.length);
+  const isEmail = step?.type === "email";
   const queryClient = useQueryClient();
-  const layout = step.layout ?? "default";
-  const [saved, setSaved] = useState({
-    subject: step.subject ?? "",
-    body: step.body ?? "",
-    previewText: step.previewText ?? "",
-    fromName: workflow.channels.email?.fromName ?? "",
-    replyTo: workflow.channels.email?.replyTo ?? "",
-  });
-  const [subject, setSubject] = useState(saved.subject);
-  const [body, setBody] = useState(saved.body);
-  const [previewText, setPreviewText] = useState(saved.previewText);
-  const [fromName, setFromName] = useState(saved.fromName);
-  const [replyTo, setReplyTo] = useState(saved.replyTo);
-  const [showReplyTo, setShowReplyTo] = useState(Boolean(saved.replyTo));
-  const [showPreviewText, setShowPreviewText] = useState(
-    Boolean(saved.previewText),
+  const layout = step?.layout ?? "default";
+  const subject = step?.subject ?? "";
+  const body = step?.body ?? "";
+  const previewText = step?.previewText ?? "";
+  const [fromName, setFromName] = useState(
+    initial.channels.email?.fromName ?? "",
   );
-  const [visual, setVisual] = useState(() =>
-    canEditVisually(saved.body, layout),
-  );
-  const [previewing, setPreviewing] = useState(false);
-  const [mobile, setMobile] = useState(false);
-  const [leave, setLeave] = useState<(() => void) | null>(null);
+  const [replyTo, setReplyTo] = useState(initial.channels.email?.replyTo ?? "");
+  function editStep(values: Partial<Step>) {
+    setNotice(null);
+    setWorkflow((current) => ({
+      ...current,
+      steps: current.steps.map((item) =>
+        item.stepOrder === step?.stepOrder ? { ...item, ...values } : item,
+      ),
+    }));
+  }
   const router = useRouter();
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
-    null,
-  );
-
+  const showError = useErrorToast();
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    if (!notice?.ok) return;
+    if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
 
   const update = useUpdateWorkflow();
-  const preview = usePreviewEmail();
-  const sendTest = useSendTestEmail();
+  const [activating, setActivating] = useState(false);
+  const [failed, setFailed] = useState<{
+    workflow: Workflow;
+    fromName: string;
+    replyTo: string;
+    message: string;
+  }>();
+  const saveError =
+    failed?.workflow === workflow &&
+    failed.fromName === fromName &&
+    failed.replyTo === replyTo
+      ? failed.message
+      : undefined;
+  const saving = useRef(false);
+  const [conflict, setConflict] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const disabled = recovering || activating || (!isDraft && update.isPending);
   const integrations = useListIntegrations({
-    query: { queryKey: [environmentId, ...getListIntegrationsQueryKey()] },
+    query: {
+      enabled: isEmail,
+      queryKey: [environmentId, ...getListIntegrationsQueryKey()],
+    },
   });
   const sender = (
     integrations.data?.status === 200 ? integrations.data.data.integrations : []
@@ -227,16 +345,29 @@ function EmailPane({
     .sort((a, b) => a.priority - b.priority)[0] as
     { fromEmail: string; fromName?: string; replyTo?: string } | undefined;
 
+  const stepsChanged =
+    workflow.steps !== saved.steps &&
+    JSON.stringify(workflow.steps) !== JSON.stringify(saved.steps);
+  const exitsChanged =
+    workflow.exitConditions !== saved.exitConditions &&
+    JSON.stringify(workflow.exitConditions) !==
+      JSON.stringify(saved.exitConditions);
+  const senderChanged =
+    fromName !== (saved.channels.email?.fromName ?? "") ||
+    replyTo !== (saved.channels.email?.replyTo ?? "");
+  const statusChanged = workflow.status !== saved.status;
   const dirty =
-    subject !== saved.subject ||
-    body !== saved.body ||
-    previewText !== saved.previewText ||
-    fromName !== saved.fromName ||
-    replyTo !== saved.replyTo;
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-    return () => onDirtyChange?.(false);
-  }, [dirty, onDirtyChange]);
+    workflow.name !== saved.name ||
+    workflow.key !== saved.key ||
+    (workflow.triggers !== saved.triggers &&
+      JSON.stringify(workflow.triggers) !== JSON.stringify(saved.triggers)) ||
+    statusChanged ||
+    stepsChanged ||
+    exitsChanged ||
+    senderChanged;
+  useUnsavedEmail(dirty, onDirtyChange);
+  const invalidReply =
+    !!replyTo.trim() && !z.email().safeParse(replyTo.trim()).success;
   const content = useMemo(
     () => ({
       subject,
@@ -249,517 +380,921 @@ function EmailPane({
     [subject, body, layout, previewText, fromName, replyTo],
   );
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
-  const save = useCallback(async () => {
-    if (!dirty || update.isPending) return;
-    if (!subject.trim() || !body.trim()) {
-      setNotice({ ok: false, text: "add a subject and a body first." });
+  async function recover(reapply: boolean) {
+    if (recovering) return;
+    if (
+      !reapply &&
+      dirty &&
+      !window.confirm("Discard your local edits and load the latest workflow?")
+    )
       return;
-    }
-    const nextSteps = workflow.steps.map((item): UpdateWorkflowDtoStepsItem => {
-      if (item.stepOrder === step.stepOrder) {
-        return {
-          type: "email",
-          delayMs: item.delayMs,
-          subject: content.subject,
-          body: content.body,
-          layout: content.layout,
-          previewText: content.previewText,
-        };
-      }
-      if (item.type === "email") {
-        return {
-          type: "email",
-          delayMs: item.delayMs,
-          subject: item.subject ?? "",
-          body: item.body ?? "",
-          layout: item.layout ?? "default",
-          previewText: item.previewText,
-        };
-      }
-      return {
-        type: "webhook",
-        delayMs: item.delayMs,
-        url: item.url ?? "",
-        body: item.body ?? "",
-      } as unknown as UpdateWorkflowDtoStepsItem;
-    });
+    setRecovering(true);
     try {
-      await update.mutateAsync({
-        workflowId: workflow.publicId,
-        data: {
-          steps: nextSteps,
-          channels: {
-            email: { fromName: content.fromName, replyTo: content.replyTo },
-          },
-        },
+      const response = await getWorkflow(workflow.publicId, {
+        headers: { "x-environment-id": environmentId },
       });
-      setSaved({ subject, body, previewText, fromName, replyTo });
-      setNotice({ ok: true, text: "saved." });
-      await queryClient.invalidateQueries({
-        queryKey: [environmentId, ...getGetWorkflowQueryKey(workflow.publicId)],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: [environmentId, ...getListWorkflowsQueryKey()],
-      });
+      if (response.status !== 200) throw new Error("Couldn’t reload workflow.");
+      const latest = response.data;
+      let next: Workflow = latest;
+      if (reapply) {
+        if (latest.status !== "draft") {
+          showError(
+            "This workflow is no longer a draft. Copy your changes before reloading.",
+          );
+          return;
+        }
+        const merged = mergeDraft(
+          saved,
+          { ...workflow, channels: { email: { fromName, replyTo } } },
+          latest,
+          stored.current,
+        );
+        if (merged.conflicts.length) {
+          showError(
+            "Both versions changed the following fields. Copy your edits before reloading. " +
+              merged.conflicts.join(", "),
+          );
+          return;
+        }
+        next = merged.workflow;
+      }
+      stored.current = latest;
+      setSaved(latest);
+      setWorkflow(next);
+      setFromName(next.channels.email?.fromName ?? "");
+      setReplyTo(next.channels.email?.replyTo ?? "");
+      setConflict(false);
+      setFailed(undefined);
+      queryClient.setQueryData(
+        [environmentId, ...getGetWorkflowQueryKey(latest.publicId)],
+        response,
+      );
+      setNotice(
+        reapply
+          ? "Edits reapplied to the latest draft."
+          : "Latest workflow loaded.",
+      );
     } catch (error) {
-      setNotice({
-        ok: false,
-        text: errorMessage(error, "couldn't save. try again."),
-      });
+      showError(errorMessage(error, "Couldn’t reload workflow."));
+    } finally {
+      setRecovering(false);
     }
+  }
+
+  const save = useCallback(
+    async (activate = false) => {
+      if (
+        conflict ||
+        (!dirty && !activate) ||
+        saving.current ||
+        disabled ||
+        invalidReply
+      )
+        return;
+      if (isDraft && (!workflow.name.trim() || !workflow.key.trim())) {
+        showError(
+          !workflow.name.trim()
+            ? "Enter a workflow name."
+            : "Enter a workflow key in Settings.",
+        );
+        return;
+      }
+      setNotice(null);
+      const invalid =
+        (activate || (!isDraft && stepsChanged)) &&
+        workflow.steps.find((item) =>
+          item.type === "email"
+            ? !item.subject?.trim() || !hasEmailBody(item.body)
+            : !item.body?.trim() ||
+              !item.url?.startsWith("https://") ||
+              !URL.canParse(item.url),
+        );
+      if (invalid) {
+        setRuns(false);
+        showError(
+          "Step " +
+            (invalid.stepOrder + 1) +
+            (invalid.type === "email"
+              ? " needs a subject and message."
+              : " needs an HTTPS URL and a payload."),
+        );
+        void router.replace(
+          {
+            pathname: router.pathname,
+            query: { ...router.query, step: String(invalid.stepOrder) },
+          },
+          undefined,
+          { shallow: true, scroll: false },
+        );
+        return;
+      }
+      const steps = stepsChanged
+        ? workflow.steps.map((item): UpdateWorkflowDtoStepsItem =>
+            item.type === "email"
+              ? {
+                  type: "email",
+                  delayMs: item.delayMs,
+                  subject: item.subject ?? "",
+                  body: item.body ?? "",
+                  layout: item.layout ?? "default",
+                  previewText: item.previewText,
+                }
+              : {
+                  type: "webhook",
+                  delayMs: item.delayMs,
+                  url: item.url ?? "",
+                  body: item.body ?? "",
+                },
+          )
+        : undefined;
+      if (activate && !workflow.steps.length) {
+        showError("Add a step before activation.");
+        return;
+      }
+      saving.current = true;
+      setActivating(activate);
+      setFailed(undefined);
+      try {
+        const settings = {
+          channels: senderChanged
+            ? {
+                email: { fromName: content.fromName, replyTo: content.replyTo },
+              }
+            : undefined,
+          exitConditions: exitsChanged
+            ? workflow.exitConditions.map(({ source, event }) => ({
+                source,
+                event,
+              }))
+            : undefined,
+        };
+        const result = await update.mutateAsync({
+          workflowId: workflow.publicId,
+          data: {
+            ...settings,
+            steps,
+            ...(isDraft
+              ? {
+                  name: workflow.name.trim(),
+                  key: workflow.key.trim(),
+                  draftRevision: saved.draftRevision,
+                  triggers: workflow.triggers.map(({ source, event }) => ({
+                    source,
+                    event,
+                  })),
+                  status: activate ? "active" : undefined,
+                }
+              : {
+                  status:
+                    statusChanged && workflow.status !== "draft"
+                      ? workflow.status
+                      : undefined,
+                }),
+          },
+        });
+        if (result.status !== 200) throw new Error("Couldn’t save workflow.");
+        stored.current = result.data;
+        if (isDraft && !activate) {
+          // Keep the composer mounted and preserve edits typed while this request was in flight.
+          const submitted = refreshWebhookAliases(
+            workflow,
+            workflow,
+            result.data,
+          );
+          if (submitted !== workflow)
+            setWorkflow((current) =>
+              refreshWebhookAliases(current, workflow, result.data),
+            );
+          setSaved({
+            ...submitted,
+            draftRevision: result.data.draftRevision,
+            channels: {
+              email: {
+                fromName: fromName || undefined,
+                replyTo: replyTo || undefined,
+              },
+            },
+          });
+        } else {
+          setSaved(result.data);
+          setWorkflow(result.data);
+          setFromName(result.data.channels.email?.fromName ?? "");
+          setReplyTo(result.data.channels.email?.replyTo ?? "");
+          setNotice(activate ? "Workflow activated" : "Changes saved");
+        }
+        const detailKey = [
+          environmentId,
+          ...getGetWorkflowQueryKey(result.data.publicId),
+        ];
+        queryClient.setQueryData<getWorkflowResponse>(detailKey, (current) =>
+          current?.status === 200
+            ? {
+                ...current,
+                data: {
+                  ...current.data,
+                  ...result.data,
+                  draftRevision: result.data.draftRevision,
+                },
+              }
+            : current,
+        );
+        void Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: [environmentId, ...getListWorkflowsQueryKey()],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["dashboard", user, environmentId, "workflows"],
+          }),
+        ]);
+      } catch (error) {
+        const message = errorMessage(error, "Couldn’t save changes.");
+        if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          error.code === "WORKFLOW_CHANGED"
+        ) {
+          setConflict(true);
+        } else if (isDraft && !activate)
+          setFailed({ workflow, fromName, replyTo, message });
+        showError(message);
+      } finally {
+        saving.current = false;
+        setActivating(false);
+      }
+    },
+    [
+      dirty,
+      conflict,
+      disabled,
+      showError,
+      saved.draftRevision,
+      fromName,
+      replyTo,
+      isDraft,
+      update,
+      invalidReply,
+      workflow,
+      stepsChanged,
+      statusChanged,
+      senderChanged,
+      content.fromName,
+      content.replyTo,
+      exitsChanged,
+      queryClient,
+      user,
+      environmentId,
+      router,
+    ],
+  );
+
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
+  useEffect(() => {
+    if (
+      !isDraft ||
+      conflict ||
+      !dirty ||
+      update.isPending ||
+      invalidReply ||
+      saveError ||
+      !workflow.name.trim() ||
+      !workflow.key.trim()
+    )
+      return;
+    const timer = window.setTimeout(() => void saveRef.current(), 700);
+    return () => window.clearTimeout(timer);
   }, [
+    isDraft,
+    conflict,
     dirty,
-    update,
-    subject,
-    body,
-    previewText,
+    update.isPending,
+    invalidReply,
+    saveError,
+    workflow,
     fromName,
     replyTo,
-    content,
-    workflow,
-    step.stepOrder,
-    environmentId,
-    queryClient,
+    saved,
   ]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "s") {
         event.preventDefault();
-        void save();
+        if (!testing) void save();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [save]);
+  }, [save, testing]);
 
-  const showPreview = (show: boolean) => {
-    if (show && !previewing) preview.mutate({ data: content });
-    setPreviewing(show);
-  };
-
-  const test = async () => {
+  function canLeave() {
+    return !dirty || window.confirm("Discard unsaved email changes?");
+  }
+  function selectStep(order: number) {
+    setRuns(false);
     setNotice(null);
-    try {
-      await sendTest.mutateAsync({ data: content });
-      setNotice({ ok: true, text: `test sent to ${userEmail}.` });
-    } catch (error) {
-      setNotice({
-        ok: false,
-        text: errorMessage(error, "couldn't send the test email."),
-      });
+    if (order !== step?.stepOrder) {
+      void router.replace(
+        {
+          pathname: router.pathname,
+          query: { ...router.query, step: String(order) },
+        },
+        undefined,
+        { shallow: true, scroll: false },
+      );
     }
-  };
+    if (!panel.wide) panel.showSettings(false);
+  }
+  function addStep(type: "email" | "webhook") {
+    const order = workflow.steps.length;
+    const next: Step = {
+      type,
+      stepOrder: order,
+      publicId: crypto.randomUUID(),
+      delayMs: 0,
+      ...(type === "email"
+        ? { subject: "", body: "", layout: "default" as const }
+        : { url: "", body: "" }),
+    };
+    setWorkflow({ ...workflow, steps: [...workflow.steps, next] });
+    selectStep(order);
+  }
+  function discardStep(order: number) {
+    const steps = workflow.steps
+      .filter((item) => item.stepOrder !== order)
+      .map((item, index) =>
+        item.stepOrder === index ? item : { ...item, stepOrder: index },
+      );
+    setWorkflow({ ...workflow, steps });
+    selectStep(Math.max(0, order - 1));
+  }
+  const backHref = scoped
+    ? (router.asPath.split("?")[0]?.replace(/\/[^/]+$/, "") ?? "/dashboard")
+    : "/";
 
-  const media = useMemo(
-    () =>
-      emailMedia(environmentId, (message) =>
-        setNotice({ ok: false, text: message }),
-      ),
-    [environmentId],
-  );
-
-  const confirmLeave = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    const href = event.currentTarget.getAttribute("href") ?? "/";
-    setLeave(() => () => void router.push(href));
-  };
-
+  const input = "w-full rounded-md border bg-background px-3 py-2";
   return (
     <>
-      {leave && <LeaveDialog onStay={() => setLeave(null)} onLeave={leave} />}
-      <div className={scoped ? "min-w-0 pb-8" : "min-w-0 p-4 sm:p-8"}>
-        <div className="mb-4 flex items-center justify-between text-xs text-muted-foreground">
-          {scoped ? (
-            <Link
-              href={
-                router.asPath.split("?")[0]?.replace(/\/[^/]+$/, "") ??
-                "/dashboard"
-              }
-              onClick={confirmLeave}
-              className="hover:underline"
-            >
-              ← Workflows
-            </Link>
+      {testing && (
+        <TestEmailDialog
+          email={userEmail}
+          content={content}
+          environment={environmentId}
+          onClose={() => setTesting(false)}
+          onSent={(address) => {
+            setTesting(false);
+            setNotice("Test email sent to " + address + ".");
+          }}
+        />
+      )}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 md:px-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <Link
+            href={backHref}
+            onNavigate={(event) => {
+              if (!canLeave()) event.preventDefault();
+            }}
+            className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <TbArrowLeft size={14} />
+            {scoped ? "Workflows" : "subscriber.dev"}
+          </Link>
+          {isDraft ? (
+            <input
+              aria-label="Workflow name"
+              className="max-w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-1 text-sm font-semibold hover:border-border focus:border-border"
+              disabled={disabled}
+              maxLength={255}
+              onFocus={(event) => {
+                if (workflow.name === "Untitled workflow")
+                  event.currentTarget.select();
+              }}
+              placeholder="Workflow name"
+              value={workflow.name}
+              onChange={(event) => {
+                const name = event.target.value;
+                setNotice(null);
+                setWorkflow((current) => ({
+                  ...current,
+                  name,
+                }));
+              }}
+            />
           ) : (
-            <Link href="/" onClick={confirmLeave}>
-              subscriber.dev
-            </Link>
+            <h1 className="min-w-0 text-sm font-semibold wrap-anywhere">
+              {workflow.name}
+            </h1>
           )}
+          <span className="rounded-md border px-2 py-1 capitalize">
+            {isDraft ? workflow.status : saved.status}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
           {!scoped && (
-            <button onClick={() => (dirty ? setLeave(() => logOut) : logOut())}>
+            <button
+              onClick={() => {
+                if (canLeave()) void authClient.signOut();
+              }}
+            >
               Log out
             </button>
           )}
-        </div>
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="min-w-0 text-base font-bold tracking-tight break-words">
-            {workflow.name}
-          </h1>
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => void test()}
-              disabled={sendTest.isPending}
-              className={button}
-            >
-              {sendTest.isPending ? "Sending…" : "Send test"}
-            </button>
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={!dirty || update.isPending}
-              className="rounded-md bg-foreground px-3 py-2 font-medium text-background disabled:opacity-40"
-            >
-              {update.isPending ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </header>
-        <div
-          role="status"
-          className="text-xs empty:hidden [&:not(:empty)]:mb-4"
-        >
-          {notice ? (
-            <span className={notice.ok ? "text-foreground" : "text-red-600"}>
-              {notice.text}
-            </span>
-          ) : dirty ? (
-            "Unsaved changes"
-          ) : null}
-        </div>
-        <div className="min-w-0">
-          {steps.length > 1 && (
-            <label className="mb-4 flex min-w-0 items-center gap-2 text-xs">
-              <span className="shrink-0 text-muted-foreground">Email step</span>
-              <select
-                className="max-w-full min-w-0 truncate rounded-md border border-border bg-background px-2 py-1.5"
-                value={step.stepOrder}
-                onChange={(event) => {
-                  const href = {
-                    pathname: router.pathname,
-                    query: { ...router.query, step: event.target.value },
-                  };
-                  const navigate = () =>
-                    void router.push(href, undefined, { scroll: false });
-                  if (dirty) setLeave(() => navigate);
-                  else navigate();
-                }}
-              >
-                {steps.map((item, index) => (
-                  <option key={item.publicId} value={item.stepOrder}>
-                    {index + 1} of {steps.length} ·{" "}
-                    {item.subject ?? "Untitled email"} ·{" "}
-                    {sendsAt(workflow, item)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b">
-              <div
-                role="tablist"
-                aria-label="Editor mode"
-                className="flex gap-5"
-              >
-                <Tab selected={!previewing} onClick={() => showPreview(false)}>
-                  Edit
-                </Tab>
-                <Tab selected={previewing} onClick={() => showPreview(true)}>
-                  Preview
-                </Tab>
-              </div>
-              {previewing && (
-                <div
-                  role="tablist"
-                  aria-label="Preview width"
-                  className="flex gap-3"
-                >
-                  <Tab selected={!mobile} onClick={() => setMobile(false)}>
-                    Desktop
-                  </Tab>
-                  <Tab selected={mobile} onClick={() => setMobile(true)}>
-                    Mobile
-                  </Tab>
-                </div>
-              )}
-            </div>
-            {!previewing && (
-              <div className="mb-4 rounded-lg border border-border bg-background [&>label:last-child]:border-b-0">
-                <Field label="From">
-                  {sender ? (
-                    <>
-                      <input
-                        value={fromName}
-                        onChange={(event) => setFromName(event.target.value)}
-                        placeholder={sender.fromName ?? "name"}
-                        aria-label="From name"
-                        className="min-w-0 flex-1 bg-transparent outline-none"
-                      />
-                      <span className="min-w-0 truncate text-muted-foreground">
-                        &lt;{sender.fromEmail}&gt;
-                      </span>
-                    </>
+          {(!runs || dirty) && (
+            <>
+              {isDraft ? (
+                <span role="status" className="text-muted-foreground">
+                  {saveError ? (
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => void save()}
+                    >
+                      Retry save
+                    </button>
+                  ) : update.isPending ? (
+                    "Saving…"
+                  ) : dirty ? (
+                    "Unsaved changes"
                   ) : (
-                    <span className="flex-1">
-                      Connect an email integration to set the sender.
-                    </span>
+                    "Saved"
                   )}
-                  {!showReplyTo && (
-                    <Reveal onClick={() => setShowReplyTo(true)}>
-                      reply-to
-                    </Reveal>
-                  )}
-                </Field>
-                {showReplyTo && (
-                  <Field
-                    label="Reply-to"
-                    onClose={() => {
-                      setReplyTo("");
-                      setShowReplyTo(false);
-                    }}
+                </span>
+              ) : (
+                dirty && (
+                  <span className="mr-1 text-muted-foreground max-sm:sr-only">
+                    Unsaved changes
+                  </span>
+                )
+              )}
+              {isEmail && !runs && (
+                <button
+                  type="button"
+                  className={button}
+                  disabled={disabled || integrations.isPending}
+                  onClick={() => {
+                    if (!subject.trim() || !hasEmailBody(body))
+                      showError(
+                        "Enter a subject and message before sending a test.",
+                      );
+                    else if (invalidReply) panel.showSettings(true);
+                    else if (!sender?.fromEmail)
+                      showError("Connect an email provider to send a test.");
+                    else {
+                      setNotice(null);
+                      setTesting(true);
+                    }
+                  }}
+                >
+                  Send test
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void save(isDraft)}
+                disabled={
+                  conflict ||
+                  (!isDraft && !dirty) ||
+                  disabled ||
+                  update.isPending ||
+                  invalidReply
+                }
+                className="rounded-md bg-foreground px-3 py-2 text-background disabled:opacity-40"
+              >
+                {disabled ? "Saving…" : isDraft ? "Activate" : "Save changes"}
+              </button>
+            </>
+          )}
+          <SettingsToggle panel={panel} label="Workflow settings" />
+        </div>
+      </header>
+      <div className="flex min-w-0 flex-1 items-stretch">
+        <div className="min-w-0 flex-1 px-5 py-6 md:px-6 lg:px-8">
+          <div className="flex w-full min-w-0 flex-col gap-5">
+            {!isDraft && (
+              <nav aria-label="Workflow views" className="flex gap-5 border-b">
+                {["Editor", "Recent runs"].map((label, index) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={runs === (index === 1)}
+                    className="-mb-px border-b-2 border-transparent pb-3 text-muted-foreground hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+                    onClick={() => setRuns(index === 1)}
                   >
-                    <input
-                      value={replyTo}
-                      onChange={(event) => setReplyTo(event.target.value)}
-                      placeholder={sender?.replyTo ?? sender?.fromEmail ?? ""}
-                      aria-label="Reply-to address"
-                      type="email"
-                      autoFocus={!saved.replyTo}
-                      className="min-w-0 flex-1 bg-transparent outline-none"
-                    />
-                  </Field>
-                )}
-                <Field label="Subject">
-                  <input
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
-                    aria-label="Subject"
-                    className="min-w-0 flex-1 bg-transparent font-semibold outline-none"
-                  />
-                  {layout !== "none" && !showPreviewText && (
-                    <Reveal onClick={() => setShowPreviewText(true)}>
-                      preview
-                    </Reveal>
-                  )}
-                </Field>
-                {layout !== "none" && showPreviewText && (
-                  <Field
-                    label="Preview text"
-                    onClose={() => {
-                      setPreviewText("");
-                      setShowPreviewText(false);
-                    }}
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {conflict && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
+              >
+                <span>
+                  This workflow changed elsewhere. Your edits are still here.
+                </span>
+                {isDraft && dirty && (
+                  <button
+                    type="button"
+                    disabled={recovering}
+                    className="underline"
+                    onClick={() => void recover(true)}
                   >
-                    <input
-                      autoFocus={!saved.previewText}
-                      value={previewText}
-                      onChange={(event) => setPreviewText(event.target.value)}
-                      placeholder="the line inboxes show after the subject"
-                      aria-label="Preview text"
-                      className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/60"
-                    />
-                  </Field>
+                    Reapply edits
+                  </button>
                 )}
+                <button
+                  type="button"
+                  disabled={recovering}
+                  className="underline"
+                  onClick={() => void recover(false)}
+                >
+                  Reload latest
+                </button>
               </div>
             )}
-            <div className="light overflow-hidden rounded-lg border border-border bg-white text-zinc-900 [color-scheme:light]">
-              {previewing ? (
-                preview.isError ? (
-                  <p className="p-6 text-red-600">
-                    {errorMessage(
-                      preview.error,
-                      "couldn't render the preview.",
-                    )}
-                  </p>
-                ) : !preview.data ? (
-                  <p role="status" className="p-6">
-                    Loading preview…
-                  </p>
-                ) : (
-                  <iframe
-                    title="Email preview"
-                    srcDoc={preview.data.data.html}
-                    sandbox=""
-                    className={`mx-auto block h-[70vh] w-full ${
-                      mobile ? "max-w-[375px] border-x border-border" : ""
-                    }`}
-                  />
-                )
-              ) : visual ? (
-                <div className="mx-auto max-w-[600px] px-6 pt-12 pb-16">
-                  <EmailEditor
-                    html={body}
-                    media={media}
-                    onChange={setBody}
-                    onReady={(normalized) => {
-                      setBody(normalized);
-                      setSaved((current) =>
-                        current.body === body
-                          ? { ...current, body: normalized }
-                          : current,
-                      );
-                    }}
-                    onUnsupported={() => setVisual(false)}
-                  />
+            {notice && <p role="status">{notice}</p>}
+            {invalidReply && (
+              <button
+                className="text-left text-red-600 underline"
+                onClick={() => panel.showSettings(true)}
+              >
+                Check reply-to address
+              </button>
+            )}
+            {runs && (
+              <RecentWorkflowRuns
+                workflowId={workflow.publicId}
+                environment={environmentId}
+                user={user}
+              />
+            )}
+            <div className={runs ? "hidden" : "flex min-w-0 flex-col gap-5"}>
+              {step && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                  <button
+                    className="text-left hover:text-foreground"
+                    aria-label="Show workflow steps"
+                    onClick={() => panel.showSettings(true)}
+                  >
+                    Step {workflow.steps.indexOf(step) + 1} of{" "}
+                    {workflow.steps.length} · {isEmail ? "Email" : "Webhook"}
+                  </button>
+                  <span>{sendsAt(workflow, step)}</span>
                 </div>
+              )}
+              {isNew && (
+                <fieldset
+                  disabled={disabled}
+                  className="flex flex-wrap items-center justify-between gap-2"
+                >
+                  <StepDelay
+                    first={step.stepOrder === 0}
+                    key={step.publicId}
+                    delay={step.delayMs}
+                    onChange={(delayMs) => editStep({ delayMs })}
+                  />
+                  {isDraft && workflow.steps.length === 1 ? (
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        if (
+                          (body || subject || step.url || previewText) &&
+                          !window.confirm("Discard the current step content?")
+                        )
+                          return;
+                        setNotice(null);
+                        setWorkflow({
+                          ...workflow,
+                          steps: [
+                            {
+                              stepOrder: 0,
+                              publicId: crypto.randomUUID(),
+                              delayMs: step.delayMs,
+                              type: isEmail ? "webhook" : "email",
+                              body: "",
+                            },
+                          ],
+                        });
+                      }}
+                    >
+                      Switch to {isEmail ? "webhook" : "email"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-red-600 hover:underline"
+                      onClick={() => discardStep(step.stepOrder)}
+                    >
+                      Remove step
+                    </button>
+                  )}
+                </fieldset>
+              )}
+              {isEmail ? (
+                <>
+                  <fieldset disabled={disabled} className="min-w-0">
+                    <WorkflowSubject
+                      value={subject}
+                      onChange={(value) => editStep({ subject: value })}
+                    />
+                    {layout === "default" && (
+                      <label className="flex min-w-0 items-center gap-3 border-b py-3 focus-within:border-foreground/50">
+                        <span className="w-24 shrink-0 text-muted-foreground">
+                          Preview text
+                        </span>
+                        <input
+                          name="previewText"
+                          value={previewText}
+                          maxLength={255}
+                          onChange={(e) =>
+                            editStep({ previewText: e.target.value })
+                          }
+                          className="w-full min-w-0 bg-transparent py-1 outline-none"
+                          placeholder="Optional"
+                        />
+                      </label>
+                    )}
+                  </fieldset>
+                  <div inert={disabled}>
+                    <EmailComposer
+                      key={step.publicId}
+                      content={content}
+                      user={user}
+                      environment={environmentId}
+                      readOnly={false}
+                      onChange={(body) => editStep({ body })}
+                      onError={showError}
+                    />
+                  </div>
+                </>
+              ) : step && isNew ? (
+                <fieldset disabled={disabled} className="grid min-w-0 gap-4">
+                  <label className="grid gap-2">
+                    Webhook URL
+                    <input
+                      type="url"
+                      value={step.url ?? ""}
+                      onChange={(e) => editStep({ url: e.target.value })}
+                      placeholder="https://"
+                      className={input}
+                    />
+                  </label>
+                  <label className="grid gap-2">
+                    JSON payload
+                    <textarea
+                      rows={10}
+                      value={body}
+                      onChange={(e) => editStep({ body: e.target.value })}
+                      className={input + " font-mono"}
+                      placeholder='{"email":"{{ subscriber.email }}"}'
+                    />
+                  </label>
+                </fieldset>
+              ) : step ? (
+                <section className="space-y-3">
+                  <h2 className="font-semibold">Webhook</h2>
+                  <p className="wrap-anywhere">{step.url}</p>
+                  {step.body && (
+                    <pre className="rounded-lg border p-4 wrap-anywhere whitespace-pre-wrap">
+                      {step.body}
+                    </pre>
+                  )}
+                </section>
               ) : (
-                <textarea
-                  value={body}
-                  onChange={(event) => setBody(event.target.value)}
-                  spellCheck={false}
-                  aria-label="Email HTML"
-                  className="block min-h-[420px] w-full resize-y bg-transparent p-4 font-mono text-[13px] outline-none"
-                />
+                <p>No steps in this workflow.</p>
               )}
             </div>
           </div>
-
-          {!visual && !previewing && (
-            <p className="mt-4">
-              <Comment>
-                # this email uses its own HTML template, so it opens as code.
-              </Comment>
-            </p>
-          )}
         </div>
+        <EditorSettings label="Workflow settings" panel={panel}>
+          <div className="space-y-5 text-xs">
+            {!isDraft && (
+              <Switch
+                checked={workflow.status === "active"}
+                disabled={disabled}
+                onChange={(active) =>
+                  setWorkflow((current) => ({
+                    ...current,
+                    status: active ? "active" : "paused",
+                  }))
+                }
+                className="group flex w-full items-center justify-between gap-2 rounded font-medium focus-visible:outline-offset-4 disabled:opacity-60"
+              >
+                Active
+                <span className="flex h-4 w-7 items-center rounded-full bg-muted-foreground/40 p-0.5 transition-colors group-data-checked:bg-foreground">
+                  <span className="size-3 rounded-full bg-background shadow-sm transition-transform group-data-checked:translate-x-3" />
+                </span>
+              </Switch>
+            )}
+            {isDraft && (
+              <label className="grid min-w-0 gap-2">
+                Workflow key
+                <input
+                  disabled={disabled}
+                  className={input}
+                  placeholder="welcome-series"
+                  maxLength={255}
+                  value={workflow.key}
+                  onChange={(e) => {
+                    setNotice(null);
+                    setWorkflow({ ...workflow, key: e.target.value });
+                  }}
+                />
+              </label>
+            )}
+            {isDraft ? (
+              <WorkflowEvents
+                trigger
+                conditions={workflow.triggers}
+                environment={environmentId}
+                user={user}
+                disabled={disabled}
+                onChange={(triggers) =>
+                  setWorkflow((current) => ({ ...current, triggers }))
+                }
+              />
+            ) : (
+              <Events
+                title="Trigger"
+                events={workflow.triggers}
+                fallback={"API · " + workflow.key}
+              />
+            )}
+            <section>
+              <h3 className="mb-2 font-medium">Steps</h3>
+              <ol className="space-y-1">
+                {workflow.steps.map((item, index) => {
+                  const Icon = item.type === "email" ? TbMail : TbWebhook;
+                  const selected = item.stepOrder === step?.stepOrder;
+                  const title =
+                    item.type === "email"
+                      ? selected
+                        ? subject
+                        : item.subject
+                      : "Webhook";
+                  return (
+                    <li key={item.publicId}>
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        aria-current={selected ? "step" : undefined}
+                        onClick={() => selectStep(item.stepOrder)}
+                        title={title}
+                        className={
+                          "flex w-full items-start gap-2.5 rounded-md px-2.5 py-2.5 text-left " +
+                          (selected ? "bg-border/60" : "hover:bg-border/30")
+                        }
+                      >
+                        <Icon
+                          size={15}
+                          className="mt-0.5 shrink-0 text-muted-foreground"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="subject-tokens line-clamp-2 wrap-anywhere">
+                            {index + 1}.{" "}
+                            {title?.trim() ? (
+                              <SubjectText value={title} />
+                            ) : (
+                              "Untitled email"
+                            )}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {item.delayMs
+                              ? "Wait " + duration(item.delayMs)
+                              : "Immediately"}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              {workflow.steps.length < 50 && (
+                <AddStep onAdd={addStep} disabled={disabled} />
+              )}
+            </section>
+            <WorkflowEvents
+              key={workflow.publicId}
+              conditions={workflow.exitConditions}
+              environment={environmentId}
+              user={user}
+              disabled={disabled}
+              onChange={(exitConditions) =>
+                setWorkflow((current) => ({ ...current, exitConditions }))
+              }
+            />
+            {(isEmail || invalidReply) && (
+              <fieldset
+                disabled={disabled}
+                className="grid min-w-0 gap-4 border-t pt-5"
+              >
+                <div className="space-y-1">
+                  <h3 className="font-medium">Sender for all emails</h3>
+                  {integrations.isError ? (
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => void integrations.refetch()}
+                    >
+                      Retry loading sender
+                    </button>
+                  ) : (
+                    <p className="wrap-anywhere text-muted-foreground">
+                      {sender?.fromEmail ??
+                        (integrations.isPending
+                          ? "Loading…"
+                          : "No email provider connected")}
+                    </p>
+                  )}
+                </div>
+                <label className="grid gap-2">
+                  From name
+                  <input
+                    className={input}
+                    value={fromName}
+                    onChange={(e) => setFromName(e.target.value)}
+                    maxLength={255}
+                    placeholder={sender?.fromName ?? "Provider default"}
+                  />
+                </label>
+                <label className="grid gap-2">
+                  Reply-to address
+                  <input
+                    className={input}
+                    type="email"
+                    aria-invalid={invalidReply}
+                    value={replyTo}
+                    onChange={(e) => setReplyTo(e.target.value)}
+                    placeholder={
+                      sender?.replyTo ?? sender?.fromEmail ?? "Provider default"
+                    }
+                  />
+                </label>
+                {invalidReply && (
+                  <p className="text-red-600">
+                    Enter a valid reply-to address.
+                  </p>
+                )}
+              </fieldset>
+            )}
+          </div>
+        </EditorSettings>
       </div>
     </>
   );
 }
 
-function LeaveDialog({
-  onStay,
-  onLeave,
+function Events({
+  title,
+  events,
+  fallback,
 }: {
-  onStay: () => void;
-  onLeave: () => void;
+  title: string;
+  events: Workflow["triggers"];
+  fallback: string;
 }) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="leave-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={onStay}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onStay();
-      }}
-    >
-      <div
-        className="w-full max-w-sm border border-border bg-background p-5"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <h2 id="leave-title" className="mb-1 font-semibold">
-          discard your changes?
-        </h2>
-        <p className="mb-4 text-muted-foreground">
-          # you have unsaved changes to this email.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" autoFocus onClick={onStay} className={button}>
-            keep editing
-          </button>
-          <button
-            type="button"
-            onClick={onLeave}
-            className="px-3 py-2 text-red-600 hover:underline"
+    <section className="space-y-2">
+      <h3 className="font-medium">{title}</h3>
+      {events.length ? (
+        events.map((event) => (
+          <p
+            key={event.source + ":" + event.event}
+            className="wrap-anywhere text-muted-foreground"
           >
-            discard
-          </button>
-        </div>
-      </div>
-    </div>
+            {event.source} · {event.label || event.event}
+            {!event.active && " (disconnected)"}
+          </p>
+        ))
+      ) : (
+        <p className="wrap-anywhere text-muted-foreground">{fallback}</p>
+      )}
+    </section>
   );
 }
-
-const logOut = () => void authClient.signOut();
-
 function sendsAt(workflow: Workflow, step: Step) {
   const ms = workflow.steps
     .filter((item) => item.stepOrder <= step.stepOrder)
     .reduce((total, item) => total + item.delayMs, 0);
-  const days = Math.floor(ms / 86_400_000);
-  const hours = Math.round((ms % 86_400_000) / 3_600_000);
-  if (days === 0 && hours > 0) return `${hours}h`;
-  return `day ${days}`;
+  if (!ms) return "Immediately";
+  return duration(ms) + " after trigger";
 }
 
-function Tab({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onClick}
-      className={
-        selected
-          ? "-mb-px border-b border-foreground py-2 text-xs font-semibold"
-          : "-mb-px border-b border-transparent py-2 text-xs text-muted-foreground hover:text-foreground"
-      }
-    >
-      {children}
-    </button>
-  );
-}
-
-function Reveal({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="shrink-0 text-muted-foreground hover:text-foreground"
-    >
-      {children}
-    </button>
-  );
-}
-
-function Field({
-  label,
-  onClose,
-  children,
-}: {
-  label: string;
-  onClose?: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex items-center gap-3 border-b border-border px-3 py-2">
-      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-      {children}
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={`Remove ${label}`}
-          className="shrink-0 text-muted-foreground hover:text-foreground"
-        >
-          ×
-        </button>
-      )}
-    </label>
-  );
+function duration(ms: number) {
+  const duration = [
+    [Math.floor(ms / 86_400_000), "d"],
+    [Math.floor(ms / 3_600_000) % 24, "h"],
+    [Math.floor(ms / 60_000) % 60, "m"],
+    [Math.floor(ms / 1000) % 60, "s"],
+    [ms % 1000, "ms"],
+  ] as const;
+  return duration
+    .filter(([amount]) => amount > 0)
+    .map(([amount, unit]) => amount + unit)
+    .join(" ");
 }

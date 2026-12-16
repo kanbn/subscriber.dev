@@ -22,7 +22,7 @@ import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
-import { hasEmailBody } from "@subscriber.dev/shared/utils";
+import { generateUID, hasEmailBody } from "@subscriber.dev/shared/utils";
 
 import type { AudienceCondition } from "./audienceQuery.js";
 import type {
@@ -30,7 +30,6 @@ import type {
   SendBroadcastDto,
   UpdateBroadcastDto,
 } from "./dto/broadcast.dto.js";
-import type { WorkflowStepSchema } from "./dto/create-workflow.dto.js";
 import type {
   BounceEventJobData,
   BroadcastDispatchJobData,
@@ -49,6 +48,7 @@ import {
   createRunForSubscriber,
   queueRunSteps,
 } from "./createRunForSubscriber.js";
+import { WorkflowStepSchema } from "./dto/create-workflow.dto.js";
 import {
   BOUNCE_EVENT_JOB_NAME,
   BOUNCE_EVENTS_QUEUE_NAME,
@@ -92,7 +92,8 @@ function editUrl(environmentPublicId: string, workflowPublicId: string) {
 }
 
 interface CreateWorkflowData {
-  key: string;
+  status?: "active" | "paused" | "draft";
+  key?: string;
   name: string;
   description?: string;
   type: "automation" | "broadcast";
@@ -104,6 +105,7 @@ interface CreateWorkflowData {
 }
 
 interface UpdateWorkflowData {
+  draftRevision?: number;
   key?: string;
   name?: string;
   description?: string | null;
@@ -146,12 +148,41 @@ interface WorkflowStepRow {
 }
 
 const redactWebhookUrl = (url: string) => {
+  if (!url) return "";
   try {
     return `${new URL(url).origin}/***${url.slice(-4)}`;
   } catch {
     return "***";
   }
 };
+
+// A redacted suffix alone is ambiguous for endpoints such as /a/hook and /b/hook.
+// Disambiguate within this definition without exposing any more of the secret.
+function webhookAliases(steps: WorkflowStepRow[]) {
+  const aliases = new Map<string, string>();
+  const seen = new Set<string>();
+  const collisions = new Set<string>();
+  for (const step of steps) {
+    const url = step.config.url;
+    if (typeof url !== "string" || !url) continue;
+    const alias = redactWebhookUrl(url);
+    if (seen.has(alias)) collisions.add(alias);
+    seen.add(alias);
+    aliases.set(step.publicId, alias);
+  }
+  for (const [id, alias] of aliases) {
+    if (collisions.has(alias)) aliases.set(id, alias + "#" + id);
+  }
+  return aliases;
+}
+
+function workflowChanged() {
+  return new ConflictException({
+    statusCode: 409,
+    code: "WORKFLOW_CHANGED",
+    message: "Workflow changed. Reload before editing.",
+  });
+}
 
 function groupByWorkflow<T extends { workflowId: number }>(rows: T[]) {
   const grouped = new Map<number, T[]>();
@@ -182,7 +213,8 @@ export class WorkflowService {
       key: string;
       name: string;
       description: string | null;
-      status: "active" | "paused";
+      status: "active" | "paused" | "draft";
+      draftRevision: number;
       type: "automation" | "broadcast";
       channels: WorkflowChannels | null;
       createdAt: Date;
@@ -193,18 +225,22 @@ export class WorkflowService {
     connectedSources: Set<string>,
     environmentPublicId: string,
   ) {
+    const aliases = webhookAliases(steps);
     return {
       publicId: workflow.publicId,
       key: workflow.key,
       name: workflow.name,
       description: workflow.description,
       status: workflow.status,
+      ...(workflow.status === "draft"
+        ? { draftRevision: workflow.draftRevision }
+        : {}),
       type: workflow.type,
       channels: workflow.channels ?? {},
       steps: steps.map((s) => ({
         ...s.config,
         ...(typeof s.config.url === "string"
-          ? { url: redactWebhookUrl(s.config.url) }
+          ? { url: aliases.get(s.publicId) ?? "" }
           : {}),
         publicId: s.publicId,
         stepOrder: s.stepOrder,
@@ -815,6 +851,24 @@ export class WorkflowService {
     });
   }
 
+  private assertCompleteSteps(steps: unknown[]) {
+    if (!steps.length)
+      throw new BadRequestException("Add at least one step before activation.");
+    for (const [index, raw] of steps.entries()) {
+      const parsed = WorkflowStepSchema.safeParse(raw);
+      if (
+        !parsed.success ||
+        (parsed.data.type === "email"
+          ? !parsed.data.subject.trim() || !hasEmailBody(parsed.data.body)
+          : !parsed.data.url || !parsed.data.body.trim())
+      ) {
+        throw new BadRequestException(
+          "Step " + (index + 1) + " is incomplete.",
+        );
+      }
+    }
+  }
+
   private toStepInputs(steps: WorkflowStepInput[]) {
     return steps.map((s) => {
       const { type, delayMs, ...config } = s;
@@ -828,20 +882,22 @@ export class WorkflowService {
     steps: WorkflowStepInput[],
     existingSteps: WorkflowStepRow[],
   ): WorkflowStepInput[] {
-    const realUrlByRedacted = new Map<string, string>();
+    const aliases = webhookAliases(existingSteps);
+    const urls = new Map<string, string>();
     for (const step of existingSteps) {
-      if (typeof step.config.url === "string") {
-        realUrlByRedacted.set(
-          redactWebhookUrl(step.config.url),
-          step.config.url,
-        );
-      }
+      const alias = aliases.get(step.publicId);
+      if (alias && typeof step.config.url === "string")
+        urls.set(alias, step.config.url);
     }
-
     return steps.map((step) => {
-      if (step.type !== "webhook") return step;
-      const realUrl = realUrlByRedacted.get(step.url);
-      return realUrl ? { ...step, url: realUrl } : step;
+      if (step.type !== "webhook" || !step.url) return step;
+      const url = urls.get(step.url);
+      if (url) return { ...step, url };
+      if (new URL(step.url).pathname.startsWith("/***"))
+        throw new BadRequestException(
+          "Unrecognized or ambiguous webhook URL. Reload the workflow or enter the full URL.",
+        );
+      return step;
     });
   }
 
@@ -850,16 +906,17 @@ export class WorkflowService {
     environment: EnvironmentRef,
     data: CreateWorkflowData,
   ) {
+    if (data.status !== "draft") this.assertCompleteSteps(data.steps);
     const environmentId = environment.id;
     const connectedSources = await this.connectedSources(db, environmentId);
-    const { workflow, steps, triggers } = await workflowRepo.createWorkflow(
-      db,
-      {
+    const { workflow, steps, triggers } = await workflowRepo
+      .createWorkflow(db, {
         environmentId,
         key: data.key,
         name: data.name,
         description: data.description ?? null,
         type: data.type,
+        status: data.status,
         channels: data.channels ?? null,
         steps: this.toStepInputs(data.steps),
         triggers: this.validateTriggers(
@@ -873,9 +930,54 @@ export class WorkflowService {
           connectedSources,
         ),
         createdBy: data.createdBy,
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error))
+          throw new ConflictException(
+            "This workflow key is already in use. Choose another key.",
+          );
+        throw error;
+      });
+
+    return this.toWorkflowDto(
+      workflow,
+      steps,
+      triggers,
+      connectedSources,
+      environment.publicId,
+    );
+  }
+
+  async duplicateWorkflow(
+    db: dbClient,
+    environment: EnvironmentRef,
+    workflowPublicId: string,
+    createdBy: number | null,
+  ) {
+    const source = await workflowRepo.getWorkflowDefinition(
+      db,
+      environment.id,
+      workflowPublicId,
+    );
+    if (!source) throw new NotFoundException("Workflow not found");
+    const connectedSources = await this.connectedSources(db, environment.id);
+    const { workflow, steps, triggers } = await workflowRepo.createWorkflow(
+      db,
+      {
+        environmentId: environment.id,
+        key: source.key.slice(0, 230) + "-copy-" + generateUID(),
+        name: Array.from("Copy of " + source.name)
+          .slice(0, 255)
+          .join(""),
+        description: source.description,
+        channels: source.channels,
+        status: source.status === "draft" ? "draft" : "paused",
+        steps: source.steps,
+        triggers: source.triggers.filter((t) => t.action === "start"),
+        exitConditions: source.triggers.filter((t) => t.action === "exit"),
+        createdBy,
       },
     );
-
     return this.toWorkflowDto(
       workflow,
       steps,
@@ -892,6 +994,7 @@ export class WorkflowService {
       limit: number;
       offset: number;
       type?: "automation" | "broadcast";
+      q?: string;
     },
   ) {
     const environmentId = environment.id;
@@ -925,21 +1028,19 @@ export class WorkflowService {
     workflowPublicId: string,
   ) {
     const environmentId = environment.id;
-    const workflow = await workflowRepo.getWorkflowByPublicId(
+    const workflow = await workflowRepo.getWorkflowDefinition(
       db,
       environmentId,
       workflowPublicId,
     );
     if (!workflow) throw new NotFoundException("Workflow not found");
 
-    const [steps, triggers, connectedSources, counts, bounceBreakdown] =
-      await Promise.all([
-        workflowRepo.listStepsForWorkflow(db, workflow.id),
-        workflowRepo.listTriggersForWorkflow(db, workflow.id),
-        this.connectedSources(db, environmentId),
-        workflowRunRepo.getWorkflowStepCounts(db, workflow.id),
-        workflowRunRepo.getWorkflowBounceBreakdown(db, workflow.id),
-      ]);
+    const { steps, triggers } = workflow;
+    const [connectedSources, counts, bounceBreakdown] = await Promise.all([
+      this.connectedSources(db, environmentId),
+      workflowRunRepo.getWorkflowStepCounts(db, workflow.id),
+      workflowRunRepo.getWorkflowBounceBreakdown(db, workflow.id),
+    ]);
 
     return {
       ...this.toWorkflowDto(
@@ -974,6 +1075,14 @@ export class WorkflowService {
     );
     if (!existing) throw new NotFoundException("Workflow not found");
 
+    const draft = existing.status === "draft";
+    if (
+      draft
+        ? data.draftRevision !== existing.draftRevision
+        : data.draftRevision !== undefined
+    ) {
+      throw workflowChanged();
+    }
     const connectedSources = await this.connectedSources(db, environmentId);
     const current = await workflowRepo.listTriggersForWorkflow(db, existing.id);
     const validate = (
@@ -990,7 +1099,7 @@ export class WorkflowService {
     const newTriggers = validate("start", data.triggers);
     const newExitConditions = validate("exit", data.exitConditions);
 
-    const workflow = await workflowRepo.updateWorkflow(db, existing.id, {
+    const changes = {
       key: data.key,
       name: data.name,
       description: data.description,
@@ -999,46 +1108,45 @@ export class WorkflowService {
         ? mergeChannels(existing.channels, data.channels)
         : undefined,
       updatedBy: data.updatedBy,
-    });
-    if (!workflow) throw new NotFoundException("Workflow not found");
+    };
+    const stored =
+      data.steps || (draft && data.status)
+        ? await workflowRepo.listStepsForWorkflow(db, existing.id)
+        : [];
+    const next = data.steps
+      ? this.restoreRedactedWebhookUrls(data.steps, stored)
+      : undefined;
+    if ((draft && data.status) || (!draft && next))
+      this.assertCompleteSteps(
+        next ??
+          stored.map((step) => ({
+            ...step.config,
+            type: step.type,
+            delayMs: step.delayMs,
+          })),
+      );
 
-    const steps = data.steps
-      ? await workflowRepo.replaceWorkflowSteps(
-          db,
-          existing.id,
-          this.toStepInputs(
-            this.restoreRedactedWebhookUrls(
-              data.steps,
-              await workflowRepo.listStepsForWorkflow(db, existing.id),
-            ),
-          ),
-        )
-      : await workflowRepo.listStepsForWorkflow(db, existing.id);
-    if (newTriggers) {
-      await workflowRepo.replaceWorkflowTriggers(
+    const result = await workflowRepo
+      .saveWorkflowDefinition(
         db,
         existing,
-        "start",
+        changes,
+        next ? this.toStepInputs(next) : undefined,
         newTriggers,
-      );
-    }
-    if (newExitConditions) {
-      await workflowRepo.replaceWorkflowTriggers(
-        db,
-        existing,
-        "exit",
         newExitConditions,
-      );
-    }
-    const triggers =
-      newTriggers || newExitConditions
-        ? await workflowRepo.listTriggersForWorkflow(db, existing.id)
-        : current;
-
+      )
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error))
+          throw new ConflictException(
+            "This workflow key is already in use. Choose another key.",
+          );
+        throw error;
+      });
+    if (!result) throw workflowChanged();
     return this.toWorkflowDto(
-      workflow,
-      steps,
-      triggers,
+      result.workflow,
+      result.steps,
+      result.triggers,
       connectedSources,
       environment.publicId,
     );
@@ -1077,6 +1185,8 @@ export class WorkflowService {
     );
     if (!workflow) throw new NotFoundException("Workflow not found");
 
+    if (workflow.status === "draft")
+      return { triggered: false as const, reason: "workflow_draft" };
     if (workflow.status === "paused") {
       return { triggered: false as const, reason: "workflow_paused" };
     }
@@ -1210,6 +1320,7 @@ export class WorkflowService {
           status: s.status,
           scheduledAt: s.scheduledAt.toISOString(),
           sentAt: s.sentAt?.toISOString() ?? null,
+          updatedAt: s.updatedAt.toISOString(),
           errorMessage: s.errorMessage,
           bounceType: s.bounceType,
         })),
@@ -1262,6 +1373,7 @@ export class WorkflowService {
           status: s.status,
           scheduledAt: s.scheduledAt.toISOString(),
           sentAt: s.sentAt?.toISOString() ?? null,
+          updatedAt: s.updatedAt.toISOString(),
           errorMessage: s.errorMessage,
           bounceType: s.bounceType,
         })),
