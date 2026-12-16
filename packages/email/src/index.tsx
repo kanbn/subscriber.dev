@@ -7,3 +7,8 @@ export {
   poweredByUrl,
   renderSubscriberEmail,
 } from "./templates/subscriber-layout.js";
+export {
+  hasUnsubscribeLink,
+  prepareBrandedBody,
+  appendEmailFooter,
+} from "./templates/email-footer.js";

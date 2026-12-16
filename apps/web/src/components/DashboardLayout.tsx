@@ -1,4 +1,3 @@
-import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import {
   TbLayoutSidebarLeftCollapse,
@@ -20,7 +19,6 @@ export function DashboardLayout({
   navigation,
   rightPanel,
 }: DashboardLayoutProps) {
-  const { resolvedTheme } = useTheme();
   const hasRightPanel = Boolean(rightPanel);
   const [isSideNavOpen, setIsSideNavOpen] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(false);
@@ -75,8 +73,6 @@ export function DashboardLayout({
     return () => window.removeEventListener("keydown", close);
   }, [isSideNavOpen]);
 
-  const isDarkMode = resolvedTheme === "dark";
-
   return (
     <>
       <style jsx global>{`
@@ -84,7 +80,10 @@ export function DashboardLayout({
           height: 100vh;
           overflow: hidden;
           min-width: 320px;
-          background-color: ${!isDarkMode ? "var(--color-light-100)" : "var(--color-dark-100)"};
+          background-color: var(--color-light-100);
+        }
+        html.dark {
+          background-color: var(--color-dark-100);
         }
       `}</style>
       <div className="relative flex h-screen flex-col bg-light-50 md:bg-light-100 md:p-3 dark:bg-dark-50 md:dark:bg-dark-100">

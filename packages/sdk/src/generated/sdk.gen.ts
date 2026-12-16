@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { buildClientParams, type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client/index.js';
-import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
+import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsPreviewErrors, PostBroadcastsPreviewRecipientsErrors, PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewResponses, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -457,6 +457,7 @@ export class Broadcasts extends HeyApiClient {
         replyTo?: string | null;
         audience?: AudienceCondition;
         sendOverHours?: number | null;
+        expectedRevision?: number;
     }, options?: Options<never, ThrowOnError>): RequestResult<PatchBroadcastsByBroadcastIdResponses, PatchBroadcastsByBroadcastIdErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'path', key: 'broadcastId' },
@@ -468,7 +469,8 @@ export class Broadcasts extends HeyApiClient {
                     { in: 'body', key: 'fromName' },
                     { in: 'body', key: 'replyTo' },
                     { in: 'body', key: 'audience' },
-                    { in: 'body', key: 'sendOverHours' }
+                    { in: 'body', key: 'sendOverHours' },
+                    { in: 'body', key: 'expectedRevision' }
                 ] }]);
         return (options?.client ?? this.client).patch<PatchBroadcastsByBroadcastIdResponses, PatchBroadcastsByBroadcastIdErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -484,7 +486,55 @@ export class Broadcasts extends HeyApiClient {
     }
     
     /**
-     * Count recipients matching the draft audience
+     * Count subscribers matching an audience without saving a broadcast
+     */
+    public previewAudience<ThrowOnError extends boolean = true>(parameters: {
+        audience: AudienceCondition;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsPreviewResponses, PostBroadcastsPreviewErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'body', key: 'audience' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsPreviewResponses, PostBroadcastsPreviewErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts/preview',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * List subscribers matching a broadcast audience before sending
+     */
+    public listRecipients<ThrowOnError extends boolean = true>(parameters: {
+        limit?: number;
+        offset?: number;
+        audience: AudienceCondition;
+        q?: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewRecipientsErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'body', key: 'limit' },
+                    { in: 'body', key: 'offset' },
+                    { in: 'body', key: 'audience' },
+                    { in: 'body', key: 'q' }
+                ] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewRecipientsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts/preview/recipients',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * Preview the draft audience and any required plan change
      */
     public preview<ThrowOnError extends boolean = true>(parameters: {
         broadcastId: string;
@@ -503,9 +553,24 @@ export class Broadcasts extends HeyApiClient {
      */
     public send<ThrowOnError extends boolean = true>(parameters: {
         broadcastId: string;
+        expectedRevision?: number;
+        expectedMatchedCount?: number;
+        expectedPlanChange?: {
+            action: 'upgrade' | 'confirm';
+            limit: number;
+            plan: string | null;
+            price: number | null;
+            interval: 'month' | 'year';
+        } | null;
         allowOverPlan?: boolean;
     }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsByBroadcastIdSendErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }, { in: 'body', key: 'allowOverPlan' }] }]);
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'path', key: 'broadcastId' },
+                    { in: 'body', key: 'expectedRevision' },
+                    { in: 'body', key: 'expectedMatchedCount' },
+                    { in: 'body', key: 'expectedPlanChange' },
+                    { in: 'body', key: 'allowOverPlan' }
+                ] }]);
         return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsByBroadcastIdSendErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/broadcasts/{broadcastId}/send',

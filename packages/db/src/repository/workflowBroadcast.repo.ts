@@ -629,6 +629,27 @@ export const createCampaign = (
     return row;
   });
 
+export function findInitialDraft(
+  db: dbClient,
+  environmentId: number,
+  userId: number | null,
+  key: string,
+) {
+  return db.query.workflowBroadcasts.findFirst({
+    columns: { publicId: true },
+    where: and(
+      eq(workflowBroadcasts.environmentId, environmentId),
+      eq(workflowBroadcasts.idempotencyKey, key),
+      userId === null
+        ? isNull(workflowBroadcasts.createdBy)
+        : eq(workflowBroadcasts.createdBy, userId),
+      eq(workflowBroadcasts.status, "draft"),
+      eq(workflowBroadcasts.revision, 1),
+      isNull(workflowBroadcasts.deletedAt),
+    ),
+  });
+}
+
 export async function getCampaign(
   db: dbClient,
   environmentId: number,

@@ -9,6 +9,27 @@ export const PreviewBroadcastResponseSchema = z.object({
   matchedCount: z.number(),
 });
 
+const expectedRevision = z
+  .number()
+  .int()
+  .nonnegative()
+  .optional()
+  .describe("Reject changes if the draft revision no longer matches.");
+const planChangeSchema = z.strictObject({
+  action: z.enum(["upgrade", "confirm"]),
+  limit: z.number(),
+  plan: z.string().nullable(),
+  price: z.number().nullable(),
+  interval: z.enum(["month", "year"]),
+});
+export class PreviewDraftResponseDto extends createZodDto(
+  PreviewBroadcastResponseSchema.extend({
+    revision: z.number().int(),
+    planChange: planChangeSchema.nullable(),
+    remainingSends: z.number().int().nonnegative().nullable(),
+  }),
+) {}
+
 export const ListBroadcastsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
@@ -44,6 +65,9 @@ export const BroadcastDetailResponseSchema = BroadcastSummarySchema.extend({
 });
 
 export class BroadcastSummaryDto extends createZodDto(BroadcastSummarySchema) {}
+export class PreviewBroadcastAudienceDto extends createZodDto(
+  z.strictObject({ audience: AudienceConditionSchema }),
+) {}
 export class PreviewBroadcastResponseDto extends createZodDto(
   PreviewBroadcastResponseSchema,
 ) {}
@@ -61,11 +85,8 @@ export class ListEnvironmentBroadcastsResponseDto extends createZodDto(
 
 const draftFields = z.strictObject({
   name: z.string().trim().min(1).max(255),
-  subject: z.string().trim().min(1).max(500),
-  body: z
-    .string()
-    .min(1)
-    .refine((value) => value.trim().length > 0),
+  subject: z.string().trim().max(500),
+  body: z.string(),
   layout: z.enum(["default", "none"]).optional(),
   previewText: z.string().max(255).optional(),
   fromName: z.string().max(255).optional(),
@@ -91,12 +112,13 @@ export const CreateBroadcastSchema = draftFields.extend({
 export const UpdateBroadcastSchema = draftFields
   .partial()
   .extend({
+    expectedRevision,
     replyTo: z.email().nullable().optional(),
     fromName: z.string().max(255).nullable().optional(),
     previewText: z.string().max(255).nullable().optional(),
   })
   .refine(
-    (value) => Object.keys(value).length > 0,
+    (value) => Object.keys(value).some((key) => key !== "expectedRevision"),
     "Provide at least one field",
   );
 export class CreateBroadcastDto extends createZodDto(CreateBroadcastSchema) {}
@@ -104,6 +126,12 @@ export class UpdateBroadcastDto extends createZodDto(UpdateBroadcastSchema) {}
 export class SendBroadcastDto extends createZodDto(
   z
     .strictObject({
+      expectedRevision,
+      expectedMatchedCount: z.number().int().nonnegative().optional(),
+      expectedPlanChange: planChangeSchema
+        .nullable()
+        .optional()
+        .describe("Reject a send if the plan change differs from the preview."),
       allowOverPlan: z
         .boolean()
         .optional()
@@ -115,6 +143,8 @@ export class SendBroadcastDto extends createZodDto(
 ) {}
 export class BroadcastResponseDto extends createZodDto(
   BroadcastDetailResponseSchema.extend({
+    revision: z.number().int(),
+    updatedAt: z.iso.datetime(),
     name: z.string(),
     audience: AudienceConditionSchema,
     subject: z.string().nullable(),
@@ -123,5 +153,31 @@ export class BroadcastResponseDto extends createZodDto(
     previewText: z.string().nullable(),
     fromName: z.string().nullable(),
     replyTo: z.string().nullable(),
+  }),
+) {}
+
+export class ListBroadcastRecipientsDto extends createZodDto(
+  ListBroadcastsQuerySchema.extend({
+    audience: AudienceConditionSchema,
+    q: z
+      .string()
+      .trim()
+      .max(255)
+      .optional()
+      .describe("Search matching subscribers by name or email"),
+  }).strict(),
+) {}
+export class BroadcastRecipientsResponseDto extends createZodDto(
+  z.object({
+    recipients: z.array(
+      z.object({
+        publicId: z.string(),
+        name: z.string().nullable(),
+        firstName: z.string().nullable(),
+        lastName: z.string().nullable(),
+        email: z.string().nullable(),
+      }),
+    ),
+    hasMore: z.boolean(),
   }),
 ) {}

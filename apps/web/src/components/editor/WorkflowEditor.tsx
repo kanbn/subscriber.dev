@@ -14,8 +14,6 @@ import {
   getGetWorkflowQueryKey,
   getListIntegrationsQueryKey,
   getListWorkflowsQueryKey,
-  uploadImage,
-  uploadVideoThumbnail,
   useGetWorkflow,
   useListIntegrations,
   useListWorkflows,
@@ -25,13 +23,13 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
 
-import type { MediaHandlers } from "~/components/editor/EmailEditor";
 import { EmailEditor } from "~/components/editor/EmailEditor";
 import { canEditVisually } from "~/components/editor/html";
 import { Comment, monoStack } from "~/components/Marketing";
 import { PageHead } from "~/components/PageHead";
 import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
 import { RecentWorkflowRuns } from "../RecentWorkflowRuns";
+import { emailMedia, errorMessage } from "./emailMedia";
 
 type Workflow = ListWorkflowsResponseDtoWorkflowsItem;
 type Step = ListWorkflowsResponseDtoWorkflowsItemStepsItem;
@@ -41,15 +39,6 @@ const button =
 
 function emailSteps(workflow: Workflow) {
   return workflow.steps.filter((step) => step.type === "email");
-}
-
-function errorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = error.message;
-    if (typeof message === "string") return message;
-    if (Array.isArray(message)) return message.join(", ");
-  }
-  return fallback;
 }
 
 export default function WorkflowEditor({
@@ -369,37 +358,12 @@ function EmailPane({
     }
   };
 
-  const media = useMemo<MediaHandlers>(
-    () => ({
-      upload: async (file) => {
-        try {
-          const response = await uploadImage({ file });
-          if (response.status !== 201) {
-            throw new Error("Couldn't upload that image");
-          }
-          return response.data.url;
-        } catch (error) {
-          throw new Error(errorMessage(error, "Couldn't upload that image"));
-        }
-      },
-      video: async (url) => {
-        try {
-          const response = await uploadVideoThumbnail({ url });
-          if (response.status !== 201) {
-            throw new Error("Couldn't add that video");
-          }
-          return {
-            src: response.data.src,
-            href: response.data.href,
-            alt: response.data.title,
-          };
-        } catch (error) {
-          throw new Error(errorMessage(error, "Couldn't add that video"));
-        }
-      },
-      onError: (message) => setNotice({ ok: false, text: message }),
-    }),
-    [],
+  const media = useMemo(
+    () =>
+      emailMedia(environmentId, (message) =>
+        setNotice({ ok: false, text: message }),
+      ),
+    [environmentId],
   );
 
   const confirmLeave = (event: React.MouseEvent<HTMLAnchorElement>) => {

@@ -667,6 +667,13 @@ export interface BroadcastResponseDto {
   hardBounceCount: number;
   softBounceCount: number;
   successRate: number | null;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  revision: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
   name: string;
   audience: AudienceCondition;
   subject: string | null;
@@ -691,12 +698,8 @@ export interface CreateBroadcastDto {
      * @maxLength 255
      */
   name: string;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
+  /** @maxLength 500 */
   subject: string;
-  /** @minLength 1 */
   body: string;
   layout?: CreateBroadcastDtoLayout;
   /** @maxLength 255 */
@@ -732,12 +735,8 @@ export interface UpdateBroadcastDto {
      * @maxLength 255
      */
   name?: string;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
+  /** @maxLength 500 */
   subject?: string;
-  /** @minLength 1 */
   body?: string;
   layout?: UpdateBroadcastDtoLayout;
   previewText?: string | null;
@@ -745,13 +744,138 @@ export interface UpdateBroadcastDto {
   replyTo?: string | null;
   audience?: AudienceCondition;
   sendOverHours?: number | null;
+  /**
+     * Reject changes if the draft revision no longer matches.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  expectedRevision?: number;
+}
+
+export interface PreviewBroadcastAudienceDto {
+  audience: AudienceCondition;
 }
 
 export interface PreviewBroadcastResponseDto {
   matchedCount: number;
 }
 
+export interface ListBroadcastRecipientsDto {
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  limit?: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  offset?: number;
+  audience: AudienceCondition;
+  /**
+     * Search matching subscribers by name or email
+     * @maxLength 255
+     */
+  q?: string;
+}
+
+export type BroadcastRecipientsResponseDtoRecipientsItem = {
+  publicId: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  /** @nullable */
+  email: string | null;
+};
+
+export interface BroadcastRecipientsResponseDto {
+  recipients: BroadcastRecipientsResponseDtoRecipientsItem[];
+  hasMore: boolean;
+}
+
+export type PreviewDraftResponseDtoPlanChangeAction = typeof PreviewDraftResponseDtoPlanChangeAction[keyof typeof PreviewDraftResponseDtoPlanChangeAction];
+
+
+export const PreviewDraftResponseDtoPlanChangeAction = {
+  upgrade: 'upgrade',
+  confirm: 'confirm',
+} as const;
+
+export type PreviewDraftResponseDtoPlanChangeInterval = typeof PreviewDraftResponseDtoPlanChangeInterval[keyof typeof PreviewDraftResponseDtoPlanChangeInterval];
+
+
+export const PreviewDraftResponseDtoPlanChangeInterval = {
+  month: 'month',
+  year: 'year',
+} as const;
+
+export type PreviewDraftResponseDtoPlanChange = {
+  action: PreviewDraftResponseDtoPlanChangeAction;
+  limit: number;
+  /** @nullable */
+  plan: string | null;
+  /** @nullable */
+  price: number | null;
+  interval: PreviewDraftResponseDtoPlanChangeInterval;
+} | null;
+
+export interface PreviewDraftResponseDto {
+  matchedCount: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  revision: number;
+  planChange: PreviewDraftResponseDtoPlanChange;
+  remainingSends: number | null;
+}
+
+export type SendBroadcastDtoExpectedPlanChangeAction = typeof SendBroadcastDtoExpectedPlanChangeAction[keyof typeof SendBroadcastDtoExpectedPlanChangeAction];
+
+
+export const SendBroadcastDtoExpectedPlanChangeAction = {
+  upgrade: 'upgrade',
+  confirm: 'confirm',
+} as const;
+
+export type SendBroadcastDtoExpectedPlanChangeInterval = typeof SendBroadcastDtoExpectedPlanChangeInterval[keyof typeof SendBroadcastDtoExpectedPlanChangeInterval];
+
+
+export const SendBroadcastDtoExpectedPlanChangeInterval = {
+  month: 'month',
+  year: 'year',
+} as const;
+
+/**
+ * Reject a send if the plan change differs from the preview.
+ */
+export type SendBroadcastDtoExpectedPlanChange = {
+  action: SendBroadcastDtoExpectedPlanChangeAction;
+  limit: number;
+  /** @nullable */
+  plan: string | null;
+  /** @nullable */
+  price: number | null;
+  interval: SendBroadcastDtoExpectedPlanChangeInterval;
+} | null;
+
 export interface SendBroadcastDto {
+  /**
+     * Reject changes if the draft revision no longer matches.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  expectedRevision?: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  expectedMatchedCount?: number;
+  /** Reject a send if the plan change differs from the preview. */
+  expectedPlanChange?: SendBroadcastDtoExpectedPlanChange;
   /** Confirm sending above the current subscriber limit, which may increase your monthly bill. */
   allowOverPlan?: boolean;
 }
@@ -3601,8 +3725,108 @@ export const deleteBroadcast = async (broadcastId: string, options?: Parameters<
 
 
 
-export type previewBroadcastResponse200 = {
+export type previewBroadcastAudienceResponse200 = {
   data: PreviewBroadcastResponseDto
+  status: 200
+}
+
+export type previewBroadcastAudienceResponseSuccess = (previewBroadcastAudienceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type previewBroadcastAudienceResponse = (previewBroadcastAudienceResponseSuccess)
+
+export const getPreviewBroadcastAudienceUrl = () => {
+
+
+
+
+  return `/broadcasts/preview`
+}
+
+/**
+ * @summary Count subscribers matching an audience without saving a broadcast
+ */
+export const previewBroadcastAudience = async (previewBroadcastAudienceDto: PreviewBroadcastAudienceDto, options?: Parameters<typeof cliFetch>[1]): Promise<previewBroadcastAudienceResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<previewBroadcastAudienceResponse>(getPreviewBroadcastAudienceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(previewBroadcastAudienceDto)
+  }
+);}
+
+
+
+export type listBroadcastRecipientsResponse200 = {
+  data: BroadcastRecipientsResponseDto
+  status: 200
+}
+
+export type listBroadcastRecipientsResponseSuccess = (listBroadcastRecipientsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listBroadcastRecipientsResponse = (listBroadcastRecipientsResponseSuccess)
+
+export const getListBroadcastRecipientsUrl = () => {
+
+
+
+
+  return `/broadcasts/preview/recipients`
+}
+
+/**
+ * @summary List subscribers matching a broadcast audience before sending
+ */
+export const listBroadcastRecipients = async (listBroadcastRecipientsDto: ListBroadcastRecipientsDto, options?: Parameters<typeof cliFetch>[1]): Promise<listBroadcastRecipientsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<listBroadcastRecipientsResponse>(getListBroadcastRecipientsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(listBroadcastRecipientsDto)
+  }
+);}
+
+
+
+export type previewBroadcastResponse200 = {
+  data: PreviewDraftResponseDto
   status: 200
 }
 
@@ -3634,7 +3858,7 @@ export const getPreviewBroadcastUrl = (broadcastId: string,) => {
 }
 
 /**
- * @summary Count recipients matching the draft audience
+ * @summary Preview the draft audience and any required plan change
  */
 export const previewBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<previewBroadcastResponse> => {
 

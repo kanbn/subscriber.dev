@@ -692,6 +692,9 @@ importers:
 
   packages/email:
     dependencies:
+      cheerio:
+        specifier: ^1.2.0
+        version: 1.2.0
       juice:
         specifier: ^12.2.0
         version: 12.2.0

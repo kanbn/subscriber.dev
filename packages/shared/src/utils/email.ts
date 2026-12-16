@@ -1,5 +1,15 @@
 import { jwtVerify, SignJWT } from "jose";
 
+// Ignore empty editor paragraphs without rejecting image-only or Liquid emails.
+export function hasEmailBody(body: string | null | undefined) {
+  return !!body
+    ?.replace(
+      /<\/?(?:p|br|div|span|strong|em|b|i|u|s)\b[^>]*>|&(?:nbsp|#160|#xa0);|\u200b/gi,
+      "",
+    )
+    .trim();
+}
+
 const encoder = new TextEncoder();
 const UNSUBSCRIBE_TOKEN_PURPOSE = "unsubscribe";
 

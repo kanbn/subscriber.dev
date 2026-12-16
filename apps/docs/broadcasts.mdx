@@ -39,7 +39,26 @@ Save the following as `changelog.json`. The example spreads delivery over two da
 
 The response includes a `publicId`. Use it as `BROADCAST` in the examples below. To edit a draft, send the changed fields to `PATCH /broadcasts/{broadcastId}`.
 
+## Preview an audience
+
+To count matching subscribers before creating a draft, pass an audience to `POST /broadcasts/preview`. This example counts opted-in subscribers with the `vip` tag.
+
+```bash
+curl -X POST "https://api.subscriber.dev/broadcasts/preview" \
+  -H "x-api-key: $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"audience":{"type":"and","clauses":[{"type":"optedIn"},{"type":"tag","tag":"vip"}]}}'
+```
+
+The response contains `matchedCount`. This request requires `broadcasts:read` and does not save a draft or send email.
+
 ## Send a broadcast
+
+Drafts can have an empty subject or body. Sending requires a subject and a non-empty body. Empty editor paragraphs do not count as content. Broadcast details include `updatedAt` and `revision`. When editing, pass the last known revision as `expectedRevision` in the PATCH body. A stale edit returns HTTP 409. Reload the draft and reconcile your changes before retrying.
+
+Delivery starts when you send. Set `sendOverHours` to spread sends across a window of up to seven days, or set it to `null` to restore immediate delivery.
+
+To inspect individual matches, send the same audience to `POST /broadcasts/preview/recipients` with `limit` (default 20, maximum 100) and `offset` (default 0). Use `q` to search within the audience by name or email. This requires `subscribers:read`. The response includes `recipients` in newest-first order and `hasMore`. The list reflects current matches and can change before delivery.
 
 Preview the current audience size first. The preview sends no email.
 
@@ -47,6 +66,12 @@ Preview the current audience size first. The preview sends no email.
 curl -X POST "https://api.subscriber.dev/broadcasts/$BROADCAST/preview" \
   -H "x-api-key: $KEY"
 ```
+
+The preview returns `matchedCount`, `revision` and `planChange`. A null plan change means no upgrade is required. An action of `upgrade` means you must reduce the audience or upgrade first. For `confirm`, show the plan, price and billing interval and obtain consent before setting `allowOverPlan` to `true`.
+
+The preview also includes `remainingSends`, the workspace’s remaining free monthly sends or `null` when uncapped. Sending checks this again before locking the draft and returns HTTP 409 if the audience exceeds the remaining allowance. This check does not reserve capacity for concurrent deliveries.
+
+To send only if the preview still applies, pass the count, revision and plan change back as `expectedMatchedCount`, `expectedRevision` and `expectedPlanChange`. A mismatch returns HTTP 409. Preview again before confirming. The count check does not freeze individual subscriber identities.
 
 When you're ready to send real email, run this command.
 
@@ -57,7 +82,7 @@ curl "https://api.subscriber.dev/broadcasts/$BROADCAST/send" \
 
 Sending locks the content and captures the matching recipients at that time. The count can change between preview and send. Subscribers who opt out before delivery are skipped.
 
-To create and send in one request, include `"send": true` in the creation JSON. This also works with `subscriber broadcasts create`. An optional `idempotencyKey` prevents duplicate creation in the same environment. Reusing a key returns HTTP 409.
+To create and send in one request, include `"send": true` in the creation JSON. This also works with `subscriber broadcasts create`. An optional `idempotencyKey` prevents duplicate creation in the same environment. Retrying the identical draft creation with the same key and creator returns the initial draft while it remains unedited. Other key reuse, including immediate sends, returns HTTP 409.
 
 ## Pause, resume or cancel
 

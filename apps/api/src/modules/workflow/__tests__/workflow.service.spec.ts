@@ -1519,6 +1519,8 @@ describe("getBroadcast", () => {
         status: "queued",
         matchedCount: 3,
         sendOverMs: null,
+        revision: 1,
+        updatedAt: new Date("2026-01-02T00:00:00Z"),
         createdAt: new Date("2026-01-01T00:00:00Z"),
       },
     } as any);
@@ -1541,6 +1543,8 @@ describe("getBroadcast", () => {
       status: "queued",
       matchedCount: 3,
       sendOverHours: null,
+      revision: 1,
+      updatedAt: "2026-01-02T00:00:00.000Z",
       createdAt: "2026-01-01T00:00:00.000Z",
       sentCount: 2,
       failedCount: 0,
@@ -1564,6 +1568,8 @@ describe("getBroadcast", () => {
         status: "queued",
         matchedCount: 3,
         sendOverMs: null,
+        revision: 1,
+        updatedAt: new Date("2026-01-02T00:00:00Z"),
         createdAt: new Date("2026-01-01T00:00:00Z"),
       },
     } as any);

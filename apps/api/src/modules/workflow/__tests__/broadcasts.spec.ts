@@ -14,20 +14,27 @@ import * as workflows from "@subscriber.dev/db/repository/workflow.repo";
 import * as repo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 import * as runs from "@subscriber.dev/db/repository/workflowRun.repo";
 import * as schema from "@subscriber.dev/db/schema";
+import { FREE_SENDS_PER_MONTH } from "@subscriber.dev/shared";
+import { hasEmailBody } from "@subscriber.dev/shared/utils";
 
-import type { BillingService } from "../../billing/billing.service.js";
+import { BillingService } from "../../billing/billing.service.js";
 import {
   CreateBroadcastSchema,
   UpdateBroadcastSchema,
 } from "../dto/broadcast.dto.js";
 import { WorkflowService } from "../workflow.service.js";
 
+it("distinguishes empty editor markup from image and template content", () => {
+  assert.equal(hasEmailBody("<p>&nbsp;<br></p>"), false);
+  assert.equal(hasEmailBody('<img src="https://example.org/email.png">'), true);
+  assert.equal(hasEmailBody("{{ subscriber.firstName }}"), true);
+});
 it("rejects invalid draft edits and incomplete audience conditions", () => {
   for (const patch of [
     {},
     { send: true },
     { status: "draft" },
-    { body: " " },
+    { body: null },
     { audience: { type: "attribute", op: "equals", field: "plan" } },
   ]) {
     assert.equal(UpdateBroadcastSchema.safeParse(patch).success, false);
@@ -51,11 +58,20 @@ it("migrates and enforces broadcast lifecycle and concurrency rules", async () =
       .returning();
     assert(env);
     const e = env.id;
+    const billing = new BillingService();
+    vi.spyOn(billing, "isEnabled").mockReturnValue(true);
+    assert.deepEqual(await billing.broadcastPreflight(db, e, 5), {
+      remainingSends: FREE_SENDS_PER_MONTH,
+      planChange: null,
+    });
     const add = vi.fn();
     const getJobState = vi.fn();
     const queue = { add, getJobState } as unknown as Queue;
     const service = new WorkflowService(queue, queue, queue, queue, {
       checkBroadcast: vi.fn(),
+      broadcastPreflight: vi
+        .fn()
+        .mockResolvedValue({ planChange: null, remainingSends: null }),
     } as unknown as BillingService);
     const input = CreateBroadcastSchema.parse({
       name: "test",
@@ -63,12 +79,137 @@ it("migrates and enforces broadcast lifecycle and concurrency rules", async () =
       subject: "subject",
       audience: { type: "optedIn" },
     });
+    const audience = {
+      type: "attribute",
+      field: "plan",
+      op: "equals",
+      value: "pro",
+    } as const;
+    await db.insert(schema.subscribers).values(
+      ["first", "second", "deleted", "free"].map((label) => ({
+        email: label + "@example.org",
+        environmentId: e,
+        attributes: { plan: label === "free" ? "free" : "pro" },
+        deletedAt: label === "deleted" ? new Date() : null,
+      })),
+    );
+    for (const value of ["p_o", "%", "\\"]) {
+      const filter = { ...audience, op: "contains" as const, value };
+      assert.deepEqual(await service.previewBroadcastAudience(db, e, filter), {
+        matchedCount: 0,
+      });
+      assert.deepEqual(
+        (await service.listBroadcastRecipients(db, e, filter, 10, 0))
+          .recipients,
+        [],
+      );
+      assert.deepEqual(
+        (await service.listBroadcastRecipients(db, e, audience, 10, 0, value))
+          .recipients,
+        [],
+      );
+    }
+    assert.deepEqual(
+      await service.previewBroadcastAudience(db, e, {
+        ...audience,
+        op: "contains",
+        value: "PRO",
+      }),
+      { matchedCount: 2 },
+    );
+    const page = await service.listBroadcastRecipients(db, e, audience, 1, 0);
+    assert.equal(page.hasMore, true);
+    assert.equal(page.recipients[0]?.email, "second@example.org");
+    assert.deepEqual(Object.keys(page.recipients[0] ?? {}).sort(), [
+      "email",
+      "firstName",
+      "lastName",
+      "name",
+      "publicId",
+    ]);
+    const filtered = await service.listBroadcastRecipients(
+      db,
+      e,
+      audience,
+      1,
+      0,
+      "FIRST@",
+    );
+    assert.equal(filtered.hasMore, false);
+    assert.equal(filtered.recipients[0]?.email, "first@example.org");
+    assert.deepEqual(
+      (await service.listBroadcastRecipients(db, e, audience, 20, 0, "free@"))
+        .recipients,
+      [],
+    );
+    const nextPage = await service.listBroadcastRecipients(
+      db,
+      e,
+      audience,
+      1,
+      1,
+    );
+    assert.equal(nextPage.hasMore, false);
+    assert.equal(nextPage.recipients[0]?.email, "first@example.org");
+    assert.deepEqual(await service.previewBroadcastAudience(db, e, audience), {
+      matchedCount: 2,
+    });
+    assert.deepEqual(
+      await service.listBroadcastRecipients(db, e + 1, audience, 20, 0),
+      { recipients: [], hasMore: false },
+    );
+    await assert.rejects(
+      service.createCampaign(db, e, null, {
+        ...input,
+        send: true,
+        body: "<p>&nbsp;</p>",
+      }),
+      { status: 400 },
+    );
     const draft = () => service.createCampaign(db, e, null, input);
-    const removed = await draft();
+    const attempt = {
+      ...input,
+      idempotencyKey: "retry",
+      sendOverHours: 1.5,
+      replyTo: "hello@example.org",
+    };
+    const removed = await service.createCampaign(db, e, null, attempt);
+    assert.deepEqual(
+      await service.createCampaign(db, e, null, attempt),
+      removed,
+    );
+    await assert.rejects(
+      service.createCampaign(db, e, null, { ...attempt, body: "different" }),
+      { status: 409 },
+    );
+    await service.editCampaign(db, e, removed.publicId, null, {
+      subject: "changed",
+    });
+    await assert.rejects(service.createCampaign(db, e, null, attempt), {
+      status: 409,
+    });
     await service.deleteCampaign(db, e, removed.publicId, null);
     await assert.rejects(service.sendCampaign(db, e, removed.publicId), {
       status: 404,
     });
+    const partial = CreateBroadcastSchema.parse({
+      ...input,
+      subject: "",
+      body: "",
+    });
+    const unfinished = await service.createCampaign(db, e, null, partial);
+    await assert.rejects(
+      service.createCampaign(db, e, null, { ...partial, send: true }),
+      { status: 400 },
+    );
+    await service.editCampaign(db, e, unfinished.publicId, null, {
+      subject: "Ready",
+      body: " ",
+    });
+    await assert.rejects(service.sendCampaign(db, e, unfinished.publicId), {
+      status: 400,
+    });
+    await service.deleteCampaign(db, e, unfinished.publicId, null);
     const first = await draft();
     assert.equal(first.status, "draft");
     assert.equal(add.mock.calls.length, 0);
@@ -77,8 +218,28 @@ it("migrates and enforces broadcast lifecycle and concurrency rules", async () =
       (await service.editCampaign(db, e, id, null, { subject: "new" })).subject,
       "new",
     );
+    await assert.rejects(
+      service.editCampaign(db, e, id, null, {
+        subject: "stale",
+        expectedRevision: first.revision,
+      }),
+      { status: 409 },
+    );
+    await assert.rejects(
+      service.sendCampaign(db, e, id, {
+        expectedRevision: first.revision,
+      }),
+      { status: 409 },
+    );
+    await assert.rejects(
+      service.sendCampaign(db, e, id, { expectedMatchedCount: 1 }),
+      { status: 409 },
+    );
     assert.deepEqual(await service.previewCampaign(db, e, id), {
       matchedCount: 0,
+      revision: first.revision + 1,
+      planChange: null,
+      remainingSends: null,
     });
     assert.equal(
       (await workflows.listWorkflows(db, e, { limit: 20, offset: 0 })).length,

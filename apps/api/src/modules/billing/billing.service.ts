@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   BadRequestException,
   ConflictException,
@@ -21,6 +22,7 @@ import {
   planForSubscribers,
   PLANS,
   priceLookupKey,
+  yearlyPrice,
 } from "@subscriber.dev/shared";
 import { createStripeClient } from "@subscriber.dev/stripe";
 
@@ -75,6 +77,36 @@ export const isStaleSubscription = (
 
 export const billingEnabled = () =>
   process.env.BILLING_ENABLED === "true" && !!process.env.STRIPE_SECRET_KEY;
+
+export interface BroadcastPlanChange {
+  action: "upgrade" | "confirm";
+  plan: string | null;
+  price: number | null;
+  limit: number;
+  interval: BillingInterval;
+}
+
+export function broadcastPlanChange(
+  plan: Plan,
+  audience: number,
+  interval: BillingInterval,
+): BroadcastPlanChange | null {
+  if (audience <= plan.subscribers) return null;
+  const blocked = audience > ceilingFor(plan);
+  const target = blocked ? planForSubscribers(audience) : nextPlan(plan);
+
+  return {
+    action: blocked ? "upgrade" : "confirm",
+    limit: plan.subscribers,
+    plan: target?.key ?? null,
+    price: target
+      ? interval === "year"
+        ? yearlyPrice(target)
+        : target.monthly
+      : null,
+    interval,
+  };
+}
 
 @Injectable()
 export class BillingService {
@@ -190,7 +222,10 @@ export class BillingService {
       throw new BadRequestException(`${planKey} isn't a paid plan.`);
 
     const existing = await billingRepo.getBillingForWorkspace(db, workspace.id);
-    if (interval === "year" && this.activePlan(existing).paid?.interval !== "year")
+    if (
+      interval === "year" &&
+      this.activePlan(existing).paid?.interval !== "year"
+    )
       throw new BadRequestException("New subscriptions are billed monthly.");
 
     if (
@@ -514,30 +549,68 @@ export class BillingService {
       : `Not sent: more than one plan past ${plan.key}'s ${n(plan.subscribers)} subscribers. Upgrade to send to new subscribers.`;
   }
 
+  async broadcastPreflight(
+    db: dbClient,
+    environmentId: number,
+    audience: number,
+  ) {
+    if (!this.isEnabled()) return { planChange: null, remainingSends: null };
+    const environment = await billingRepo.getEnvironmentById(db, environmentId);
+    if (!environment) throw new NotFoundException("Environment not found");
+    const { plan, paid } = this.activePlan(
+      await billingRepo.getBillingForWorkspace(db, environment.workspaceId),
+    );
+    const remainingSends =
+      plan.monthly === 0
+        ? Math.max(
+            0,
+            FREE_SENDS_PER_MONTH -
+              (await billingRepo.countSendsSince(
+                db,
+                environment.workspaceId,
+                startOfMonthUtc(),
+              )),
+          )
+        : null;
+    return {
+      remainingSends,
+      planChange: broadcastPlanChange(
+        plan,
+        audience,
+        paid?.interval === "year" ? "year" : "month",
+      ),
+    };
+  }
+
   async checkBroadcast(
     db: dbClient,
     environmentId: number,
     audience: number,
     allowOverPlan: boolean,
+    expected?: BroadcastPlanChange | null,
   ) {
-    if (!this.isEnabled()) return;
-    const environment = await billingRepo.getEnvironmentById(db, environmentId);
-    if (!environment) return;
-    const { plan } = this.activePlan(
-      await billingRepo.getBillingForWorkspace(db, environment.workspaceId),
-    );
-    const n = (value: number) => value.toLocaleString("en-US");
-    const fits = planForSubscribers(audience);
-    if (audience > ceilingFor(plan))
+    const { planChange: change, remainingSends } =
+      await this.broadcastPreflight(db, environmentId, audience);
+    if (remainingSends !== null && audience > remainingSends)
       throw new ConflictException(
-        `This broadcast reaches ${n(audience)} subscribers, past what ${plan.key} can grow to automatically (${n(ceilingFor(plan))}). Upgrade first: subscriber billing upgrade ${fits?.key ?? "business"}.`,
+        `Only ${remainingSends.toLocaleString("en-US")} sends remain this month. Reduce the audience or upgrade before sending.`,
       );
-    if (audience > plan.subscribers && !allowOverPlan) {
-      const next = nextPlan(plan);
+    if (expected !== undefined && !isDeepStrictEqual(change, expected))
       throw new ConflictException(
-        `This broadcast reaches ${n(audience)} subscribers, over ${plan.key}'s ${n(plan.subscribers)}. Sending it moves you to ${next?.key} ($${next?.monthly}/mo) after 3 days. Confirm with allowOverPlan: true.`,
+        "Plan requirements changed. Review the broadcast again.",
       );
-    }
+    if (!change) return;
+    const n = audience.toLocaleString("en-US");
+    if (change.action === "upgrade")
+      throw new ConflictException(
+        change.plan
+          ? `This broadcast reaches ${n} subscribers. Upgrade first: subscriber billing upgrade ${change.plan}.`
+          : `This broadcast reaches ${n} subscribers, above the largest plan. Reduce the audience or contact support.`,
+      );
+    if (!allowOverPlan)
+      throw new ConflictException(
+        `This broadcast reaches ${n} subscribers, over your limit of ${change.limit.toLocaleString("en-US")}. Staying over the limit for 3 days moves you to ${change.plan} ($${change.price}/${change.interval}). Confirm with allowOverPlan: true.`,
+      );
   }
 
   private async portalUrl(stripe: Stripe, customerId: string) {

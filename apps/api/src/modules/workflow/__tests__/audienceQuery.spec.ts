@@ -10,6 +10,7 @@ import * as schema from "@subscriber.dev/db/schema";
 import {
   AudienceConditionSchema,
   buildAudienceCondition,
+  countAudienceSubscribers,
   resolveAudienceSubscriberIds,
 } from "../audienceQuery.js";
 
@@ -171,6 +172,33 @@ describe("resolveAudienceSubscriberIds", () => {
     expect(rendered.params[0]).toBe(10);
 
     select.mockRestore();
+  });
+});
+
+describe("countAudienceSubscribers", () => {
+  it("counts matches in SQL with the same environment and deletion filters as delivery", async () => {
+    const where = vi.fn((_: SQL) => Promise.resolve([{ matchedCount: 42 }]));
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.spyOn(db, "select").mockReturnValue({ from } as never);
+    try {
+      const result = await countAudienceSubscribers(db, 10, {
+        type: "attribute",
+        field: "plan",
+        op: "equals",
+        value: "pro",
+      });
+      expect(result).toBe(42);
+      const projection = select.mock.calls[0]?.[0] as { matchedCount: SQL };
+      expect(dialect.sqlToQuery(projection.matchedCount).sql).toBe("count(*)");
+      const condition = where.mock.calls.at(0)?.[0];
+      if (!condition) throw new Error("Expected an audience filter");
+      const rendered = dialect.sqlToQuery(condition);
+      expect(rendered.sql).toContain('"subscribers"."environmentId" = $1');
+      expect(rendered.sql).toContain('"subscribers"."deletedAt" is null');
+      expect(rendered.params).toEqual([10, "plan", "pro"]);
+    } finally {
+      select.mockRestore();
+    }
   });
 });
 

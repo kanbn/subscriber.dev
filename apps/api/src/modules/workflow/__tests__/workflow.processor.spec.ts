@@ -583,7 +583,8 @@ describe("process", () => {
     await processor.process(makeJob());
 
     const [, , , html] = vi.mocked(sendRawEmail).mock.calls[0]!;
-    expect(html).toMatch(/^<html><body><p>Mine<\/p><\/body><\/html><p style=/);
+    expect(html).toContain("<body><p>Mine</p><p style=");
+    expect(html).toMatch(/Unsubscribe<\/a><\/p><\/body><\/html>$/);
   });
 
   it("skips sending and marks skipped when the subscriber opted out of email", async () => {

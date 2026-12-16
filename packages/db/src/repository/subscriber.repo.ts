@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import {
   and,
   count,
@@ -9,6 +10,7 @@ import {
   isNull,
   max,
   or,
+  sql,
 } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
@@ -414,3 +416,76 @@ export const getLatestPreferences = async (
     orderBy: desc(subscriberPreferences.version),
   });
 };
+
+function audienceFilter(environmentId: number, condition: SQL) {
+  return and(
+    eq(subscribers.environmentId, environmentId),
+    isNull(subscribers.deletedAt),
+    condition,
+  );
+}
+
+export async function listAudienceIds(
+  db: dbClient,
+  environmentId: number,
+  condition: SQL,
+) {
+  const rows = await db
+    .select({ id: subscribers.id })
+    .from(subscribers)
+    .where(audienceFilter(environmentId, condition));
+  return rows.map((row) => row.id);
+}
+
+export async function countAudience(
+  db: dbClient,
+  environmentId: number,
+  condition: SQL,
+) {
+  const [row] = await db
+    .select({ matchedCount: count() })
+    .from(subscribers)
+    .where(audienceFilter(environmentId, condition));
+  return row?.matchedCount ?? 0;
+}
+
+export function literalSubstring(value: string) {
+  return "%" + value.replace(/[\\%_]/g, "\\$&") + "%";
+}
+
+export function listAudienceRecipients(
+  db: dbClient,
+  environmentId: number,
+  condition: SQL,
+  limit: number,
+  offset: number,
+  q?: string,
+) {
+  return db
+    .select({
+      publicId: subscribers.publicId,
+      name: subscribers.name,
+      firstName: subscribers.firstName,
+      lastName: subscribers.lastName,
+      email: subscribers.email,
+    })
+    .from(subscribers)
+    .where(
+      and(
+        audienceFilter(environmentId, condition),
+        q
+          ? or(
+              ilike(subscribers.email, literalSubstring(q)),
+              ilike(subscribers.name, literalSubstring(q)),
+              ilike(
+                sql`concat_ws(' ', ${subscribers.firstName}, ${subscribers.lastName})`,
+                literalSubstring(q),
+              ),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(subscribers.createdAt), desc(subscribers.id))
+    .limit(limit)
+    .offset(offset);
+}

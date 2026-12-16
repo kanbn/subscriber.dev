@@ -1,9 +1,9 @@
 import type { SQL } from "drizzle-orm";
-import { and, eq, inArray, isNull, not, or, sql } from "drizzle-orm";
+import { and, inArray, not, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import { latestOptedInOrOutSubscriberIds } from "@subscriber.dev/db/repository/subscriber.repo";
+import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import { subscribers, subscriberTags } from "@subscriber.dev/db/schema";
 
 const OptedInConditionSchema = z
@@ -101,7 +101,7 @@ function buildAttributeCondition(
     return sql`(${fieldExpr} = ${condition.value})`;
   }
 
-  return sql`(${fieldExpr} ILIKE ${`%${condition.value}%`})`;
+  return sql`(${fieldExpr} ILIKE ${subscriberRepo.literalSubstring(condition.value)})`;
 }
 
 export function buildAudienceCondition(
@@ -113,7 +113,7 @@ export function buildAudienceCondition(
     case "optedIn":
       return inArray(
         subscribers.id,
-        latestOptedInOrOutSubscriberIds(db, environmentId, true),
+        subscriberRepo.latestOptedInOrOutSubscriberIds(db, environmentId, true),
       );
 
     case "tag":
@@ -163,16 +163,21 @@ export async function resolveAudienceSubscriberIds(
   environmentId: number,
   query: AudienceCondition,
 ): Promise<number[]> {
-  const rows = await db
-    .select({ id: subscribers.id })
-    .from(subscribers)
-    .where(
-      and(
-        eq(subscribers.environmentId, environmentId),
-        isNull(subscribers.deletedAt),
-        buildAudienceCondition(db, environmentId, query),
-      ),
-    );
+  return subscriberRepo.listAudienceIds(
+    db,
+    environmentId,
+    buildAudienceCondition(db, environmentId, query),
+  );
+}
 
-  return rows.map((row) => row.id);
+export function countAudienceSubscribers(
+  db: dbClient,
+  environmentId: number,
+  query: AudienceCondition,
+) {
+  return subscriberRepo.countAudience(
+    db,
+    environmentId,
+    buildAudienceCondition(db, environmentId, query),
+  );
 }

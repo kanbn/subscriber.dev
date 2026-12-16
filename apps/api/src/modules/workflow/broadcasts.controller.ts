@@ -28,12 +28,16 @@ import { RequiresScope } from "../../common/environmentKey.js";
 import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { EnvironmentAccessGuard } from "../../common/guards/environment-access.guard.js";
 import {
+  BroadcastRecipientsResponseDto,
   BroadcastResponseDto,
   BroadcastSummaryDto,
   CreateBroadcastDto,
+  ListBroadcastRecipientsDto,
   ListEnvironmentBroadcastsQueryDto,
   ListEnvironmentBroadcastsResponseDto,
+  PreviewBroadcastAudienceDto,
   PreviewBroadcastResponseDto,
+  PreviewDraftResponseDto,
   SendBroadcastDto,
   UpdateBroadcastDto,
 } from "./dto/broadcast.dto.js";
@@ -171,14 +175,56 @@ export class BroadcastsController {
     );
   }
 
+  @Post("preview")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:read")
+  @ApiOperation({
+    operationId: "previewBroadcastAudience",
+    summary:
+      "Count subscribers matching an audience without saving a broadcast",
+  })
+  @ApiResponse({ status: 200, type: PreviewBroadcastResponseDto })
+  previewAudience(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Body() input: PreviewBroadcastAudienceDto,
+  ) {
+    return this.workflowService.previewBroadcastAudience(
+      createDrizzleClient(),
+      environment.id,
+      input.audience,
+    );
+  }
+
+  @Post("preview/recipients")
+  @HttpCode(200)
+  @RequiresScope("subscribers:read")
+  @ApiOperation({
+    operationId: "listBroadcastRecipients",
+    summary: "List subscribers matching a broadcast audience before sending",
+  })
+  @ApiResponse({ status: 200, type: BroadcastRecipientsResponseDto })
+  listRecipients(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Body() input: ListBroadcastRecipientsDto,
+  ): Promise<BroadcastRecipientsResponseDto> {
+    return this.workflowService.listBroadcastRecipients(
+      createDrizzleClient(),
+      environment.id,
+      input.audience,
+      input.limit,
+      input.offset,
+      input.q,
+    );
+  }
+
   @Post(":broadcastId/preview")
   @HttpCode(200)
   @RequiresScope("broadcasts:read")
   @ApiOperation({
     operationId: "previewBroadcast",
-    summary: "Count recipients matching the draft audience",
+    summary: "Preview the draft audience and any required plan change",
   })
-  @ApiResponse({ status: 200, type: PreviewBroadcastResponseDto })
+  @ApiResponse({ status: 200, type: PreviewDraftResponseDto })
   @ApiResponse({ status: 409, description: "Only drafts can be previewed" })
   @ApiResponse({ status: 404, description: "Broadcast not found" })
   preview(
@@ -214,7 +260,7 @@ export class BroadcastsController {
       createDrizzleClient(),
       environment.id,
       id,
-      input.allowOverPlan,
+      input,
     );
   }
 
