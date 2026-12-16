@@ -388,6 +388,71 @@ describe("WorkflowDetailScreen edit", () => {
     });
     expect(updateWorkflow).not.toHaveBeenCalled();
   });
+  it("keeps the form open when activation is rejected", async () => {
+    vi.mocked(getWorkflow).mockResolvedValue({
+      status: 200,
+      data: { ...testWorkflow, status: "draft", draftRevision: 2 },
+      headers: new Headers(),
+    } as never);
+    vi.mocked(updateWorkflow).mockResolvedValue({
+      status: 400,
+      data: { message: "Step 1 is incomplete." },
+      headers: new Headers(),
+    } as never);
+    const { lastFrame, stdin } = renderScreen();
+    await vi.waitFor(() => expect(lastFrame()).toContain("status: draft"));
+    for (const key of [
+      "e",
+      "\u001b[B",
+      "\u001b[B",
+      "\r",
+      "\u001b[B",
+      "\r",
+      "\u001b[B",
+      "\u001b[B",
+      "\u001b[B",
+      "\r",
+    ]) {
+      await tick();
+      stdin.write(key);
+    }
+    await vi.waitFor(() =>
+      expect(lastFrame()).toContain("Step 1 is incomplete."),
+    );
+    expect(lastFrame()).toContain("Status: Active");
+    expect(updateWorkflow).toHaveBeenCalledWith(
+      testWorkflow.publicId,
+      expect.objectContaining({ status: "active", draftRevision: 2 }),
+    );
+  });
+  it("preserves the draft status and supplies its revision when saving metadata", async () => {
+    const draft = { ...testWorkflow, status: "draft", draftRevision: 3 };
+    vi.mocked(getWorkflow).mockResolvedValue({
+      status: 200,
+      data: draft,
+      headers: new Headers(),
+    } as never);
+    vi.mocked(updateWorkflow).mockResolvedValue({
+      status: 200,
+      data: draft,
+      headers: new Headers(),
+    } as never);
+    const { lastFrame, stdin } = renderScreen();
+    await vi.waitFor(() => expect(lastFrame()).toContain("status: draft"));
+    await tick();
+    stdin.write("e");
+    await vi.waitFor(() => expect(lastFrame()).toContain("Status: Draft"));
+    for (const key of ["\u001b[B", "\u001b[B", "\u001b[B", "\r"]) {
+      await tick();
+      stdin.write(key);
+    }
+    await vi.waitFor(() =>
+      expect(updateWorkflow).toHaveBeenCalledWith(
+        draft.publicId,
+        expect.objectContaining({ status: undefined, draftRevision: 3 }),
+      ),
+    );
+  });
 });
 
 describe("WorkflowDetailScreen runs", () => {

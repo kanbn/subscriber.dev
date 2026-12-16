@@ -18,7 +18,7 @@ export interface WorkflowCreateValues {
 }
 
 const TEXT_FIELDS = [
-  { key: "key", label: "Key" },
+  { key: "key", label: "Key (optional)" },
   { key: "name", label: "Name" },
   { key: "description", label: "Description" },
 ] as const;
@@ -60,8 +60,8 @@ export function WorkflowCreateForm({
   const [error, setError] = useState("");
 
   const handleSubmit = async () => {
-    if (values.key.trim().length === 0 || values.name.trim().length === 0) {
-      setError("Key and name are required.");
+    if (values.name.trim().length === 0) {
+      setError("Name is required.");
       return;
     }
     if (values.type === "email") {

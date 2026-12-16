@@ -300,21 +300,16 @@ function Workspace({ user, email }: { user: string; email: string }) {
     >
       <div
         className={
-          broadcastPage
+          broadcastPage || editing
             ? "h-full min-w-0"
-            : editing
-              ? "@container h-full min-w-0 px-5 py-8 md:px-6 lg:px-8"
-              : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-28 md:py-12"
+            : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-28 md:py-12"
         }
       >
         {workspace || contextPending ? (
           <>
             {((!environment && !contextPending) ||
               section === "Dashboard" ||
-              section === "Activity" ||
-              (section === "Workflows" && !editing)) && (
-              <DashboardHeader title={section} />
-            )}
+              section === "Activity") && <DashboardHeader title={section} />}
             {environment || contextPending ? (
               broadcastPage ? (
                 environment && typeof router.query.broadcastId === "string" ? (

@@ -3,6 +3,7 @@ import { and, inArray, not, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import { literalSubstring } from "@subscriber.dev/db/repository/search";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import { subscribers, subscriberTags } from "@subscriber.dev/db/schema";
 
@@ -101,7 +102,7 @@ function buildAttributeCondition(
     return sql`(${fieldExpr} = ${condition.value})`;
   }
 
-  return sql`(${fieldExpr} ILIKE ${subscriberRepo.literalSubstring(condition.value)})`;
+  return sql`(${fieldExpr} ILIKE ${literalSubstring(condition.value)})`;
 }
 
 export function buildAudienceCondition(

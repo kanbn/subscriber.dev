@@ -20,7 +20,7 @@ import { environments } from "./environments.js";
 import { subscribers } from "./subscribers.js";
 import { users } from "./users.js";
 
-export const workflowStatuses = ["active", "paused"] as const;
+export const workflowStatuses = ["active", "paused", "draft"] as const;
 export type WorkflowStatus = (typeof workflowStatuses)[number];
 export const workflowStatusEnum = pgEnum("workflowStatus", workflowStatuses);
 
@@ -90,6 +90,7 @@ export const workflows = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
     status: workflowStatusEnum("status").notNull().default("active"),
+    draftRevision: integer("draftRevision").notNull().default(0),
     type: workflowTypeEnum("type").notNull().default("automation"),
     channels: jsonb("channels").$type<WorkflowChannels>(),
     createdAt: timestamp("createdAt").notNull().defaultNow(),

@@ -124,6 +124,7 @@ export class WorkflowController {
         name: input.name,
         description: input.description,
         type: input.type,
+        status: input.status,
         channels: input.channels,
         steps: input.steps,
         triggers: input.triggers,
@@ -166,6 +167,7 @@ export class WorkflowController {
       limit: query.limit,
       offset: query.offset,
       type: query.type,
+      q: query.q,
     });
   }
 
@@ -214,6 +216,31 @@ export class WorkflowController {
     return this.workflowService.getWorkflow(db, environment, workflowId);
   }
 
+  @Post(":workflowId/duplicate")
+  @RequiresScope("workflows:write")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    operationId: "duplicateWorkflow",
+    summary: "Duplicate a workflow",
+    description:
+      "Copies a draft as a draft and other workflows as paused, with a new key, preserving steps, sender settings, triggers and exit conditions. Run history is excluded and webhook URLs remain redacted.",
+  })
+  @ApiParam({ name: "workflowId", type: "string" })
+  @ApiResponse({ status: 201, type: WorkflowResponseDto })
+  @ApiResponse({ status: 404, description: "Workflow not found" })
+  async duplicateWorkflow(
+    @CurrentUser() user: User | null,
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("workflowId") workflowId: string,
+  ) {
+    return this.workflowService.duplicateWorkflow(
+      createDrizzleClient(),
+      environment,
+      workflowId,
+      user?.id ?? null,
+    );
+  }
+
   @Patch(":workflowId")
   @RequiresScope("workflows:write")
   @HttpCode(HttpStatus.OK)
@@ -221,11 +248,15 @@ export class WorkflowController {
     operationId: "updateWorkflow",
     summary: "Update a workflow",
     description:
-      "Updates workflow fields. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.",
+      "Pass draftRevision for draft saves and activation. Activation requires complete steps. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.",
   })
   @ApiParam({ name: "workflowId", type: "string" })
   @ApiResponse({ status: 200, type: WorkflowResponseDto })
   @ApiResponse({ status: 404, description: "Workflow not found" })
+  @ApiResponse({
+    status: 409,
+    description: "Draft changed or workflow key is in use",
+  })
   async updateWorkflow(
     @CurrentUser() user: User | null,
     @CurrentEnvironment() environment: EnvironmentForUser,
@@ -239,6 +270,7 @@ export class WorkflowController {
       name: input.name,
       description: input.description,
       status: input.status,
+      draftRevision: input.draftRevision,
       channels: input.channels,
       steps: input.steps,
       triggers: input.triggers,

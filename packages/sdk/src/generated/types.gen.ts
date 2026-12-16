@@ -571,10 +571,14 @@ export type TriggerWorkflowResponse = {
 
 export type CreateWorkflowRequest = {
     /**
-     * Stable identifier used to trigger this workflow, e.g. "user-signup". Unique within the environment.
+     * Unique trigger key within the environment, e.g. "user-signup". Defaults to workflow-<publicId> when omitted.
      */
-    key: string;
+    key?: string;
     name: string;
+    /**
+     * Defaults to active. Draft workflows may have incomplete steps and cannot run.
+     */
+    status?: 'active' | 'paused' | 'draft';
     description?: string;
     type?: 'automation';
     /**
@@ -595,6 +599,9 @@ export type CreateWorkflowRequest = {
             replyTo?: string;
         };
     };
+    /**
+     * At least one complete step is required unless status is draft.
+     */
     steps: Array<{
         type: 'email';
         /**
@@ -662,7 +669,11 @@ export type WorkflowResponse = {
     key: string;
     name: string;
     description: string | null;
-    status: 'active' | 'paused';
+    status: 'active' | 'paused' | 'draft';
+    /**
+     * Current draft revision. Required when editing or activating a draft.
+     */
+    draftRevision?: number;
     type: 'automation' | 'broadcast';
     /**
      * Settings for each channel this workflow sends on.
@@ -743,7 +754,11 @@ export type ListWorkflowsResponse = {
         key: string;
         name: string;
         description: string | null;
-        status: 'active' | 'paused';
+        status: 'active' | 'paused' | 'draft';
+        /**
+         * Current draft revision. Required when editing or activating a draft.
+         */
+        draftRevision?: number;
         type: 'automation' | 'broadcast';
         /**
          * Settings for each channel this workflow sends on.
@@ -839,6 +854,10 @@ export type ListEnvironmentRunsResponse = {
             status: 'pending' | 'sent' | 'skipped' | 'failed' | 'cancelled' | 'bounced';
             scheduledAt: string;
             sentAt: string | null;
+            /**
+             * When the step record was last updated, including failures, skips and cancellations.
+             */
+            updatedAt: string;
             errorMessage: string | null;
             bounceType: 'hard' | 'soft' | null;
         }>;
@@ -861,7 +880,11 @@ export type WorkflowDetailResponse = {
     key: string;
     name: string;
     description: string | null;
-    status: 'active' | 'paused';
+    status: 'active' | 'paused' | 'draft';
+    /**
+     * Current draft revision. Required when editing or activating a draft.
+     */
+    draftRevision?: number;
     type: 'automation' | 'broadcast';
     /**
      * Settings for each channel this workflow sends on.
@@ -948,6 +971,10 @@ export type UpdateWorkflowRequest = {
     key?: string;
     name?: string;
     description?: string | null;
+    /**
+     * Required for draft edits and activation. Use the current revision returned by the workflow.
+     */
+    draftRevision?: number;
     status?: 'active' | 'paused';
     /**
      * Per-channel settings. Each channel you include replaces that channel's settings; channels you leave out are unchanged.
@@ -1050,6 +1077,10 @@ export type ListRunsResponse = {
             status: 'pending' | 'sent' | 'skipped' | 'failed' | 'cancelled' | 'bounced';
             scheduledAt: string;
             sentAt: string | null;
+            /**
+             * When the step record was last updated, including failures, skips and cancellations.
+             */
+            updatedAt: string;
             errorMessage: string | null;
             bounceType: 'hard' | 'soft' | null;
         }>;
@@ -2320,6 +2351,10 @@ export type GetWorkflowsData = {
     query?: {
         limit?: number;
         offset?: number;
+        /**
+         * Search workflows by name or key
+         */
+        q?: string;
         type?: 'automation';
     };
     url: '/workflows';
@@ -2351,10 +2386,14 @@ export type GetWorkflowsResponse = GetWorkflowsResponses[keyof GetWorkflowsRespo
 export type PostWorkflowsData = {
     body: {
         /**
-         * Stable identifier used to trigger this workflow, e.g. "user-signup". Unique within the environment.
+         * Unique trigger key within the environment, e.g. "user-signup". Defaults to workflow-<publicId> when omitted.
          */
-        key: string;
+        key?: string;
         name: string;
+        /**
+         * Defaults to active. Draft workflows may have incomplete steps and cannot run.
+         */
+        status?: 'active' | 'paused' | 'draft';
         description?: string;
         type?: 'automation';
         /**
@@ -2375,6 +2414,9 @@ export type PostWorkflowsData = {
                 replyTo?: string;
             };
         };
+        /**
+         * At least one complete step is required unless status is draft.
+         */
         steps: Array<{
             type: 'email';
             /**
@@ -2569,6 +2611,10 @@ export type PatchWorkflowsByWorkflowIdData = {
         key?: string;
         name?: string;
         description?: string | null;
+        /**
+         * Required for draft edits and activation. Use the current revision returned by the workflow.
+         */
+        draftRevision?: number;
         status?: 'active' | 'paused';
         /**
          * Per-channel settings. Each channel you include replaces that channel's settings; channels you leave out are unchanged.
@@ -2669,6 +2715,10 @@ export type PatchWorkflowsByWorkflowIdErrors = {
      */
     404: ErrorResponse;
     /**
+     * Draft changed or workflow key is in use
+     */
+    409: ErrorResponse;
+    /**
      * Rate limited. Wait a second and retry.
      */
     429: ErrorResponse;
@@ -2681,6 +2731,38 @@ export type PatchWorkflowsByWorkflowIdResponses = {
 };
 
 export type PatchWorkflowsByWorkflowIdResponse = PatchWorkflowsByWorkflowIdResponses[keyof PatchWorkflowsByWorkflowIdResponses];
+
+export type PostWorkflowsByWorkflowIdDuplicateData = {
+    body?: never;
+    path: {
+        workflowId: string;
+    };
+    query?: never;
+    url: '/workflows/{workflowId}/duplicate';
+};
+
+export type PostWorkflowsByWorkflowIdDuplicateErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Workflow not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostWorkflowsByWorkflowIdDuplicateError = PostWorkflowsByWorkflowIdDuplicateErrors[keyof PostWorkflowsByWorkflowIdDuplicateErrors];
+
+export type PostWorkflowsByWorkflowIdDuplicateResponses = {
+    201: WorkflowResponse;
+};
+
+export type PostWorkflowsByWorkflowIdDuplicateResponse = PostWorkflowsByWorkflowIdDuplicateResponses[keyof PostWorkflowsByWorkflowIdDuplicateResponses];
 
 export type GetWorkflowsByWorkflowIdRunsData = {
     body?: never;

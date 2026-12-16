@@ -1,15 +1,9 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-  Switch,
-} from "@headlessui/react";
+import { Switch } from "@headlessui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { TbArrowLeft, TbLayoutSidebarRight, TbX } from "react-icons/tb";
+import { TbArrowLeft } from "react-icons/tb";
 import { z } from "zod";
 
 import type {
@@ -28,13 +22,9 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 import { hasEmailBody } from "@subscriber.dev/shared/utils";
 
+import { useErrorToast } from "~/components/Toast";
 import { BroadcastAudience, incompleteAudience } from "./BroadcastAudience";
-import {
-  BroadcastDelivery,
-  isDelivering,
-  TestEmailDialog,
-} from "./BroadcastDelivery";
-import { BroadcastMessage } from "./BroadcastMessage";
+import { BroadcastDelivery, isDelivering } from "./BroadcastDelivery";
 import { BroadcastRecipients } from "./BroadcastRecipients";
 import {
   ConfirmBroadcast,
@@ -42,8 +32,17 @@ import {
   LastSaved,
   PlanNotice,
 } from "./BroadcastSend";
+import {
+  EditorSettings,
+  SettingsToggle,
+  useEditorSettings,
+} from "./editor/EditorSettings";
+import { EmailComposer } from "./editor/EmailComposer";
 import { isFullHtmlDocument } from "./editor/html";
-import { monoStack } from "./Marketing";
+import { TestEmailDialog } from "./editor/TestEmailDialog";
+import { useUnsavedEmail } from "./editor/useUnsavedEmail";
+import { errorMessage } from "./errorMessage";
+import { EditorSkeleton as BroadcastSkeleton } from "./WorkflowEditorSkeleton";
 
 const emailAddress = z.email();
 const fieldClass = "w-full rounded-md border bg-background px-3 py-2";
@@ -51,20 +50,7 @@ const buttonClass = "rounded-md border px-3 py-2 disabled:opacity-50";
 const primaryClass =
   "rounded-md bg-foreground px-3 py-2 text-background disabled:opacity-50";
 
-export function BroadcastSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading broadcast"
-      className="space-y-5 motion-safe:animate-pulse"
-    >
-      <div className="h-8 w-48 rounded bg-border" />
-      <div className="h-20 rounded bg-border" />
-      <div className="h-20 rounded bg-border" />
-      <div className="h-80 rounded bg-border" />
-    </div>
-  );
-}
+export { BroadcastSkeleton };
 
 interface EditorProps {
   id: string;
@@ -118,35 +104,19 @@ function Editor({
   function changed() {
     setRevision((value) => value + 1);
   }
-  const [error, setError] = useState("");
+  const showError = useErrorToast();
   const [audienceOverride, setAudience] = useState<AudienceCondition>();
   const [layout, setLayout] = useState<"default" | "none">();
   const [windowOverride, setWindowOverride] = useState<number | null>();
   const [conflict, setConflict] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [wide, setWide] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [drawer, setDrawer] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const creation = useRef<{
     payload: CreateBroadcastDto;
     revision: number;
   } | null>(null);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1100px)");
-    function resize() {
-      setWide(media.matches);
-      setDrawer(false);
-    }
-    resize();
-    media.addEventListener("change", resize);
-    return () => media.removeEventListener("change", resize);
-  }, []);
-  const settingsOpen = wide ? !collapsed : drawer;
-  function showSettings(value: boolean) {
-    if (wide) setCollapsed(!value);
-    else setDrawer(value);
-  }
+  const panel = useEditorSettings();
+  const { showSettings } = panel;
   const [testing, setTesting] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [fromName, setFromName] = useState<string>();
@@ -235,34 +205,7 @@ function Editor({
       return result.data;
     },
   });
-  useEffect(() => {
-    onDirtyChange(dirty);
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = true;
-    }
-    if (!dirty) return;
-    window.addEventListener("beforeunload", warn);
-    const url = window.location.href;
-    const state: unknown = window.history.state;
-    const navigation = "navigation" in window ? window.navigation : undefined;
-    const index = navigation?.currentEntry?.index;
-    router.beforePopState(() => {
-      if (window.location.href === url) return false;
-      if (window.confirm("Discard unsaved email changes?")) return true;
-      // popstate fires after the browser has moved to the destination entry.
-      const current = navigation?.currentEntry?.index;
-      if (index != null && current != null && current !== index)
-        window.history.go(index - current);
-      else window.history.pushState(state, "", url);
-      return false;
-    });
-    return () => {
-      onDirtyChange(false);
-      router.beforePopState(() => true);
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [dirty, onDirtyChange, router, id]);
+  useUnsavedEmail(dirty, onDirtyChange);
   const back = (
     <Link
       href={href}
@@ -377,7 +320,15 @@ function Editor({
         (cause.statusCode === 409 || cause.statusCode === 404)
       ) {
         setConflict(true);
-      } else setFailedRevision(revision);
+      } else {
+        setFailedRevision(revision);
+        showError(
+          errorMessage(
+            cause,
+            "Couldn’t save this broadcast. Please try again.",
+          ),
+        );
+      }
     } finally {
       setSaving(false);
       if (review) setBusy(false);
@@ -436,17 +387,11 @@ function Editor({
   async function run(task: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
-    setError("");
     try {
       await task();
     } catch (cause) {
-      setError(
-        cause &&
-          typeof cause === "object" &&
-          "message" in cause &&
-          typeof cause.message === "string"
-          ? cause.message
-          : "Couldn’t complete this action. Please try again.",
+      showError(
+        errorMessage(cause, "Couldn’t complete this action. Please try again."),
       );
     } finally {
       setBusy(false);
@@ -455,12 +400,12 @@ function Editor({
   function reviewDraft() {
     if (readOnly || saving || busy || conflict) return;
     if (!content.subject.trim() || !hasEmailBody(content.body)) {
-      setError("Enter a subject and message.");
+      showError("Enter a subject and message.");
       return;
     }
     if (incomplete || invalidReply || !draftName.trim()) {
       showSettings(true);
-      setError(
+      showError(
         incomplete
           ? "Complete the audience filters."
           : invalidReply
@@ -469,7 +414,6 @@ function Editor({
       );
       return;
     }
-    setError("");
     if (!creating && !dirty) {
       setRendered(false);
       void router.replace(
@@ -499,19 +443,18 @@ function Editor({
     !preview.isFetching &&
     !preview.isError;
   function openTest() {
-    setError("");
     setSentTo("");
     if (!content.subject.trim() || !hasEmailBody(content.body)) {
-      setError("Enter a subject and message before sending a test.");
+      showError("Enter a subject and message before sending a test.");
       return;
     }
     if (invalidReply) {
       showSettings(true);
-      setError("Enter a valid reply-to address.");
+      showError("Enter a valid reply-to address.");
       return;
     }
     if (!senderEmail) {
-      setError("Connect an email provider before sending a test.");
+      showError("Connect an email provider before sending a test.");
       return;
     }
     setTesting(true);
@@ -576,7 +519,6 @@ function Editor({
           <input
             name="name"
             onChange={(event) => {
-              setError("");
               setName(event.target.value);
               changed();
             }}
@@ -595,7 +537,6 @@ function Editor({
           original={broadcast?.audience}
           readOnly={readOnly}
           onChange={(value) => {
-            setError("");
             setAudience(value);
             changed();
           }}
@@ -671,7 +612,6 @@ function Editor({
           hours={hours}
           readOnly={readOnly}
           onChange={(value) => {
-            setError("");
             setWindowOverride(value);
             changed();
           }}
@@ -740,13 +680,12 @@ function Editor({
                 "Complete filters to save"
               ) : saveFailed ? (
                 <span className="text-red-600">
-                  Couldn’t save.{" "}
                   <button
                     type="button"
                     className="underline"
                     onClick={() => void persist(false)}
                   >
-                    Retry
+                    Retry save
                   </button>
                 </span>
               ) : dirty ? (
@@ -790,7 +729,6 @@ function Editor({
                     className={buttonClass}
                     disabled={busy || uncertain}
                     onClick={() => {
-                      setError("");
                       void router.replace(href + "/" + encodeURIComponent(id));
                     }}
                   >
@@ -801,7 +739,6 @@ function Editor({
                     className={primaryClass}
                     disabled={busy || !canSend}
                     onClick={() => {
-                      setError("");
                       setConfirming(true);
                     }}
                   >
@@ -816,17 +753,7 @@ function Editor({
               {broadcast.status}
             </span>
           )}
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-md border p-2 text-muted-foreground hover:text-foreground aria-expanded:bg-border/40"
-            aria-label="Broadcast settings"
-            title={settingsOpen ? "Hide settings" : "Show settings"}
-            aria-expanded={settingsOpen}
-            onClick={() => showSettings(!settingsOpen)}
-          >
-            <TbLayoutSidebarRight size={16} aria-hidden="true" />
-            {!wide && <span className="max-[375px]:sr-only">Settings</span>}
-          </button>
+          <SettingsToggle label="Broadcast settings" panel={panel} />
         </div>
       </header>
       <div className="flex min-w-0 flex-1 items-stretch">
@@ -846,11 +773,6 @@ function Editor({
               </p>
             )}
             {sentTo && <p role="status">Test email sent to {sentTo}.</p>}
-            {error && (
-              <p role="alert" className="text-red-600 dark:text-red-400">
-                {error}
-              </p>
-            )}
             {reviewing && (
               <div
                 role="status"
@@ -969,7 +891,7 @@ function Editor({
               )}
             </fieldset>{" "}
             <div inert={busy}>
-              <BroadcastMessage
+              <EmailComposer
                 key={readOnly ? "view" : "edit"}
                 content={content}
                 user={user}
@@ -980,56 +902,15 @@ function Editor({
                   changed();
                 }}
                 onRendered={reviewing ? setRendered : undefined}
-                onError={setError}
+                onError={showError}
               />
             </div>
           </div>
         </div>
-        {wide && !collapsed && (
-          <aside
-            aria-label="Broadcast settings"
-            className="w-80 shrink-0 border-l px-5"
-          >
-            <div className="sticky top-0 max-h-[calc(100dvh-2rem)] space-y-5 overflow-y-auto py-6">
-              <h2 className="text-sm font-semibold">Settings</h2>
-              {settings}
-            </div>
-          </aside>
-        )}
+        <EditorSettings label="Broadcast settings" panel={panel}>
+          {settings}
+        </EditorSettings>
       </div>
-      {!wide && (
-        <Dialog open={drawer} onClose={setDrawer} className="relative z-40">
-          <DialogBackdrop
-            transition
-            className="fixed inset-0 bg-black/40 transition-opacity duration-200 data-closed:opacity-0 motion-reduce:transition-none"
-          />
-          <DialogPanel
-            transition
-            style={{ fontFamily: monoStack }}
-            className="fixed inset-y-0 right-0 h-dvh w-full max-w-sm space-y-5 overflow-y-auto border-l bg-background p-5 text-foreground shadow-lg transition-transform duration-[220ms] ease-out data-closed:translate-x-full data-leave:duration-[180ms] data-leave:ease-in motion-reduce:transition-none"
-          >
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-sm font-semibold">
-                Broadcast settings
-              </DialogTitle>
-              <button
-                type="button"
-                aria-label="Close settings"
-                onClick={() => setDrawer(false)}
-                className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
-              >
-                <TbX size={12} />
-              </button>
-            </div>
-            {error && (
-              <p role="alert" className="text-xs text-red-600">
-                {error}
-              </p>
-            )}
-            {settings}
-          </DialogPanel>
-        </Dialog>
-      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { PreviewDraftResponseDto } from "@subscriber.dev/api-client/hooks";
 
-import { BroadcastSelect } from "./BroadcastAudience";
+import { DashboardSelect } from "./DashboardSelect";
 import { monoStack } from "./Marketing";
 
 export function LastSaved({ at }: { at: string }) {
@@ -55,7 +55,7 @@ export function DeliveryWindow({
       {readOnly ? (
         <span className="text-muted-foreground">{windowLabel(hours)}</span>
       ) : (
-        <BroadcastSelect
+        <DashboardSelect
           compact
           label="Send over"
           value={String(hours ?? 0)}

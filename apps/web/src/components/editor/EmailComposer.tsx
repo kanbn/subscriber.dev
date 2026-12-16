@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import type { EmailContentDto } from "@subscriber.dev/api-client/hooks";
 import { previewEmail } from "@subscriber.dev/api-client/hooks";
 
-import { emailMedia, errorMessage } from "./editor/emailMedia";
-import { canEditVisually } from "./editor/html";
+import { errorMessage } from "../errorMessage";
+import { emailMedia } from "./emailMedia";
+import { canEditVisually } from "./html";
 
 const EmailEditor = dynamic(
-  () => import("./editor/EmailEditor").then((m) => m.EmailEditor),
+  () => import("./EmailEditor").then((m) => m.EmailEditor),
   {
     ssr: false,
     loading: () => (
@@ -20,7 +21,7 @@ const EmailEditor = dynamic(
 const tab =
   "rounded-md px-2.5 py-1.5 text-muted-foreground hover:text-foreground aria-pressed:bg-border/50 aria-pressed:text-foreground disabled:opacity-40";
 
-export function BroadcastMessage({
+export function EmailComposer({
   content,
   environment,
   user,

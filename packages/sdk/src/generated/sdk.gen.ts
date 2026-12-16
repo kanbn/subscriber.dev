@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { buildClientParams, type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client/index.js';
-import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsPreviewErrors, PostBroadcastsPreviewRecipientsErrors, PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewResponses, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
+import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsPreviewErrors, PostBroadcastsPreviewRecipientsErrors, PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewResponses, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdDuplicateErrors, PostWorkflowsByWorkflowIdDuplicateResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -676,11 +676,13 @@ export class Workflows extends HeyApiClient {
     public list<ThrowOnError extends boolean = true>(parameters?: {
         limit?: number;
         offset?: number;
+        q?: string;
         type?: 'automation';
     }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsResponses, GetWorkflowsErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'query', key: 'limit' },
                     { in: 'query', key: 'offset' },
+                    { in: 'query', key: 'q' },
                     { in: 'query', key: 'type' }
                 ] }]);
         return (options?.client ?? this.client).get<GetWorkflowsResponses, GetWorkflowsErrors, ThrowOnError>({
@@ -697,8 +699,9 @@ export class Workflows extends HeyApiClient {
      * Creates a workflow definition: a named, ordered sequence of steps (email or webhook), each with a delay relative to the previous step. Optional `triggers` start it automatically on events from connected integrations, e.g. Stripe's trial_started, and `exitConditions` stop a person's active run on others.
      */
     public create<ThrowOnError extends boolean = true>(parameters: {
-        key: string;
+        key?: string;
         name: string;
+        status?: 'active' | 'paused' | 'draft';
         description?: string;
         type?: 'automation';
         channels?: {
@@ -774,6 +777,7 @@ export class Workflows extends HeyApiClient {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'body', key: 'key' },
                     { in: 'body', key: 'name' },
+                    { in: 'body', key: 'status' },
                     { in: 'body', key: 'description' },
                     { in: 'body', key: 'type' },
                     { in: 'body', key: 'channels' },
@@ -849,13 +853,14 @@ export class Workflows extends HeyApiClient {
     /**
      * Update a workflow
      *
-     * Updates workflow fields. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.
+     * Pass draftRevision for draft saves and activation. Activation requires complete steps. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.
      */
     public update<ThrowOnError extends boolean = true>(parameters: {
         workflowId: string;
         key?: string;
         name?: string;
         description?: string | null;
+        draftRevision?: number;
         status?: 'active' | 'paused';
         channels?: {
             /**
@@ -932,6 +937,7 @@ export class Workflows extends HeyApiClient {
                     { in: 'body', key: 'key' },
                     { in: 'body', key: 'name' },
                     { in: 'body', key: 'description' },
+                    { in: 'body', key: 'draftRevision' },
                     { in: 'body', key: 'status' },
                     { in: 'body', key: 'channels' },
                     { in: 'body', key: 'steps' },
@@ -948,6 +954,23 @@ export class Workflows extends HeyApiClient {
                 ...options?.headers,
                 ...params.headers
             }
+        });
+    }
+    
+    /**
+     * Duplicate a workflow
+     *
+     * Copies a draft as a draft and other workflows as paused, with a new key, preserving steps, sender settings, triggers and exit conditions. Run history is excluded and webhook URLs remain redacted.
+     */
+    public duplicate<ThrowOnError extends boolean = true>(parameters: {
+        workflowId: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdDuplicateResponses, PostWorkflowsByWorkflowIdDuplicateErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }] }]);
+        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdDuplicateResponses, PostWorkflowsByWorkflowIdDuplicateErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/workflows/{workflowId}/duplicate',
+            ...options,
+            ...params
         });
     }
     

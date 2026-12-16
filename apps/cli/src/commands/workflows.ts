@@ -27,6 +27,7 @@ import { requireEnvironmentId } from "../context.js";
 import { readJsonFile } from "../json-input.js";
 import { printResult } from "../output.js";
 import { run } from "../run.js";
+import { workflowWriteError } from "../workflow-error.js";
 import { openBrowser } from "./login.js";
 
 export function registerWorkflowsCommand(program: Command): void {
@@ -278,7 +279,7 @@ export function registerWorkflowsCommand(program: Command): void {
   workflows
     .command("create")
     .description(
-      'Create a workflow from a JSON file: {"key", "name", "description"?, "type"?: "automation", "steps": [...]}',
+      'Create a workflow from a JSON file: {"key"?, "name", "description"?, "type"?: "automation", "steps": [...]}',
     )
     .requiredOption(
       "--file <path>",
@@ -309,8 +310,10 @@ export function registerWorkflowsCommand(program: Command): void {
           const response = await createWorkflow(
             result.data as CreateWorkflowDto,
           );
-          if (response.status === 404) {
-            console.error("Environment not found.");
+          if (response.status !== 201) {
+            console.error(
+              workflowWriteError(response, "Environment not found."),
+            );
             process.exitCode = 1;
             return;
           }
@@ -354,8 +357,8 @@ export function registerWorkflowsCommand(program: Command): void {
             workflowId,
             result.data as UpdateWorkflowDto,
           );
-          if (response.status === 404) {
-            console.error("Workflow not found.");
+          if (response.status !== 200) {
+            console.error(workflowWriteError(response));
             process.exitCode = 1;
             return;
           }

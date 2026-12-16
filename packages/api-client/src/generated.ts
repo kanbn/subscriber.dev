@@ -962,6 +962,18 @@ export interface TriggerWorkflowResponseDto {
 }
 
 /**
+ * Defaults to active. Draft workflows may have incomplete steps and cannot run.
+ */
+export type CreateWorkflowDtoStatus = typeof CreateWorkflowDtoStatus[keyof typeof CreateWorkflowDtoStatus];
+
+
+export const CreateWorkflowDtoStatus = {
+  active: 'active',
+  paused: 'paused',
+  draft: 'draft',
+} as const;
+
+/**
  * Email settings for every email in this workflow. Leave a field out to use the email integration's.
  */
 export type CreateWorkflowDtoChannelsEmail = {
@@ -993,15 +1005,9 @@ export type CreateWorkflowDtoStepsItem = {
      * @maximum 9007199254740991
      */
   delayMs?: number;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
+  /** @maxLength 500 */
   subject: string;
-  /**
-     * HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button.
-     * @minLength 1
-     */
+  /** HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button. */
   body: string;
   /** "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is. */
   layout?: 'default' | 'none';
@@ -1020,10 +1026,7 @@ export type CreateWorkflowDtoStepsItem = {
   delayMs?: number;
   /** Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again. */
   url: string;
-  /**
-     * JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON.
-     * @minLength 1
-     */
+  /** JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON. */
   body: string;
 };
 
@@ -1057,23 +1060,25 @@ export type CreateWorkflowDtoExitConditionsItem = {
 
 export interface CreateWorkflowDto {
   /**
-     * Stable identifier used to trigger this workflow, e.g. "user-signup". Unique within the environment.
+     * Unique trigger key within the environment, e.g. "user-signup". Defaults to workflow-<publicId> when omitted.
      * @minLength 1
      * @maxLength 255
      */
-  key: string;
+  key?: string;
   /**
      * @minLength 1
      * @maxLength 255
      */
   name: string;
+  /** Defaults to active. Draft workflows may have incomplete steps and cannot run. */
+  status?: CreateWorkflowDtoStatus;
   /** @maxLength 2000 */
   description?: string;
   type?: 'automation';
   /** Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral. */
   channels?: CreateWorkflowDtoChannels;
   /**
-     * @minItems 1
+     * At least one complete step is required unless status is draft.
      * @maxItems 50
      */
   steps: CreateWorkflowDtoStepsItem[];
@@ -1095,6 +1100,7 @@ export type WorkflowResponseDtoStatus = typeof WorkflowResponseDtoStatus[keyof t
 export const WorkflowResponseDtoStatus = {
   active: 'active',
   paused: 'paused',
+  draft: 'draft',
 } as const;
 
 export type WorkflowResponseDtoType = typeof WorkflowResponseDtoType[keyof typeof WorkflowResponseDtoType];
@@ -1185,6 +1191,12 @@ export interface WorkflowResponseDto {
   name: string;
   description: string | null;
   status: WorkflowResponseDtoStatus;
+  /**
+     * Current draft revision. Required when editing or activating a draft.
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  draftRevision?: number;
   type: WorkflowResponseDtoType;
   /** Settings for each channel this workflow sends on. */
   channels: WorkflowResponseDtoChannels;
@@ -1205,6 +1217,7 @@ export type ListWorkflowsResponseDtoWorkflowsItemStatus = typeof ListWorkflowsRe
 export const ListWorkflowsResponseDtoWorkflowsItemStatus = {
   active: 'active',
   paused: 'paused',
+  draft: 'draft',
 } as const;
 
 export type ListWorkflowsResponseDtoWorkflowsItemType = typeof ListWorkflowsResponseDtoWorkflowsItemType[keyof typeof ListWorkflowsResponseDtoWorkflowsItemType];
@@ -1296,6 +1309,12 @@ export type ListWorkflowsResponseDtoWorkflowsItem = {
   /** @nullable */
   description: string | null;
   status: ListWorkflowsResponseDtoWorkflowsItemStatus;
+  /**
+     * Current draft revision. Required when editing or activating a draft.
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  draftRevision?: number;
   type: ListWorkflowsResponseDtoWorkflowsItemType;
   /** Settings for each channel this workflow sends on. */
   channels: ListWorkflowsResponseDtoWorkflowsItemChannels;
@@ -1362,6 +1381,11 @@ export type ListEnvironmentRunsResponseDtoRunsItemStepsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   scheduledAt: string;
   sentAt: string | null;
+  /**
+     * When the step record was last updated, including failures, skips and cancellations.
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  updatedAt: string;
   /** @nullable */
   errorMessage: string | null;
   bounceType: ListEnvironmentRunsResponseDtoRunsItemStepsItemBounceType;
@@ -1402,6 +1426,7 @@ export type WorkflowDetailResponseDtoStatus = typeof WorkflowDetailResponseDtoSt
 export const WorkflowDetailResponseDtoStatus = {
   active: 'active',
   paused: 'paused',
+  draft: 'draft',
 } as const;
 
 export type WorkflowDetailResponseDtoType = typeof WorkflowDetailResponseDtoType[keyof typeof WorkflowDetailResponseDtoType];
@@ -1492,6 +1517,12 @@ export interface WorkflowDetailResponseDto {
   name: string;
   description: string | null;
   status: WorkflowDetailResponseDtoStatus;
+  /**
+     * Current draft revision. Required when editing or activating a draft.
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  draftRevision?: number;
   type: WorkflowDetailResponseDtoType;
   /** Settings for each channel this workflow sends on. */
   channels: WorkflowDetailResponseDtoChannels;
@@ -1554,15 +1585,9 @@ export type UpdateWorkflowDtoStepsItem = {
      * @maximum 9007199254740991
      */
   delayMs?: number;
-  /**
-     * @minLength 1
-     * @maxLength 500
-     */
+  /** @maxLength 500 */
   subject: string;
-  /**
-     * HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button.
-     * @minLength 1
-     */
+  /** HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber's unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button. */
   body: string;
   /** "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is. */
   layout?: 'default' | 'none';
@@ -1581,10 +1606,7 @@ export type UpdateWorkflowDtoStepsItem = {
   delayMs?: number;
   /** Destination URL the JSON payload is POSTed to. When updating, pass back the redacted URL from the workflow (e.g. https://discord.com/***abcd) to keep the stored one; don't ask the user for it again. */
   url: string;
-  /**
-     * JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON.
-     * @minLength 1
-     */
+  /** JSON payload template, rendered via Liquid (https://liquidjs.com) then POSTed as-is with Content-Type: application/json. e.g. {"content": "{{ subscriber.email | json }} just signed up!"} for a Discord webhook. Use the `json` filter around interpolated values to keep the result valid JSON. */
   body: string;
 };
 
@@ -1628,12 +1650,17 @@ export interface UpdateWorkflowDto {
      */
   name?: string;
   description?: string | null;
+  /**
+     * Required for draft edits and activation. Use the current revision returned by the workflow.
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  draftRevision?: number;
   status?: UpdateWorkflowDtoStatus;
   /** Per-channel settings. Each channel you include replaces that channel's settings; channels you leave out are unchanged. */
   channels?: UpdateWorkflowDtoChannels;
   /**
      * If provided, replaces ALL existing steps for this workflow.
-     * @minItems 1
      * @maxItems 50
      */
   steps?: UpdateWorkflowDtoStepsItem[];
@@ -1695,6 +1722,11 @@ export type ListRunsResponseDtoRunsItemStepsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   scheduledAt: string;
   sentAt: string | null;
+  /**
+     * When the step record was last updated, including failures, skips and cancellations.
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  updatedAt: string;
   /** @nullable */
   errorMessage: string | null;
   bounceType: ListRunsResponseDtoRunsItemStepsItemBounceType;
@@ -2222,6 +2254,10 @@ limit?: number;
  * @maximum 9007199254740991
  */
 offset?: number;
+/**
+ * Search workflows by name or key
+ */
+q?: string;
 type?: ListWorkflowsType;
 };
 
@@ -6910,10 +6946,15 @@ export type updateWorkflowResponse404 = {
   status: 404
 }
 
+export type updateWorkflowResponse409 = {
+  data: void
+  status: 409
+}
+
 export type updateWorkflowResponseSuccess = (updateWorkflowResponse200) & {
   headers: Headers;
 };
-export type updateWorkflowResponseError = (updateWorkflowResponse404) & {
+export type updateWorkflowResponseError = (updateWorkflowResponse404 | updateWorkflowResponse409) & {
   headers: Headers;
 };
 
@@ -6928,7 +6969,7 @@ export const getUpdateWorkflowUrl = (workflowId: string,) => {
 }
 
 /**
- * Updates workflow fields. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.
+ * Pass draftRevision for draft saves and activation. Activation requires complete steps. If `steps` is provided, it replaces ALL existing steps; likewise for `triggers` and `exitConditions`.
  * @summary Update a workflow
  */
 export const updateWorkflow = async (workflowId: string,
@@ -7103,6 +7144,101 @@ export const useDeleteWorkflow = <TError = void,
         TContext
       > => {
       return useMutation(getDeleteWorkflowMutationOptions(options), queryClient);
+    }
+
+export type duplicateWorkflowResponse201 = {
+  data: WorkflowResponseDto
+  status: 201
+}
+
+export type duplicateWorkflowResponse404 = {
+  data: void
+  status: 404
+}
+
+export type duplicateWorkflowResponseSuccess = (duplicateWorkflowResponse201) & {
+  headers: Headers;
+};
+export type duplicateWorkflowResponseError = (duplicateWorkflowResponse404) & {
+  headers: Headers;
+};
+
+export type duplicateWorkflowResponse = (duplicateWorkflowResponseSuccess | duplicateWorkflowResponseError)
+
+export const getDuplicateWorkflowUrl = (workflowId: string,) => {
+
+
+
+
+  return `/workflows/${workflowId}/duplicate`
+}
+
+/**
+ * Copies a draft as a draft and other workflows as paused, with a new key, preserving steps, sender settings, triggers and exit conditions. Run history is excluded and webhook URLs remain redacted.
+ * @summary Duplicate a workflow
+ */
+export const duplicateWorkflow = async (workflowId: string, options?: Parameters<typeof customFetch>[1]): Promise<duplicateWorkflowResponse> => {
+
+  return customFetch<duplicateWorkflowResponse>(getDuplicateWorkflowUrl(workflowId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDuplicateWorkflowMutationKey = () => ['duplicateWorkflow'] as const;
+
+export const getDuplicateWorkflowMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateWorkflow>>, TError,DuplicateWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof duplicateWorkflow>>, TError,DuplicateWorkflowMutationVariables, TContext> => {
+
+const mutationKey = getDuplicateWorkflowMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof duplicateWorkflow>>, DuplicateWorkflowMutationVariables> = (props) => {
+          const {workflowId} = props ?? {};
+
+          return  duplicateWorkflow(workflowId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DuplicateWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof duplicateWorkflow>>>
+
+    export type DuplicateWorkflowMutationError = void
+    export type DuplicateWorkflowMutationVariables = {workflowId: string}
+
+    /**
+ * @summary Duplicate a workflow
+ */
+export const useDuplicateWorkflow = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateWorkflow>>, TError,DuplicateWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof duplicateWorkflow>>,
+        TError,
+        DuplicateWorkflowMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDuplicateWorkflowMutationOptions(options), queryClient);
     }
 
 export type listWorkflowRunsResponse200 = {

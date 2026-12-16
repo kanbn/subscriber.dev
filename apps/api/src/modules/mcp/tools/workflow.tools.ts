@@ -108,6 +108,7 @@ export class WorkflowTools {
         name: args.name,
         description: args.description,
         type: args.type,
+        status: args.status,
         channels: args.channels,
         steps: args.steps,
         triggers: args.triggers,
@@ -146,6 +147,7 @@ export class WorkflowTools {
       limit: args.limit,
       offset: args.offset,
       type: args.type,
+      q: args.q,
     });
   }
 
@@ -231,6 +233,7 @@ export class WorkflowTools {
         name: args.name,
         description: args.description,
         status: args.status,
+        draftRevision: args.draftRevision,
         channels: args.channels,
         steps: args.steps,
         triggers: args.triggers,

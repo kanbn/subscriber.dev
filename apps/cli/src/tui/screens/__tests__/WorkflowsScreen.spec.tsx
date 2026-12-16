@@ -122,7 +122,7 @@ describe("WorkflowsScreen create", () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("New workflow");
     });
-    expect(lastFrame()).toContain("Key: —");
+    expect(lastFrame()).toContain("Key (optional): —");
     expect(lastFrame()).toContain("Type: Email");
     expect(lastFrame()).toContain("Body: —");
   });
@@ -160,7 +160,7 @@ describe("WorkflowsScreen create", () => {
     await tick();
     stdin.write("\r");
     await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Key: user-signup");
+      expect(lastFrame()).toContain("Key (optional): user-signup");
     });
     expect(createWorkflow).not.toHaveBeenCalled();
   });

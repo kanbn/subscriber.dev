@@ -8,7 +8,7 @@ import { useListSubscribers } from "@subscriber.dev/api-client/hooks";
 
 import type { SubscriberAction } from "./SubscriberDialog";
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
-import { ListSearchHeader } from "./ListSearchHeader";
+import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 import { SubscriberDialog } from "./SubscriberDialog";
 
@@ -30,7 +30,7 @@ export function SubscriberList({
     <>
       <ListSearchHeader title="Subscribers" setSearch={setSearch}>
         <button
-          className="shrink-0 rounded-md border px-3 py-2 text-xs"
+          className={listCreateClass}
           disabled={!environment}
           onClick={() => setAction({ kind: "add" })}
         >
@@ -150,7 +150,7 @@ function SubscriberResults({
                     <td className="py-3 pl-3 break-all">
                       <button
                         type="button"
-                        aria-label={`Edit ${name || contact || row.publicId}`}
+                        aria-label={`Edit ${[name, contact].find(Boolean) ?? row.publicId}`}
                         onClick={() =>
                           onAction({ kind: "edit", subscriber: row })
                         }
@@ -173,7 +173,7 @@ function SubscriberResults({
                     <td className="px-3 text-right">
                       <Menu>
                         <MenuButton
-                          aria-label={`Actions for ${contact || name || row.publicId}`}
+                          aria-label={`Actions for ${[contact, name].find(Boolean) ?? row.publicId}`}
                           className="relative z-10 inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
                         >
                           <TbDots size={16} aria-hidden="true" />
@@ -189,10 +189,7 @@ function SubscriberResults({
                             <MenuItem key={kind}>
                               <button
                                 type="button"
-                                className={twMerge(
-                                  menuItemClass,
-                                  "text-[13px]",
-                                )}
+                                className={menuItemClass}
                                 onClick={() =>
                                   onAction({ kind, subscriber: row })
                                 }

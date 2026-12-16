@@ -7,6 +7,8 @@ import { ThemeProvider } from "next-themes";
 import posthog from "posthog-js";
 import { useEffect, useState } from "react";
 
+import { ToastProvider } from "~/components/Toast";
+
 const MyApp: AppType = ({ Component, pageProps }) => {
   const [queryClient] = useState(() => new QueryClient());
 
@@ -26,9 +28,10 @@ const MyApp: AppType = ({ Component, pageProps }) => {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        <script src="/__ENV.js" />
         <main className="font-sans">
-          <Component {...pageProps} />
+          <ToastProvider>
+            <Component {...pageProps} />
+          </ToastProvider>
         </main>
       </ThemeProvider>
     </QueryClientProvider>

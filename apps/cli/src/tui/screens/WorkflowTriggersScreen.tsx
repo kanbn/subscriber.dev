@@ -125,6 +125,10 @@ export function WorkflowTriggersScreen({
     setError("");
     try {
       const response = await updateWorkflow(workflowId, {
+        draftRevision:
+          state.status === "ready"
+            ? state.data.workflow.draftRevision
+            : undefined,
         [list]: next,
       } as UpdateWorkflowDto);
       if (response.status !== 200) {
