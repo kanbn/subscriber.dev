@@ -3,8 +3,15 @@ import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import type { WorkflowRunStepStatus } from "@subscriber.dev/db/schema";
-import { workflowRuns, workflowRunSteps } from "@subscriber.dev/db/schema";
+import {
+  broadcastSetupFailures,
+  workflowBroadcasts,
+  workflowRuns,
+  workflowRunSteps,
+} from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
+
+export class BroadcastStoppedError extends Error {}
 
 interface RunStepInput {
   stepId: number;
@@ -28,6 +35,31 @@ export const createRunWithSteps = async (
   },
 ) => {
   return await db.transaction(async (tx) => {
+    // Serialize setup with cancellation so a late setup job cannot add outstanding work.
+    if (data.broadcastId != null) {
+      const [active] = await tx
+        .select({ failures: workflowBroadcasts.setupFailedCount })
+        .from(workflowBroadcasts)
+        .where(
+          and(
+            eq(workflowBroadcasts.id, data.broadcastId),
+            isNull(workflowBroadcasts.deletedAt),
+            inArray(workflowBroadcasts.status, ["pending", "queued", "paused"]),
+          ),
+        )
+        .for("share");
+      if (!active) throw new BroadcastStoppedError();
+      if (
+        active.failures &&
+        (await tx.query.broadcastSetupFailures.findFirst({
+          where: and(
+            eq(broadcastSetupFailures.broadcastId, data.broadcastId),
+            eq(broadcastSetupFailures.subscriberId, data.subscriberId),
+          ),
+        }))
+      )
+        throw new BroadcastStoppedError();
+    }
     const [run] = await tx
       .insert(workflowRuns)
       .values({
@@ -370,6 +402,11 @@ export const listRunsForEnvironment = async (
       runPage(db, eq(workflowRuns.environmentId, environmentId), opts),
     ),
     orderBy: [desc(workflowRuns.triggeredAt), desc(workflowRuns.id)],
-    with: { steps: true, subscriber: true, workflow: true },
+    with: {
+      steps: true,
+      subscriber: true,
+      workflow: true,
+      broadcast: { columns: { publicId: true } },
+    },
   });
 };

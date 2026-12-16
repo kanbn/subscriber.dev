@@ -10,6 +10,7 @@ import { BroadcastResumeProcessor } from "./broadcastResume.processor.js";
 import { BroadcastsController } from "./broadcasts.controller.js";
 import { BroadcastSetupProcessor } from "./broadcastSetup.processor.js";
 import { BroadcastStepsProcessor } from "./broadcastSteps.processor.js";
+import { DispatchRecovery } from "./dispatchRecovery.js";
 import { EmailController } from "./email.controller.js";
 import { EmailTestService } from "./emailTest.service.js";
 import {
@@ -45,6 +46,7 @@ import { WorkflowService } from "./workflow.service.js";
     EmailController,
   ],
   providers: [
+    DispatchRecovery,
     WorkflowService,
     EmailTestService,
     WorkflowProcessor,

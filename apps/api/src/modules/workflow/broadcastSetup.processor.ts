@@ -6,7 +6,7 @@ import {
   WorkerHost,
 } from "@nestjs/bullmq";
 import { Injectable, Logger } from "@nestjs/common";
-import { Queue } from "bullmq";
+import { DelayedError, Queue } from "bullmq";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import { createDrizzleClient } from "@subscriber.dev/db/client";
@@ -37,7 +37,39 @@ export class BroadcastSetupProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<BroadcastSetupJobData>): Promise<void> {
+  async process(
+    job: Job<BroadcastSetupJobData>,
+    token?: string,
+  ): Promise<void> {
+    if (!job.data.recordFailureOnly) {
+      try {
+        return await this.setup(job);
+      } catch (error) {
+        if (job.attemptsMade + 1 < (job.opts.attempts ?? 1)) throw error;
+        this.logger.error(
+          "Broadcast subscriber setup exhausted retries",
+          error,
+        );
+      }
+    }
+    // A database outage can outlast the normal setup attempts. Do not acknowledge
+    // the job until its outcome is durable, and never retry sending from here.
+    try {
+      await workflowBroadcastRepo.recordSetupFailure(
+        createDrizzleClient(),
+        job.data.broadcastId,
+        job.data.subscriberId,
+      );
+    } catch (error) {
+      this.logger.error("Deferring broadcast setup failure recording", error);
+      if (!job.data.recordFailureOnly)
+        await job.updateData({ ...job.data, recordFailureOnly: true });
+      await job.moveToDelayed(Date.now() + 60000, token);
+      throw new DelayedError();
+    }
+  }
+
+  private async setup(job: Job<BroadcastSetupJobData>): Promise<void> {
     const db = createDrizzleClient();
 
     const broadcast = await workflowBroadcastRepo.getBroadcastById(
@@ -48,7 +80,11 @@ export class BroadcastSetupProcessor extends WorkerHost {
       this.logger.warn(`Broadcast ${job.data.broadcastId} no longer exists`);
       return;
     }
-    if (broadcast.status === "cancelled" || broadcast.status === "failed") {
+    if (
+      broadcast.status === "draft" ||
+      broadcast.status === "cancelled" ||
+      broadcast.status === "failed"
+    ) {
       return;
     }
 
@@ -56,16 +92,31 @@ export class BroadcastSetupProcessor extends WorkerHost {
       db,
       job.data.subscriberId,
     );
-    if (!subscriber) return;
+    if (!subscriber)
+      return workflowBroadcastRepo.recordSetupFailure(
+        db,
+        broadcast.id,
+        job.data.subscriberId,
+      );
 
     const workflow = await workflowRepo.getWorkflowById(
       db,
       broadcast.workflowId,
     );
-    if (!workflow) return;
+    if (!workflow)
+      return workflowBroadcastRepo.recordSetupFailure(
+        db,
+        broadcast.id,
+        job.data.subscriberId,
+      );
 
     const steps = await workflowRepo.listStepsForWorkflow(db, workflow.id);
-    if (steps.length === 0) return;
+    if (steps.length === 0)
+      return workflowBroadcastRepo.recordSetupFailure(
+        db,
+        broadcast.id,
+        job.data.subscriberId,
+      );
 
     if (await this.requeueExistingRun(db, broadcast.id, subscriber.id)) {
       return;
@@ -83,6 +134,7 @@ export class BroadcastSetupProcessor extends WorkerHost {
         startDelayMs: job.data.startDelayMs,
       });
     } catch (error) {
+      if (error instanceof workflowRunRepo.BroadcastStoppedError) return;
       if (!isUniqueViolation(error)) throw error;
       if (!(await this.requeueExistingRun(db, broadcast.id, subscriber.id))) {
         throw error;
@@ -107,10 +159,20 @@ export class BroadcastSetupProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent("failed")
-  onFailed(job: Job<BroadcastSetupJobData> | undefined, error: Error) {
+  async onFailed(job: Job<BroadcastSetupJobData> | undefined, error: Error) {
     if (!job?.id) return;
     this.logger.error(
       `Broadcast setup job ${job.id} failed (attempt ${job.attemptsMade}/${job.opts.attempts ?? 1}): ${error.message}`,
     );
+    if (job.attemptsMade < (job.opts.attempts ?? 1)) return;
+    try {
+      await workflowBroadcastRepo.recordSetupFailure(
+        createDrizzleClient(),
+        job.data.broadcastId,
+        job.data.subscriberId,
+      );
+    } catch (cause) {
+      this.logger.error("Could not persist broadcast setup failure", cause);
+    }
   }
 }

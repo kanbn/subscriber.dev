@@ -16,27 +16,26 @@ type Mode = "list" | "creating";
 
 export function WorkflowsScreen({
   environmentId,
-  workflowType,
+
   onSelect,
 }: {
   environmentId: string;
-  workflowType: "automation" | "broadcast";
   onSelect: (workflowId: string) => void;
 }) {
   const listLimit = useListLimit();
   const state = useAsyncData(async () => {
     const response = await listWorkflows({
       limit: 100,
-      type: workflowType,
+      type: "automation",
     });
     if (response.status !== 200) {
       throw new Error("Environment not found.");
     }
     return response.data.workflows;
-  }, [environmentId, workflowType]);
+  }, [environmentId]);
 
   const [mode, setMode] = useState<Mode>("list");
-  const title = workflowType === "broadcast" ? "Broadcasts" : "Workflows";
+  const title = "Workflows";
 
   useInput((input) => {
     if (mode !== "list") return;
@@ -62,7 +61,7 @@ export function WorkflowsScreen({
         key: values.key.trim(),
         name: values.name.trim(),
         description: values.description.trim() || undefined,
-        type: workflowType,
+        type: "automation",
         steps: [step],
       });
       if (response.status !== 201) {
@@ -78,9 +77,7 @@ export function WorkflowsScreen({
   if (mode === "creating") {
     return (
       <Box flexDirection="column" flexGrow={1}>
-        <Text bold>
-          New {workflowType === "broadcast" ? "broadcast" : "workflow"}
-        </Text>
+        <Text bold>New workflow</Text>
         <WorkflowCreateForm
           onSubmit={handleCreate}
           onCancel={() => setMode("list")}
@@ -96,10 +93,7 @@ export function WorkflowsScreen({
       <AsyncBoundary state={state}>
         {(workflows) =>
           workflows.length === 0 ? (
-            <Text dimColor>
-              No {workflowType === "broadcast" ? "broadcasts" : "workflows"} in
-              this environment.
-            </Text>
+            <Text dimColor>No workflows in this environment.</Text>
           ) : (
             <SelectInput
               limit={listLimit}

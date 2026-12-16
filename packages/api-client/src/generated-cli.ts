@@ -552,6 +552,7 @@ export type ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = typeof Li
 
 
 export const ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = {
+  draft: 'draft',
   pending: 'pending',
   queued: 'queued',
   failed: 'failed',
@@ -570,7 +571,7 @@ export type ListEnvironmentBroadcastsResponseDtoBroadcastsItem = {
   sendOverHours: number | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
-  workflowName: string;
+  name: string;
 };
 
 export interface ListEnvironmentBroadcastsResponseDto {
@@ -579,13 +580,61 @@ export interface ListEnvironmentBroadcastsResponseDto {
   offset: number;
 }
 
+export const OptedInConditionValue = {
+  type: 'optedIn',
+} as const;
+export type OptedInCondition = typeof OptedInConditionValue;
+
+export interface TagCondition {
+  type: 'tag';
+  /** @minLength 1 */
+  tag: string;
+}
+
+export type AttributeConditionOp = typeof AttributeConditionOp[keyof typeof AttributeConditionOp];
+
+
+export const AttributeConditionOp = {
+  equals: 'equals',
+  contains: 'contains',
+  exists: 'exists',
+} as const;
+
+export interface AttributeCondition {
+  type: 'attribute';
+  /** @minLength 1 */
+  field: string;
+  op: AttributeConditionOp;
+  value?: string;
+}
+
+export interface AndCondition {
+  type: 'and';
+  /** @minItems 1 */
+  clauses: AudienceCondition[];
+}
+
+export interface OrCondition {
+  type: 'or';
+  /** @minItems 1 */
+  clauses: AudienceCondition[];
+}
+
+export interface NotCondition {
+  type: 'not';
+  clause: AudienceCondition;
+}
+
+export type AudienceCondition = OptedInCondition | TagCondition | AttributeCondition | AndCondition | OrCondition | NotCondition;
+
 /**
  * completed: every matched subscriber has a run and no sends are pending.
  */
-export type BroadcastDetailResponseDtoStatus = typeof BroadcastDetailResponseDtoStatus[keyof typeof BroadcastDetailResponseDtoStatus];
+export type BroadcastResponseDtoStatus = typeof BroadcastResponseDtoStatus[keyof typeof BroadcastResponseDtoStatus];
 
 
-export const BroadcastDetailResponseDtoStatus = {
+export const BroadcastResponseDtoStatus = {
+  draft: 'draft',
   pending: 'pending',
   queued: 'queued',
   failed: 'failed',
@@ -594,10 +643,18 @@ export const BroadcastDetailResponseDtoStatus = {
   completed: 'completed',
 } as const;
 
-export interface BroadcastDetailResponseDto {
+export type BroadcastResponseDtoLayout = typeof BroadcastResponseDtoLayout[keyof typeof BroadcastResponseDtoLayout] | null;
+
+
+export const BroadcastResponseDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface BroadcastResponseDto {
   publicId: string;
   /** completed: every matched subscriber has a run and no sends are pending. */
-  status: BroadcastDetailResponseDtoStatus;
+  status: BroadcastResponseDtoStatus;
   matchedCount: number | null;
   sendOverHours: number | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -610,6 +667,119 @@ export interface BroadcastDetailResponseDto {
   hardBounceCount: number;
   softBounceCount: number;
   successRate: number | null;
+  name: string;
+  audience: AudienceCondition;
+  subject: string | null;
+  body: string | null;
+  layout: BroadcastResponseDtoLayout;
+  previewText: string | null;
+  fromName: string | null;
+  replyTo: string | null;
+}
+
+export type CreateBroadcastDtoLayout = typeof CreateBroadcastDtoLayout[keyof typeof CreateBroadcastDtoLayout];
+
+
+export const CreateBroadcastDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface CreateBroadcastDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  subject: string;
+  /** @minLength 1 */
+  body: string;
+  layout?: CreateBroadcastDtoLayout;
+  /** @maxLength 255 */
+  previewText?: string;
+  /** @maxLength 255 */
+  fromName?: string;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  replyTo?: string;
+  audience: AudienceCondition;
+  sendOverHours?: number | null;
+  /** Send immediately and permanently lock the content and audience. Omit to create a draft. */
+  send?: boolean;
+  /** Confirm sending above the current subscriber limit, which may increase your monthly bill. */
+  allowOverPlan?: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  idempotencyKey?: string;
+}
+
+export type UpdateBroadcastDtoLayout = typeof UpdateBroadcastDtoLayout[keyof typeof UpdateBroadcastDtoLayout];
+
+
+export const UpdateBroadcastDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface UpdateBroadcastDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name?: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  subject?: string;
+  /** @minLength 1 */
+  body?: string;
+  layout?: UpdateBroadcastDtoLayout;
+  previewText?: string | null;
+  fromName?: string | null;
+  replyTo?: string | null;
+  audience?: AudienceCondition;
+  sendOverHours?: number | null;
+}
+
+export interface PreviewBroadcastResponseDto {
+  matchedCount: number;
+}
+
+export interface SendBroadcastDto {
+  /** Confirm sending above the current subscriber limit, which may increase your monthly bill. */
+  allowOverPlan?: boolean;
+}
+
+/**
+ * completed: every matched subscriber has a run and no sends are pending.
+ */
+export type BroadcastSummaryDtoStatus = typeof BroadcastSummaryDtoStatus[keyof typeof BroadcastSummaryDtoStatus];
+
+
+export const BroadcastSummaryDtoStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  queued: 'queued',
+  failed: 'failed',
+  paused: 'paused',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export interface BroadcastSummaryDto {
+  publicId: string;
+  /** completed: every matched subscriber has a run and no sends are pending. */
+  status: BroadcastSummaryDtoStatus;
+  matchedCount: number | null;
+  sendOverHours: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
 }
 
 /**
@@ -647,17 +817,6 @@ export interface TriggerWorkflowResponseDto {
   runPublicId?: string;
   reason?: string;
 }
-
-/**
- * Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.
- */
-export type CreateWorkflowDtoType = typeof CreateWorkflowDtoType[keyof typeof CreateWorkflowDtoType];
-
-
-export const CreateWorkflowDtoType = {
-  automation: 'automation',
-  broadcast: 'broadcast',
-} as const;
 
 /**
  * Email settings for every email in this workflow. Leave a field out to use the email integration's.
@@ -767,8 +926,7 @@ export interface CreateWorkflowDto {
   name: string;
   /** @maxLength 2000 */
   description?: string;
-  /** Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way. */
-  type?: CreateWorkflowDtoType;
+  type?: 'automation';
   /** Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral. */
   channels?: CreateWorkflowDtoChannels;
   /**
@@ -1072,6 +1230,11 @@ export type ListEnvironmentRunsResponseDtoRunsItemWorkflow = {
   name: string;
 };
 
+export type ListEnvironmentRunsResponseDtoRunsItemBroadcast = {
+  publicId: string;
+  name: string;
+};
+
 export type ListEnvironmentRunsResponseDtoRunsItem = {
   publicId: string;
   status: ListEnvironmentRunsResponseDtoRunsItemStatus;
@@ -1080,7 +1243,8 @@ export type ListEnvironmentRunsResponseDtoRunsItem = {
   completedAt: string | null;
   subscriber: ListEnvironmentRunsResponseDtoRunsItemSubscriber;
   steps: ListEnvironmentRunsResponseDtoRunsItemStepsItem[];
-  workflow: ListEnvironmentRunsResponseDtoRunsItemWorkflow;
+  workflow?: ListEnvironmentRunsResponseDtoRunsItemWorkflow;
+  broadcast?: ListEnvironmentRunsResponseDtoRunsItemBroadcast;
 };
 
 export interface ListEnvironmentRunsResponseDto {
@@ -1407,143 +1571,6 @@ export interface ListRunsResponseDto {
   runs: ListRunsResponseDtoRunsItem[];
   limit: number;
   offset: number;
-}
-
-export const OptedInConditionValue = {
-  type: 'optedIn',
-} as const;
-export type OptedInCondition = typeof OptedInConditionValue;
-
-export interface TagCondition {
-  type: 'tag';
-  /** @minLength 1 */
-  tag: string;
-}
-
-export type AttributeConditionOp = typeof AttributeConditionOp[keyof typeof AttributeConditionOp];
-
-
-export const AttributeConditionOp = {
-  equals: 'equals',
-  contains: 'contains',
-  exists: 'exists',
-} as const;
-
-export interface AttributeCondition {
-  type: 'attribute';
-  /** @minLength 1 */
-  field: string;
-  op: AttributeConditionOp;
-  value?: string;
-}
-
-export interface AndCondition {
-  type: 'and';
-  /** @minItems 1 */
-  clauses: AudienceCondition[];
-}
-
-export interface OrCondition {
-  type: 'or';
-  /** @minItems 1 */
-  clauses: AudienceCondition[];
-}
-
-export interface NotCondition {
-  type: 'not';
-  clause: AudienceCondition;
-}
-
-export type AudienceCondition = OptedInCondition | TagCondition | AttributeCondition | AndCondition | OrCondition | NotCondition;
-
-export interface TriggerBroadcastDto {
-  audience: AudienceCondition;
-  /**
-     * Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.
-     * @maximum 168
-     * @exclusiveMinimum 0
-     */
-  sendOverHours?: number;
-  /** subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it. */
-  allowOverPlan?: boolean;
-}
-
-export interface PreviewBroadcastResponseDto {
-  matchedCount: number;
-}
-
-export type TriggerBroadcastResponseDtoStatus = typeof TriggerBroadcastResponseDtoStatus[keyof typeof TriggerBroadcastResponseDtoStatus];
-
-
-export const TriggerBroadcastResponseDtoStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-} as const;
-
-export interface TriggerBroadcastResponseDto {
-  broadcastId: string;
-  status: TriggerBroadcastResponseDtoStatus;
-}
-
-/**
- * completed: every matched subscriber has a run and no sends are pending.
- */
-export type ListBroadcastsResponseDtoBroadcastsItemStatus = typeof ListBroadcastsResponseDtoBroadcastsItemStatus[keyof typeof ListBroadcastsResponseDtoBroadcastsItemStatus];
-
-
-export const ListBroadcastsResponseDtoBroadcastsItemStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-  completed: 'completed',
-} as const;
-
-export type ListBroadcastsResponseDtoBroadcastsItem = {
-  publicId: string;
-  /** completed: every matched subscriber has a run and no sends are pending. */
-  status: ListBroadcastsResponseDtoBroadcastsItemStatus;
-  /** @nullable */
-  matchedCount: number | null;
-  /** @nullable */
-  sendOverHours: number | null;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-};
-
-export interface ListBroadcastsResponseDto {
-  broadcasts: ListBroadcastsResponseDtoBroadcastsItem[];
-  limit: number;
-  offset: number;
-}
-
-/**
- * completed: every matched subscriber has a run and no sends are pending.
- */
-export type BroadcastSummaryDtoStatus = typeof BroadcastSummaryDtoStatus[keyof typeof BroadcastSummaryDtoStatus];
-
-
-export const BroadcastSummaryDtoStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-  completed: 'completed',
-} as const;
-
-export interface BroadcastSummaryDto {
-  publicId: string;
-  /** completed: every matched subscriber has a run and no sends are pending. */
-  status: BroadcastSummaryDtoStatus;
-  matchedCount: number | null;
-  sendOverHours: number | null;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
 }
 
 export type BounceWebhookBodyDtoBounceType = typeof BounceWebhookBodyDtoBounceType[keyof typeof BounceWebhookBodyDtoBounceType];
@@ -2024,7 +2051,7 @@ q?: string;
 emailOptedIn?: 'true' | 'false';
 };
 
-export type ListEnvironmentBroadcastsParams = {
+export type ListBroadcastsParams = {
 /**
  * @minimum 1
  * @maximum 100
@@ -2036,14 +2063,9 @@ limit?: number;
  */
 offset?: number;
 /**
- * Case-insensitive partial workflow name
+ * Case-insensitive partial broadcast name
  */
 q?: string;
-/**
- * Workflow public ID
- * @minLength 1
- */
-workflowId?: string;
 };
 
 export type ListWorkflowsParams = {
@@ -2065,7 +2087,6 @@ export type ListWorkflowsType = typeof ListWorkflowsType[keyof typeof ListWorkfl
 
 export const ListWorkflowsType = {
   automation: 'automation',
-  broadcast: 'broadcast',
 } as const;
 
 export type ListEnvironmentRunsParams = {
@@ -2082,19 +2103,6 @@ offset?: number;
 };
 
 export type ListWorkflowRunsParams = {
-/**
- * @minimum 1
- * @maximum 100
- */
-limit?: number;
-/**
- * @minimum 0
- * @maximum 9007199254740991
- */
-offset?: number;
-};
-
-export type ListBroadcastsParams = {
 /**
  * @minimum 1
  * @maximum 100
@@ -3339,19 +3347,19 @@ return cliFetch<unsubscribeResponse>(getUnsubscribeUrl(),
 
 
 
-export type listEnvironmentBroadcastsResponse200 = {
+export type listBroadcastsResponse200 = {
   data: ListEnvironmentBroadcastsResponseDto
   status: 200
 }
 
-export type listEnvironmentBroadcastsResponseSuccess = (listEnvironmentBroadcastsResponse200) & {
+export type listBroadcastsResponseSuccess = (listBroadcastsResponse200) & {
   headers: Headers;
 };
 ;
 
-export type listEnvironmentBroadcastsResponse = (listEnvironmentBroadcastsResponseSuccess)
+export type listBroadcastsResponse = (listBroadcastsResponseSuccess)
 
-export const getListEnvironmentBroadcastsUrl = (params?: ListEnvironmentBroadcastsParams,) => {
+export const getListBroadcastsUrl = (params?: ListBroadcastsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -3369,9 +3377,9 @@ export const getListEnvironmentBroadcastsUrl = (params?: ListEnvironmentBroadcas
 /**
  * @summary List recent broadcasts across an environment
  */
-export const listEnvironmentBroadcasts = async (params?: ListEnvironmentBroadcastsParams, options?: Parameters<typeof cliFetch>[1]): Promise<listEnvironmentBroadcastsResponse> => {
+export const listBroadcasts = async (params?: ListBroadcastsParams, options?: Parameters<typeof cliFetch>[1]): Promise<listBroadcastsResponse> => {
 
-  return cliFetch<listEnvironmentBroadcastsResponse>(getListEnvironmentBroadcastsUrl(params),
+  return cliFetch<listBroadcastsResponse>(getListBroadcastsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -3382,26 +3390,83 @@ export const listEnvironmentBroadcasts = async (params?: ListEnvironmentBroadcas
 
 
 
-export type getBroadcastByIdResponse200 = {
-  data: BroadcastDetailResponseDto
+export type createBroadcastResponse201 = {
+  data: BroadcastResponseDto
+  status: 201
+}
+
+export type createBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type createBroadcastResponseSuccess = (createBroadcastResponse201) & {
+  headers: Headers;
+};
+export type createBroadcastResponseError = (createBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type createBroadcastResponse = (createBroadcastResponseSuccess | createBroadcastResponseError)
+
+export const getCreateBroadcastUrl = () => {
+
+
+
+
+  return `/broadcasts`
+}
+
+/**
+ * @summary Create an email broadcast draft or send immediately
+ */
+export const createBroadcast = async (createBroadcastDto: CreateBroadcastDto, options?: Parameters<typeof cliFetch>[1]): Promise<createBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<createBroadcastResponse>(getCreateBroadcastUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBroadcastDto)
+  }
+);}
+
+
+
+export type getBroadcastResponse200 = {
+  data: BroadcastResponseDto
   status: 200
 }
 
-export type getBroadcastByIdResponse404 = {
+export type getBroadcastResponse404 = {
   data: void
   status: 404
 }
 
-export type getBroadcastByIdResponseSuccess = (getBroadcastByIdResponse200) & {
+export type getBroadcastResponseSuccess = (getBroadcastResponse200) & {
   headers: Headers;
 };
-export type getBroadcastByIdResponseError = (getBroadcastByIdResponse404) & {
+export type getBroadcastResponseError = (getBroadcastResponse404) & {
   headers: Headers;
 };
 
-export type getBroadcastByIdResponse = (getBroadcastByIdResponseSuccess | getBroadcastByIdResponseError)
+export type getBroadcastResponse = (getBroadcastResponseSuccess | getBroadcastResponseError)
 
-export const getGetBroadcastByIdUrl = (broadcastId: string,) => {
+export const getGetBroadcastUrl = (broadcastId: string,) => {
 
 
 
@@ -3412,12 +3477,378 @@ export const getGetBroadcastByIdUrl = (broadcastId: string,) => {
 /**
  * @summary Get a broadcast in the current environment
  */
-export const getBroadcastById = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getBroadcastByIdResponse> => {
+export const getBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getBroadcastResponse> => {
 
-  return cliFetch<getBroadcastByIdResponse>(getGetBroadcastByIdUrl(broadcastId),
+  return cliFetch<getBroadcastResponse>(getGetBroadcastUrl(broadcastId),
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateBroadcastResponse200 = {
+  data: BroadcastResponseDto
+  status: 200
+}
+
+export type updateBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type updateBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type updateBroadcastResponseSuccess = (updateBroadcastResponse200) & {
+  headers: Headers;
+};
+export type updateBroadcastResponseError = (updateBroadcastResponse404 | updateBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type updateBroadcastResponse = (updateBroadcastResponseSuccess | updateBroadcastResponseError)
+
+export const getUpdateBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}`
+}
+
+/**
+ * @summary Edit a broadcast draft
+ */
+export const updateBroadcast = async (broadcastId: string,
+    updateBroadcastDto: UpdateBroadcastDto, options?: Parameters<typeof cliFetch>[1]): Promise<updateBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<updateBroadcastResponse>(getUpdateBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateBroadcastDto)
+  }
+);}
+
+
+
+export type deleteBroadcastResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type deleteBroadcastResponseSuccess = (deleteBroadcastResponse204) & {
+  headers: Headers;
+};
+export type deleteBroadcastResponseError = (deleteBroadcastResponse404 | deleteBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type deleteBroadcastResponse = (deleteBroadcastResponseSuccess | deleteBroadcastResponseError)
+
+export const getDeleteBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}`
+}
+
+/**
+ * @summary Soft delete a draft or finished broadcast
+ */
+export const deleteBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<deleteBroadcastResponse> => {
+
+  return cliFetch<deleteBroadcastResponse>(getDeleteBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type previewBroadcastResponse200 = {
+  data: PreviewBroadcastResponseDto
+  status: 200
+}
+
+export type previewBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type previewBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type previewBroadcastResponseSuccess = (previewBroadcastResponse200) & {
+  headers: Headers;
+};
+export type previewBroadcastResponseError = (previewBroadcastResponse404 | previewBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type previewBroadcastResponse = (previewBroadcastResponseSuccess | previewBroadcastResponseError)
+
+export const getPreviewBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/preview`
+}
+
+/**
+ * @summary Count recipients matching the draft audience
+ */
+export const previewBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<previewBroadcastResponse> => {
+
+  return cliFetch<previewBroadcastResponse>(getPreviewBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type sendBroadcastResponse200 = {
+  data: BroadcastResponseDto
+  status: 200
+}
+
+export type sendBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type sendBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type sendBroadcastResponseSuccess = (sendBroadcastResponse200) & {
+  headers: Headers;
+};
+export type sendBroadcastResponseError = (sendBroadcastResponse404 | sendBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type sendBroadcastResponse = (sendBroadcastResponseSuccess | sendBroadcastResponseError)
+
+export const getSendBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/send`
+}
+
+/**
+ * @summary Lock the draft and queue delivery
+ */
+export const sendBroadcast = async (broadcastId: string,
+    sendBroadcastDto: SendBroadcastDto, options?: Parameters<typeof cliFetch>[1]): Promise<sendBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<sendBroadcastResponse>(getSendBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sendBroadcastDto)
+  }
+);}
+
+
+
+export type pauseBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type pauseBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type pauseBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type pauseBroadcastResponseSuccess = (pauseBroadcastResponse200) & {
+  headers: Headers;
+};
+export type pauseBroadcastResponseError = (pauseBroadcastResponse404 | pauseBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type pauseBroadcastResponse = (pauseBroadcastResponseSuccess | pauseBroadcastResponseError)
+
+export const getPauseBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/pause`
+}
+
+/**
+ * @summary Pause a broadcast
+ */
+export const pauseBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<pauseBroadcastResponse> => {
+
+  return cliFetch<pauseBroadcastResponse>(getPauseBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type resumeBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type resumeBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type resumeBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type resumeBroadcastResponseSuccess = (resumeBroadcastResponse200) & {
+  headers: Headers;
+};
+export type resumeBroadcastResponseError = (resumeBroadcastResponse404 | resumeBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type resumeBroadcastResponse = (resumeBroadcastResponseSuccess | resumeBroadcastResponseError)
+
+export const getResumeBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/resume`
+}
+
+/**
+ * @summary Resume a broadcast
+ */
+export const resumeBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<resumeBroadcastResponse> => {
+
+  return cliFetch<resumeBroadcastResponse>(getResumeBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type cancelBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type cancelBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type cancelBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type cancelBroadcastResponseSuccess = (cancelBroadcastResponse200) & {
+  headers: Headers;
+};
+export type cancelBroadcastResponseError = (cancelBroadcastResponse404 | cancelBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type cancelBroadcastResponse = (cancelBroadcastResponseSuccess | cancelBroadcastResponseError)
+
+export const getCancelBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/cancel`
+}
+
+/**
+ * @summary Cancel a broadcast
+ */
+export const cancelBroadcast = async (broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<cancelBroadcastResponse> => {
+
+  return cliFetch<cancelBroadcastResponse>(getCancelBroadcastUrl(broadcastId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
@@ -3836,437 +4267,6 @@ export const listWorkflowRuns = async (workflowId: string,
   {
     ...options,
     method: 'GET'
-
-
-  }
-);}
-
-
-
-export type previewBroadcastResponse200 = {
-  data: PreviewBroadcastResponseDto
-  status: 200
-}
-
-export type previewBroadcastResponse400 = {
-  data: void
-  status: 400
-}
-
-export type previewBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type previewBroadcastResponseSuccess = (previewBroadcastResponse200) & {
-  headers: Headers;
-};
-export type previewBroadcastResponseError = (previewBroadcastResponse400 | previewBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type previewBroadcastResponse = (previewBroadcastResponseSuccess | previewBroadcastResponseError)
-
-export const getPreviewBroadcastUrl = (workflowId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcast/preview`
-}
-
-/**
- * Resolves the audience query and returns how many subscribers currently match, without creating or sending anything. Intended for confirming a broadcast's blast radius before triggering it.
- * @summary Preview a broadcast's audience size
- */
-export const previewBroadcast = async (workflowId: string,
-    triggerBroadcastDto: TriggerBroadcastDto, options?: Parameters<typeof cliFetch>[1]): Promise<previewBroadcastResponse> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return cliFetch<previewBroadcastResponse>(getPreviewBroadcastUrl(workflowId),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(triggerBroadcastDto)
-  }
-);}
-
-
-
-export type triggerBroadcastResponse200 = {
-  data: TriggerBroadcastResponseDto
-  status: 200
-}
-
-export type triggerBroadcastResponse400 = {
-  data: void
-  status: 400
-}
-
-export type triggerBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type triggerBroadcastResponseSuccess = (triggerBroadcastResponse200) & {
-  headers: Headers;
-};
-export type triggerBroadcastResponseError = (triggerBroadcastResponse400 | triggerBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type triggerBroadcastResponse = (triggerBroadcastResponseSuccess | triggerBroadcastResponseError)
-
-export const getTriggerBroadcastUrl = (workflowId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcast`
-}
-
-/**
- * Fans this workflow out to every subscriber matching the audience query. Resolving the audience and scheduling sends happens asynchronously — poll the returned broadcast (via listBroadcasts/getBroadcast) for progress.
- * @summary Trigger a broadcast
- */
-export const triggerBroadcast = async (workflowId: string,
-    triggerBroadcastDto: TriggerBroadcastDto, options?: Parameters<typeof cliFetch>[1]): Promise<triggerBroadcastResponse> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return cliFetch<triggerBroadcastResponse>(getTriggerBroadcastUrl(workflowId),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(triggerBroadcastDto)
-  }
-);}
-
-
-
-export type listBroadcastsResponse200 = {
-  data: ListBroadcastsResponseDto
-  status: 200
-}
-
-export type listBroadcastsResponse404 = {
-  data: void
-  status: 404
-}
-
-export type listBroadcastsResponseSuccess = (listBroadcastsResponse200) & {
-  headers: Headers;
-};
-export type listBroadcastsResponseError = (listBroadcastsResponse404) & {
-  headers: Headers;
-};
-
-export type listBroadcastsResponse = (listBroadcastsResponseSuccess | listBroadcastsResponseError)
-
-export const getListBroadcastsUrl = (workflowId: string,
-    params?: ListBroadcastsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/workflows/${workflowId}/broadcasts?${stringifiedParams}` : `/workflows/${workflowId}/broadcasts`
-}
-
-/**
- * Returns a paginated list of broadcasts triggered for this workflow, most recent first
- * @summary List broadcasts for a workflow
- */
-export const listBroadcasts = async (workflowId: string,
-    params?: ListBroadcastsParams, options?: Parameters<typeof cliFetch>[1]): Promise<listBroadcastsResponse> => {
-
-  return cliFetch<listBroadcastsResponse>(getListBroadcastsUrl(workflowId,params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export type getBroadcastResponse200 = {
-  data: BroadcastDetailResponseDto
-  status: 200
-}
-
-export type getBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type getBroadcastResponseSuccess = (getBroadcastResponse200) & {
-  headers: Headers;
-};
-export type getBroadcastResponseError = (getBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type getBroadcastResponse = (getBroadcastResponseSuccess | getBroadcastResponseError)
-
-export const getGetBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}`
-}
-
-/**
- * Returns a single broadcast with its resolved audience size and derived step-outcome counts (sent/failed/skipped/pending)
- * @summary Get a broadcast
- */
-export const getBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getBroadcastResponse> => {
-
-  return cliFetch<getBroadcastResponse>(getGetBroadcastUrl(workflowId,broadcastId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export type pauseBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type pauseBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type pauseBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type pauseBroadcastResponseSuccess = (pauseBroadcastResponse200) & {
-  headers: Headers;
-};
-export type pauseBroadcastResponseError = (pauseBroadcastResponse404 | pauseBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type pauseBroadcastResponse = (pauseBroadcastResponseSuccess | pauseBroadcastResponseError)
-
-export const getPauseBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/pause`
-}
-
-/**
- * Holds every send that hasn't gone out yet until the broadcast is resumed. Already-sent emails are unaffected.
- * @summary Pause a broadcast
- */
-export const pauseBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<pauseBroadcastResponse> => {
-
-  return cliFetch<pauseBroadcastResponse>(getPauseBroadcastUrl(workflowId,broadcastId),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-export type resumeBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type resumeBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type resumeBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type resumeBroadcastResponseSuccess = (resumeBroadcastResponse200) & {
-  headers: Headers;
-};
-export type resumeBroadcastResponseError = (resumeBroadcastResponse404 | resumeBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type resumeBroadcastResponse = (resumeBroadcastResponseSuccess | resumeBroadcastResponseError)
-
-export const getResumeBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/resume`
-}
-
-/**
- * Lets a paused broadcast carry on sending. The remaining sends keep their original spacing, pushed back by however long it was paused.
- * @summary Resume a paused broadcast
- */
-export const resumeBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<resumeBroadcastResponse> => {
-
-  return cliFetch<resumeBroadcastResponse>(getResumeBroadcastUrl(workflowId,broadcastId),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-export type cancelBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type cancelBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type cancelBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type cancelBroadcastResponseSuccess = (cancelBroadcastResponse200) & {
-  headers: Headers;
-};
-export type cancelBroadcastResponseError = (cancelBroadcastResponse404 | cancelBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type cancelBroadcastResponse = (cancelBroadcastResponseSuccess | cancelBroadcastResponseError)
-
-export const getCancelBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/cancel`
-}
-
-/**
- * Permanently stops a broadcast: every send that hasn't gone out yet is cancelled. Already-sent emails are unaffected. Cannot be undone.
- * @summary Cancel a broadcast
- */
-export const cancelBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<cancelBroadcastResponse> => {
-
-  return cliFetch<cancelBroadcastResponse>(getCancelBroadcastUrl(workflowId,broadcastId),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-export type redispatchBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type redispatchBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type redispatchBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type redispatchBroadcastResponseSuccess = (redispatchBroadcastResponse200) & {
-  headers: Headers;
-};
-export type redispatchBroadcastResponseError = (redispatchBroadcastResponse404 | redispatchBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type redispatchBroadcastResponse = (redispatchBroadcastResponseSuccess | redispatchBroadcastResponseError)
-
-export const getRedispatchBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/redispatch`
-}
-
-/**
- * Re-runs setup for every matching subscriber who hasn't been set up yet (for example after setup jobs failed), spread over a fresh send window. Subscribers already set up are skipped, so nobody receives the email twice.
- * @summary Re-dispatch a broadcast
- */
-export const redispatchBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof cliFetch>[1]): Promise<redispatchBroadcastResponse> => {
-
-  return cliFetch<redispatchBroadcastResponse>(getRedispatchBroadcastUrl(workflowId,broadcastId),
-  {
-    ...options,
-    method: 'POST'
 
 
   }

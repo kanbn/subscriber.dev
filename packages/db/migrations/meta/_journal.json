@@ -232,6 +232,34 @@
       "when": 1797351552775,
       "tag": "20261215161912_AddRequestLogs",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797413337104,
+      "tag": "20261216092857_AddBroadcastDraftsAndDispatches",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797414001389,
+      "tag": "20261216094001_TrackInFlightBroadcastDeliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797417559396,
+      "tag": "20261216103919_GuardBroadcastDeliveryAndRecordSetupFailures",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797418021878,
+      "tag": "20261216104701_PersistBroadcastResumeRequests",
+      "breakpoints": true
     }
   ]
 }

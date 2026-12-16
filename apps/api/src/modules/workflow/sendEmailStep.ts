@@ -54,6 +54,17 @@ async function buildListUnsubscribeHeaders(
   };
 }
 
+export class AcceptedEmailError extends Error {
+  constructor(
+    readonly providerMessageId: string | undefined,
+    cause: unknown,
+  ) {
+    super("Provider accepted email but its status could not be saved", {
+      cause,
+    });
+  }
+}
+
 export async function sendEmailStep(
   db: dbClient,
   runStep: RunStepForSend,
@@ -105,6 +116,7 @@ export async function sendEmailStep(
   const headers = await buildListUnsubscribeHeaders(subscriber);
 
   try {
+    const first = !(await setupRepo.hasSentEmail(db, subscriber.environmentId));
     const providerMessageId = await sendWithIntegrations(
       db,
       subscriber.environmentId,
@@ -116,14 +128,17 @@ export async function sendEmailStep(
         replyTo: workflow?.channels?.email?.replyTo,
       },
     );
-    const first = !(await setupRepo.hasSentEmail(db, subscriber.environmentId));
-    await workflowRunRepo.updateRunStepStatus(
-      db,
-      runStep.id,
-      "sent",
-      undefined,
-      providerMessageId,
-    );
+    try {
+      await workflowRunRepo.updateRunStepStatus(
+        db,
+        runStep.id,
+        "sent",
+        undefined,
+        providerMessageId,
+      );
+    } catch (error) {
+      throw new AcceptedEmailError(providerMessageId, error);
+    }
     if (first) {
       const owner = await workspaceRepo.getOwnerForEnvironment(
         db,

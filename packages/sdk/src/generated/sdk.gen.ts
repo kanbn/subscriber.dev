@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { buildClientParams, type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client/index.js';
-import type { AudienceCondition, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses, GetWorkflowsByWorkflowIdBroadcastsErrors, GetWorkflowsByWorkflowIdBroadcastsResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdBroadcastErrors, PostWorkflowsByWorkflowIdBroadcastPreviewErrors, PostWorkflowsByWorkflowIdBroadcastPreviewResponses, PostWorkflowsByWorkflowIdBroadcastResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
+import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -351,17 +351,15 @@ export class Broadcasts extends HeyApiClient {
     /**
      * List recent broadcasts across an environment
      */
-    public listEnvironment<ThrowOnError extends boolean = true>(parameters?: {
+    public list<ThrowOnError extends boolean = true>(parameters?: {
         limit?: number;
         offset?: number;
         q?: string;
-        workflowId?: string;
     }, options?: Options<never, ThrowOnError>): RequestResult<GetBroadcastsResponses, GetBroadcastsErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'query', key: 'limit' },
                     { in: 'query', key: 'offset' },
-                    { in: 'query', key: 'q' },
-                    { in: 'query', key: 'workflowId' }
+                    { in: 'query', key: 'q' }
                 ] }]);
         return (options?.client ?? this.client).get<GetBroadcastsResponses, GetBroadcastsErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
@@ -372,9 +370,68 @@ export class Broadcasts extends HeyApiClient {
     }
     
     /**
+     * Create an email broadcast draft or send immediately
+     */
+    public create<ThrowOnError extends boolean = true>(parameters: {
+        name: string;
+        subject: string;
+        body: string;
+        layout?: 'default' | 'none';
+        previewText?: string;
+        fromName?: string;
+        replyTo?: string;
+        audience: AudienceCondition;
+        sendOverHours?: number | null;
+        send?: boolean;
+        allowOverPlan?: boolean;
+        idempotencyKey?: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsResponses, PostBroadcastsErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'body', key: 'name' },
+                    { in: 'body', key: 'subject' },
+                    { in: 'body', key: 'body' },
+                    { in: 'body', key: 'layout' },
+                    { in: 'body', key: 'previewText' },
+                    { in: 'body', key: 'fromName' },
+                    { in: 'body', key: 'replyTo' },
+                    { in: 'body', key: 'audience' },
+                    { in: 'body', key: 'sendOverHours' },
+                    { in: 'body', key: 'send' },
+                    { in: 'body', key: 'allowOverPlan' },
+                    { in: 'body', key: 'idempotencyKey' }
+                ] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsResponses, PostBroadcastsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * Soft delete a draft or finished broadcast
+     */
+    public delete<ThrowOnError extends boolean = true>(parameters: {
+        broadcastId: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<DeleteBroadcastsByBroadcastIdResponses, DeleteBroadcastsByBroadcastIdErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
+        return (options?.client ?? this.client).delete<DeleteBroadcastsByBroadcastIdResponses, DeleteBroadcastsByBroadcastIdErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts/{broadcastId}',
+            ...options,
+            ...params
+        });
+    }
+    
+    /**
      * Get a broadcast in the current environment
      */
-    public getById<ThrowOnError extends boolean = true>(parameters: {
+    public get<ThrowOnError extends boolean = true>(parameters: {
         broadcastId: string;
     }, options?: Options<never, ThrowOnError>): RequestResult<GetBroadcastsByBroadcastIdResponses, GetBroadcastsByBroadcastIdErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
@@ -387,137 +444,106 @@ export class Broadcasts extends HeyApiClient {
     }
     
     /**
-     * Preview a broadcast's audience size
-     *
-     * Resolves the audience query and returns how many subscribers currently match, without creating or sending anything. Intended for confirming a broadcast's blast radius before triggering it.
+     * Edit a broadcast draft
+     */
+    public update<ThrowOnError extends boolean = true>(parameters: {
+        broadcastId: string;
+        name?: string;
+        subject?: string;
+        body?: string;
+        layout?: 'default' | 'none';
+        previewText?: string | null;
+        fromName?: string | null;
+        replyTo?: string | null;
+        audience?: AudienceCondition;
+        sendOverHours?: number | null;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PatchBroadcastsByBroadcastIdResponses, PatchBroadcastsByBroadcastIdErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'path', key: 'broadcastId' },
+                    { in: 'body', key: 'name' },
+                    { in: 'body', key: 'subject' },
+                    { in: 'body', key: 'body' },
+                    { in: 'body', key: 'layout' },
+                    { in: 'body', key: 'previewText' },
+                    { in: 'body', key: 'fromName' },
+                    { in: 'body', key: 'replyTo' },
+                    { in: 'body', key: 'audience' },
+                    { in: 'body', key: 'sendOverHours' }
+                ] }]);
+        return (options?.client ?? this.client).patch<PatchBroadcastsByBroadcastIdResponses, PatchBroadcastsByBroadcastIdErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts/{broadcastId}',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * Count recipients matching the draft audience
      */
     public preview<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
-        audience: AudienceCondition;
-        sendOverHours?: number;
-        allowOverPlan?: boolean;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastPreviewResponses, PostWorkflowsByWorkflowIdBroadcastPreviewErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [
-                    { in: 'path', key: 'workflowId' },
-                    { in: 'body', key: 'audience' },
-                    { in: 'body', key: 'sendOverHours' },
-                    { in: 'body', key: 'allowOverPlan' }
-                ] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastPreviewResponses, PostWorkflowsByWorkflowIdBroadcastPreviewErrors, ThrowOnError>({
-            security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcast/preview',
-            ...options,
-            ...params,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-                ...params.headers
-            }
-        });
-    }
-    
-    /**
-     * Trigger a broadcast
-     *
-     * Fans this workflow out to every subscriber matching the audience query. Resolving the audience and scheduling sends happens asynchronously — poll the returned broadcast (via listBroadcasts/getBroadcast) for progress.
-     */
-    public trigger<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
-        audience: AudienceCondition;
-        sendOverHours?: number;
-        allowOverPlan?: boolean;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastResponses, PostWorkflowsByWorkflowIdBroadcastErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [
-                    { in: 'path', key: 'workflowId' },
-                    { in: 'body', key: 'audience' },
-                    { in: 'body', key: 'sendOverHours' },
-                    { in: 'body', key: 'allowOverPlan' }
-                ] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastResponses, PostWorkflowsByWorkflowIdBroadcastErrors, ThrowOnError>({
-            security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcast',
-            ...options,
-            ...params,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options?.headers,
-                ...params.headers
-            }
-        });
-    }
-    
-    /**
-     * List broadcasts for a workflow
-     *
-     * Returns a paginated list of broadcasts triggered for this workflow, most recent first
-     */
-    public list<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
-        limit?: number;
-        offset?: number;
-    }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsByWorkflowIdBroadcastsResponses, GetWorkflowsByWorkflowIdBroadcastsErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [
-                    { in: 'path', key: 'workflowId' },
-                    { in: 'query', key: 'limit' },
-                    { in: 'query', key: 'offset' }
-                ] }]);
-        return (options?.client ?? this.client).get<GetWorkflowsByWorkflowIdBroadcastsResponses, GetWorkflowsByWorkflowIdBroadcastsErrors, ThrowOnError>({
-            security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts',
-            ...options,
-            ...params
-        });
-    }
-    
-    /**
-     * Get a broadcast
-     *
-     * Returns a single broadcast with its resolved audience size and derived step-outcome counts (sent/failed/skipped/pending)
-     */
-    public get<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
         broadcastId: string;
-    }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }, { in: 'path', key: 'broadcastId' }] }]);
-        return (options?.client ?? this.client).get<GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses, GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors, ThrowOnError>({
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdPreviewErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdPreviewErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts/{broadcastId}',
+            url: '/broadcasts/{broadcastId}/preview',
             ...options,
             ...params
+        });
+    }
+    
+    /**
+     * Lock the draft and queue delivery
+     */
+    public send<ThrowOnError extends boolean = true>(parameters: {
+        broadcastId: string;
+        allowOverPlan?: boolean;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsByBroadcastIdSendErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }, { in: 'body', key: 'allowOverPlan' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsByBroadcastIdSendErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/broadcasts/{broadcastId}/send',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
         });
     }
     
     /**
      * Pause a broadcast
-     *
-     * Holds every send that hasn't gone out yet until the broadcast is resumed. Already-sent emails are unaffected.
      */
     public pause<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
         broadcastId: string;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }, { in: 'path', key: 'broadcastId' }] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors, ThrowOnError>({
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPauseErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPauseErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts/{broadcastId}/pause',
+            url: '/broadcasts/{broadcastId}/pause',
             ...options,
             ...params
         });
     }
     
     /**
-     * Resume a paused broadcast
-     *
-     * Lets a paused broadcast carry on sending. The remaining sends keep their original spacing, pushed back by however long it was paused.
+     * Resume a broadcast
      */
     public resume<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
         broadcastId: string;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }, { in: 'path', key: 'broadcastId' }] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors, ThrowOnError>({
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdResumeErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdResumeErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts/{broadcastId}/resume',
+            url: '/broadcasts/{broadcastId}/resume',
             ...options,
             ...params
         });
@@ -525,35 +551,14 @@ export class Broadcasts extends HeyApiClient {
     
     /**
      * Cancel a broadcast
-     *
-     * Permanently stops a broadcast: every send that hasn't gone out yet is cancelled. Already-sent emails are unaffected. Cannot be undone.
      */
     public cancel<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
         broadcastId: string;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }, { in: 'path', key: 'broadcastId' }] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors, ThrowOnError>({
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdCancelErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'broadcastId' }] }]);
+        return (options?.client ?? this.client).post<PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdCancelErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts/{broadcastId}/cancel',
-            ...options,
-            ...params
-        });
-    }
-    
-    /**
-     * Re-dispatch a broadcast
-     *
-     * Re-runs setup for every matching subscriber who hasn't been set up yet (for example after setup jobs failed), spread over a fresh send window. Subscribers already set up are skipped, so nobody receives the email twice.
-     */
-    public redispatch<ThrowOnError extends boolean = true>(parameters: {
-        workflowId: string;
-        broadcastId: string;
-    }, options?: Options<never, ThrowOnError>): RequestResult<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'workflowId' }, { in: 'path', key: 'broadcastId' }] }]);
-        return (options?.client ?? this.client).post<PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses, PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors, ThrowOnError>({
-            security: [{ name: 'X-API-Key', type: 'apiKey' }],
-            url: '/workflows/{workflowId}/broadcasts/{broadcastId}/redispatch',
+            url: '/broadcasts/{broadcastId}/cancel',
             ...options,
             ...params
         });
@@ -606,7 +611,7 @@ export class Workflows extends HeyApiClient {
     public list<ThrowOnError extends boolean = true>(parameters?: {
         limit?: number;
         offset?: number;
-        type?: 'automation' | 'broadcast';
+        type?: 'automation';
     }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsResponses, GetWorkflowsErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'query', key: 'limit' },
@@ -630,7 +635,7 @@ export class Workflows extends HeyApiClient {
         key: string;
         name: string;
         description?: string;
-        type?: 'automation' | 'broadcast';
+        type?: 'automation';
         channels?: {
             /**
              * Email settings for every email in this workflow. Leave a field out to use the email integration's.

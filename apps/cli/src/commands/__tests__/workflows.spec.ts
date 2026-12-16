@@ -12,10 +12,8 @@ import {
   listWorkflowRuns,
   listWorkflows,
   pauseBroadcast,
-  redispatchBroadcast,
   resumeBroadcast,
   sendTestEmail,
-  triggerBroadcast,
   triggerWorkflow,
   updateWorkflow,
 } from "@subscriber.dev/api-client/cli";
@@ -33,12 +31,10 @@ vi.mock("@subscriber.dev/api-client/cli", () => ({
   deleteWorkflow: vi.fn(),
   listWorkflowRuns: vi.fn(),
   listEnvironmentRuns: vi.fn(),
-  triggerBroadcast: vi.fn(),
   listBroadcasts: vi.fn(),
   pauseBroadcast: vi.fn(),
   resumeBroadcast: vi.fn(),
   cancelBroadcast: vi.fn(),
-  redispatchBroadcast: vi.fn(),
 }));
 
 vi.mock("@subscriber.dev/shared", () => ({
@@ -99,24 +95,6 @@ describe("workflows list", () => {
       limit: 10,
       offset: 5,
     });
-  });
-
-  it("passes --type through as a filter", async () => {
-    vi.mocked(listWorkflows).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { workflows: [testWorkflow], limit: 20, offset: 0 },
-    } as never);
-    vi.spyOn(console, "table").mockImplementation(() => undefined);
-
-    await buildProgram().parseAsync(
-      ["workflows", "list", "--type", "broadcast"],
-      { from: "user" },
-    );
-
-    expect(listWorkflows).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "broadcast" }),
-    );
   });
 
   it("prints an error and exits on a 404", async () => {
@@ -636,187 +614,11 @@ describe("workflows run-history", () => {
   });
 });
 
-describe("workflows broadcast", () => {
-  it("sends the parsed audience filter", async () => {
-    vi.mocked(readFileSync).mockReturnValue(
-      JSON.stringify({ type: "optedIn" }),
-    );
-    vi.mocked(triggerBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { broadcastId: "bc_1", status: "pending" },
-    } as never);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcast",
-        "test-workflow-1",
-        "--audience",
-        "audience.json",
-      ],
-      { from: "user" },
-    );
-
-    expect(readFileSync).toHaveBeenCalledWith("audience.json", "utf-8");
-    expect(triggerBroadcast).toHaveBeenCalledWith("test-workflow-1", {
-      audience: { type: "optedIn" },
-    });
-  });
-
-  it("errors without calling the API when the file isn't valid JSON", async () => {
-    vi.mocked(readFileSync).mockReturnValue("not json");
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    process.exitCode = undefined;
-
-    await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcast",
-        "test-workflow-1",
-        "--audience",
-        "audience.json",
-      ],
-      { from: "user" },
-    );
-
-    expect(errorSpy).toHaveBeenCalledWith("File must contain valid JSON.");
-    expect(process.exitCode).toBe(1);
-    expect(triggerBroadcast).not.toHaveBeenCalled();
-
-    process.exitCode = undefined;
-  });
-
-  it("prints an error and exits when the workflow is paused or has no steps", async () => {
-    vi.mocked(readFileSync).mockReturnValue(
-      JSON.stringify({ type: "optedIn" }),
-    );
-    vi.mocked(triggerBroadcast).mockResolvedValue({
-      status: 400,
-      headers: new Headers(),
-      data: undefined,
-    } as never);
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    process.exitCode = undefined;
-
-    await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcast",
-        "test-workflow-1",
-        "--audience",
-        "audience.json",
-      ],
-      { from: "user" },
-    );
-
-    expect(errorSpy).toHaveBeenCalledWith(
-      "Workflow is paused or has no steps.",
-    );
-    expect(process.exitCode).toBe(1);
-
-    process.exitCode = undefined;
-  });
-
-  it("prints an error and exits on a 404", async () => {
-    vi.mocked(readFileSync).mockReturnValue(
-      JSON.stringify({ type: "optedIn" }),
-    );
-    vi.mocked(triggerBroadcast).mockResolvedValue({
-      status: 404,
-      headers: new Headers(),
-      data: undefined,
-    } as never);
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    process.exitCode = undefined;
-
-    await buildProgram().parseAsync(
-      ["workflows", "broadcast", "missing", "--audience", "audience.json"],
-      { from: "user" },
-    );
-
-    expect(errorSpy).toHaveBeenCalledWith("Workflow not found.");
-    expect(process.exitCode).toBe(1);
-
-    process.exitCode = undefined;
-  });
-});
-
-describe("workflows broadcast --send-over-hours", () => {
-  it("passes the send window through", async () => {
-    vi.mocked(readFileSync).mockReturnValue(
-      JSON.stringify({ type: "optedIn" }),
-    );
-    vi.mocked(triggerBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { broadcastId: "bc_1", status: "pending" },
-    } as never);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcast",
-        "test-workflow-1",
-        "--audience",
-        "audience.json",
-        "--send-over-hours",
-        "48",
-      ],
-      { from: "user" },
-    );
-
-    expect(triggerBroadcast).toHaveBeenCalledWith("test-workflow-1", {
-      audience: { type: "optedIn" },
-      sendOverHours: 48,
-    });
-  });
-
-  it("rejects an out-of-range window without calling the API", async () => {
-    vi.mocked(readFileSync).mockReturnValue(
-      JSON.stringify({ type: "optedIn" }),
-    );
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    process.exitCode = undefined;
-
-    await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcast",
-        "test-workflow-1",
-        "--audience",
-        "audience.json",
-        "--send-over-hours",
-        "500",
-      ],
-      { from: "user" },
-    );
-
-    expect(errorSpy).toHaveBeenCalledWith(
-      "--send-over-hours must be between 0 and 168.",
-    );
-    expect(triggerBroadcast).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
-    process.exitCode = undefined;
-  });
-});
-
 describe.each([
-  ["broadcast-pause", pauseBroadcast, "Paused", "pause"],
-  ["broadcast-resume", resumeBroadcast, "Resumed", "resume"],
-  ["broadcast-cancel", cancelBroadcast, "Cancelled", "cancel"],
-  ["broadcast-redispatch", redispatchBroadcast, "Re-dispatched", "re-dispatch"],
-] as const)("workflows %s", (command, fn, past, verb) => {
+  ["pause", pauseBroadcast, "Paused", "pause"],
+  ["resume", resumeBroadcast, "Resumed", "resume"],
+  ["cancel", cancelBroadcast, "Cancelled", "cancel"],
+] as const)("broadcasts %s", (command, fn, past, verb) => {
   it("calls the API and confirms", async () => {
     vi.mocked(fn).mockResolvedValue({
       status: 200,
@@ -825,12 +627,11 @@ describe.each([
     } as never);
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    await buildProgram().parseAsync(
-      ["workflows", command, "test-workflow-1", "bc_1"],
-      { from: "user" },
-    );
+    await buildProgram().parseAsync(["broadcasts", command, "bc_1"], {
+      from: "user",
+    });
 
-    expect(fn).toHaveBeenCalledWith("test-workflow-1", "bc_1");
+    expect(fn).toHaveBeenCalledWith("bc_1");
     expect(logSpy).toHaveBeenCalledWith(`${past} broadcast bc_1.`);
   });
 
@@ -845,10 +646,9 @@ describe.each([
       .mockImplementation(() => undefined);
     process.exitCode = undefined;
 
-    await buildProgram().parseAsync(
-      ["workflows", command, "test-workflow-1", "bc_1"],
-      { from: "user" },
-    );
+    await buildProgram().parseAsync(["broadcasts", command, "bc_1"], {
+      from: "user",
+    });
 
     expect(errorSpy).toHaveBeenCalledWith(
       `Can't ${verb} this broadcast in its current status.`,
@@ -858,7 +658,7 @@ describe.each([
   });
 });
 
-describe("workflows broadcasts", () => {
+describe("broadcasts list", () => {
   it("passes pagination params through and prints the broadcasts", async () => {
     const testBroadcast = {
       publicId: "bc_1",
@@ -874,42 +674,13 @@ describe("workflows broadcasts", () => {
     vi.spyOn(console, "table").mockImplementation(() => undefined);
 
     await buildProgram().parseAsync(
-      [
-        "workflows",
-        "broadcasts",
-        "test-workflow-1",
-        "--limit",
-        "10",
-        "--offset",
-        "5",
-      ],
+      ["broadcasts", "list", "--limit", "10", "--offset", "5"],
       { from: "user" },
     );
 
-    expect(listBroadcasts).toHaveBeenCalledWith("test-workflow-1", {
+    expect(listBroadcasts).toHaveBeenCalledWith({
       limit: 10,
       offset: 5,
     });
-  });
-
-  it("prints an error and exits on a 404", async () => {
-    vi.mocked(listBroadcasts).mockResolvedValue({
-      status: 404,
-      headers: new Headers(),
-      data: undefined,
-    } as never);
-    const errorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    process.exitCode = undefined;
-
-    await buildProgram().parseAsync(["workflows", "broadcasts", "missing"], {
-      from: "user",
-    });
-
-    expect(errorSpy).toHaveBeenCalledWith("Workflow not found.");
-    expect(process.exitCode).toBe(1);
-
-    process.exitCode = undefined;
   });
 });

@@ -38,13 +38,14 @@ export async function processRunStepJob(
     db,
     run.subscriberId,
   );
-  if (!subscriber) {
+  if (!subscriber || subscriber.deletedAt) {
     await workflowRunRepo.updateRunStepStatus(
       db,
       runStep.id,
       "skipped",
       "Subscriber not found",
     );
+    await workflowRunRepo.completeRunIfAllStepsTerminal(db, run.id);
     return;
   }
 

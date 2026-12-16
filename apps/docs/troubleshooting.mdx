@@ -110,7 +110,7 @@ Or ask [your agent](/mcp): "Show me the last Stripe events and what happened to 
 1. Check that your sending domain has SPF, DKIM and DMARC set up with your provider. See [Avoid the spam folder](/sending#avoid-the-spam-folder).
 2. Make sure `fromEmail` is on the domain you verified.
 3. Look at your bounce rate with `subscriber analytics`. A high one hurts your reputation; remove addresses that bounce.
-4. Spread big broadcasts out with `--send-over-hours`, especially from a new domain.
+4. Spread big broadcasts out with `sendOverHours` in the [broadcast JSON](/broadcasts#create-a-draft), especially from a new domain.
 
 ## Still stuck?
 

@@ -656,7 +656,7 @@ function BroadcastTerminal() {
           {" changelog to everyone who's opted in,\n  spread over two days\n\n"}
           <Comment>● subscriber · preview_broadcast</Comment>
           {`\n  audience  opted-in subscribers\n  matched   ${n(BROADCAST.matched)}\n\n`}
-          <Comment>● subscriber · trigger_broadcast</Comment>
+          <Comment>● subscriber · send_broadcast</Comment>
           {"\n  send over 48 hours\n\n"}
           {"> how did it go?\n\n"}
           <Comment>● subscriber · get_broadcast</Comment>
@@ -666,20 +666,18 @@ function BroadcastTerminal() {
         </span>
         <span hidden={mode !== "cli"}>
           <Prompt />
-          {
-            "subscriber workflows broadcast p7d2nx9c4kwe \\\n  --audience opted-in.json --send-over-hours 48\n"
-          }
+          {"subscriber broadcasts create --file changelog.json --json\n"}
           <Comment>
-            {`{ broadcastId: '${BROADCAST.id}', status: 'queued' }\n\n`}
+            {`{ "publicId": "${BROADCAST.id}", "status": "draft", … }\n\n`}
           </Comment>
           <Prompt />
-          {"subscriber workflows broadcasts p7d2nx9c4kwe --json\n"}
+          {"subscriber broadcasts list --json\n"}
           <Comment>
             {`[
   {
     "publicId": "${BROADCAST.id}",
-    "status": "completed",
-    "matchedCount": ${BROADCAST.matched},
+    "status": "draft",
+    "matchedCount": null,
     "sendOverHours": 48,
     …
   }
@@ -691,17 +689,7 @@ function BroadcastTerminal() {
           {"subscriber\n"}
           {"Broadcasts"}
           <Comment>{"  ›  "}</Comment>
-          {"changelog"}
-          <Comment>{"  ›  "}</Comment>
-          {"b broadcast\n"}
-          <Comment>{"  audience   "}</Comment>
-          {"All opted-in subscribers\n"}
-          <Comment>{"  send over  "}</Comment>
-          {"48 hours\n"}
-          <Ok>{`Broadcast queued: ${BROADCAST.id}\n\n`}</Ok>
-          {"h broadcasts"}
-          <Comment>{"  ›  "}</Comment>
-          {`completed — ${BROADCAST.matched} matched — triggered 2 days ago\n\n`}
+          {`changelog — completed — ${BROADCAST.matched} matched — created 2 days ago\n\n`}
           <span className="font-semibold">Broadcast</span>
           {`\nstatus: completed\nmatched: ${BROADCAST.matched}\nsend window: spread over 48h\n`}
           <span className="font-semibold">Step outcomes:</span>
@@ -711,7 +699,7 @@ function BroadcastTerminal() {
           <Comment>{" pending: 0\n"}</Comment>
           {` bounced: ${BROADCAST.bounced} (hard ${BROADCAST.hardBounced}, soft ${BROADCAST.softBounced})\n success rate: ${successRate}%\n\n`}
           <Comment>
-            p pause · r resume · c cancel · s set up missing · b back · q quit
+            p pause · r resume · c cancel · b back · q quit
           </Comment>
         </span>
       </pre>

@@ -5,16 +5,15 @@ import { DelayedError } from "bullmq";
 
 import { createDrizzleClient } from "@subscriber.dev/db/client";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
-import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
 
 import type { WorkflowStepJobData } from "./workflow.constants.js";
 import { BillingService } from "../billing/billing.service.js";
 import { handleRunStepJobFailed, processRunStepJob } from "./processRunStep.js";
+import { AcceptedEmailError } from "./sendEmailStep.js";
 import { BROADCAST_STEPS_QUEUE_NAME } from "./workflow.constants.js";
 
 const PAUSED_HOLD_MS = 24 * 60 * 60 * 1000;
 const PAUSED_HOLD_JITTER_MS = 6 * 60 * 60 * 1000;
-const EARLY_TOLERANCE_MS = 1000;
 
 @Processor(BROADCAST_STEPS_QUEUE_NAME, {
   concurrency: 20,
@@ -32,12 +31,23 @@ export class BroadcastStepsProcessor extends WorkerHost {
     const db = createDrizzleClient();
     const { runStepId } = job.data;
 
-    const sendState = await workflowBroadcastRepo.getBroadcastSendState(
-      db,
-      runStepId,
-    );
-    const state = sendState?.state;
-    if (state === "hold") {
+    if (job.data.accepted) {
+      try {
+        await workflowBroadcastRepo.saveAcceptedDelivery(
+          db,
+          runStepId,
+          job.data.accepted,
+        );
+      } catch (error) {
+        this.logger.error("Deferring accepted broadcast status write", error);
+        await job.moveToDelayed(Date.now() + 30000, token);
+        throw new DelayedError();
+      }
+      return;
+    }
+    const claim = await workflowBroadcastRepo.beginDelivery(db, runStepId);
+    if (claim.state === "stop") return;
+    if (claim.state === "hold") {
       await job.updateData({ ...job.data, parked: true });
       await job.moveToDelayed(
         Date.now() +
@@ -47,38 +57,53 @@ export class BroadcastStepsProcessor extends WorkerHost {
       );
       throw new DelayedError();
     }
-    if (state === "cancel") {
-      const runStep = await workflowRunRepo.getRunStepById(db, runStepId);
-      if (runStep?.status === "pending") {
-        await workflowRunRepo.updateRunStepStatus(
-          db,
-          runStepId,
-          "cancelled",
-          "Broadcast cancelled",
-        );
-        await workflowRunRepo.completeRunIfAllStepsTerminal(
-          db,
-          runStep.runId,
-          "cancelled",
-        );
-      }
-      return;
-    }
-    if (
-      sendState &&
-      sendState.scheduledAt.getTime() > Date.now() + EARLY_TOLERANCE_MS
-    ) {
-      await job.moveToDelayed(sendState.scheduledAt.getTime(), token);
+    if (claim.state === "scheduled" || claim.state === "busy") {
+      await job.moveToDelayed(
+        claim.state === "busy"
+          ? Date.now() + 30000
+          : claim.scheduledAt.getTime(),
+        token,
+      );
       throw new DelayedError();
     }
-
-    await processRunStepJob(
-      db,
-      runStepId,
-      (environmentId, subscriberId) =>
-        this.billing.skipSendReason(db, environmentId, subscriberId),
-      (environmentId) => this.billing.showsPoweredBy(db, environmentId),
-    );
+    const heartbeat = setInterval(() => {
+      void workflowBroadcastRepo
+        .refreshDelivery(db, runStepId, claim.token)
+        .catch((error: unknown) =>
+          this.logger.error("Could not renew broadcast delivery", error),
+        );
+    }, 60_000);
+    heartbeat.unref();
+    let release = true;
+    try {
+      if (job.data.parked) await job.updateData({ ...job.data, parked: false });
+      await processRunStepJob(
+        db,
+        runStepId,
+        (environmentId, subscriberId) =>
+          this.billing.skipSendReason(db, environmentId, subscriberId),
+        (environmentId) => this.billing.showsPoweredBy(db, environmentId),
+      );
+    } catch (error) {
+      if (!(error instanceof AcceptedEmailError)) throw error;
+      // Keep the claim even if Redis fails. An orphaned claim expires as
+      // unknown rather than authorising another send.
+      release = false;
+      await job.updateData({
+        ...job.data,
+        accepted: {
+          token: claim.token,
+          providerMessageId: error.providerMessageId,
+          sentAt: new Date().toISOString(),
+        },
+      });
+      await job.moveToDelayed(Date.now() + 30000, token);
+      throw new DelayedError();
+    } finally {
+      clearInterval(heartbeat);
+      if (release)
+        await workflowBroadcastRepo.finishDelivery(db, runStepId, claim.token);
+    }
   }
 
   @OnWorkerEvent("failed")

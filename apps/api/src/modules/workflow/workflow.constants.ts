@@ -4,12 +4,14 @@ export const WORKFLOW_STEP_JOB_NAME = "send-step";
 export interface WorkflowStepJobData {
   runStepId: number;
   parked?: boolean;
+  accepted?: { token: string; providerMessageId?: string; sentAt: string };
 }
 
 export const BROADCAST_DISPATCH_QUEUE_NAME = "broadcast-dispatch";
 export const BROADCAST_DISPATCH_JOB_NAME = "dispatch";
 
 export interface BroadcastDispatchJobData {
+  recordFailureOnly?: boolean;
   broadcastId: number;
 }
 
@@ -20,6 +22,7 @@ export interface BroadcastSetupJobData {
   broadcastId: number;
   subscriberId: number;
   startDelayMs?: number;
+  recordFailureOnly?: boolean;
 }
 
 export const BROADCAST_STEPS_QUEUE_NAME = "broadcast-steps";
@@ -28,6 +31,8 @@ export const BROADCAST_RESUME_QUEUE_NAME = "broadcast-resume";
 export const BROADCAST_RESUME_JOB_NAME = "reschedule";
 
 export interface BroadcastResumeJobData {
+  resumeToken?: string;
+  secondPass?: boolean;
   broadcastId: number;
 }
 

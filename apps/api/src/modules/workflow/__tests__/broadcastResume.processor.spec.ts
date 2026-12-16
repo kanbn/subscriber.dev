@@ -1,3 +1,4 @@
+import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
@@ -10,6 +11,8 @@ vi.mock("@subscriber.dev/db/client", () => ({
 
 vi.mock("@subscriber.dev/db/repository/workflowBroadcast.repo", () => ({
   listPendingStepsForBroadcast: vi.fn(),
+  getBroadcastById: vi.fn(),
+  finishResume: vi.fn(),
 }));
 
 function makeSendJob(
@@ -62,11 +65,24 @@ describe("process", () => {
 
     expect(future.changeDelay).toHaveBeenCalledWith(30 * 60 * 1000);
     expect(overdue.changeDelay).toHaveBeenCalledWith(0);
-    expect(overdue.updateData).toHaveBeenCalledWith({
-      runStepId: 1,
-      parked: false,
-    });
+    expect(overdue.updateData).not.toHaveBeenCalled();
     expect(future.updateData).not.toHaveBeenCalled();
+  });
+
+  it("keeps parked retries recoverable if Redis fails during changeDelay", async () => {
+    const parked = makeSendJob(true, { parked: true, attemptsMade: 1 });
+    parked.changeDelay.mockRejectedValueOnce(new Error("offline"));
+    mockStepsQueue.getJob.mockResolvedValue(parked);
+    vi.mocked(
+      workflowBroadcastRepo.listPendingStepsForBroadcast,
+    ).mockResolvedValue([
+      { id: 1, bullJobId: "run-step-1", scheduledAt: new Date(0) },
+    ]);
+    const job = { data: { broadcastId: 5 } } as never;
+    await expect(processor.process(job)).rejects.toThrow("offline");
+    expect(parked.updateData).not.toHaveBeenCalled();
+    await processor.process(job);
+    expect(parked.changeDelay).toHaveBeenCalledTimes(2);
   });
 
   it("leaves a failed send in its retry backoff alone", async () => {
@@ -101,4 +117,40 @@ describe("process", () => {
     expect(waiting.changeDelay).not.toHaveBeenCalled();
     expect(mockStepsQueue.getJob).toHaveBeenCalledTimes(2);
   });
+});
+
+it("acknowledges only the current cycle after the second pass", async () => {
+  const job = {
+    data: { broadcastId: 5, resumeToken: "cycle" },
+    updateData: vi.fn(),
+    moveToDelayed: vi.fn(),
+  };
+  vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValue({
+    status: "queued",
+    resumeToken: "cycle",
+  } as never);
+  vi.mocked(
+    workflowBroadcastRepo.listPendingStepsForBroadcast,
+  ).mockResolvedValue([]);
+  await expect(processor.process(job as never, "lock")).rejects.toBeInstanceOf(
+    DelayedError,
+  );
+  expect(job.updateData).toHaveBeenCalledWith({
+    ...job.data,
+    secondPass: true,
+  });
+  expect(workflowBroadcastRepo.finishResume).not.toHaveBeenCalled();
+  await processor.process({ data: { ...job.data, secondPass: true } } as never);
+  expect(workflowBroadcastRepo.finishResume).toHaveBeenCalledWith(
+    {},
+    5,
+    "cycle",
+  );
+  await processor.process({
+    data: { ...job.data, secondPass: true, resumeToken: "stale" },
+  } as never);
+  expect(workflowBroadcastRepo.finishResume).toHaveBeenCalledTimes(1);
+  expect(
+    workflowBroadcastRepo.listPendingStepsForBroadcast,
+  ).toHaveBeenCalledTimes(2);
 });

@@ -35,6 +35,31 @@ describe("Subscriber", () => {
     });
   });
 
+  it("creates, edits and sends broadcasts without workflow identifiers", async () => {
+    const fetch = mockFetch(200, {});
+    const client = new Subscriber("sk_env_test", { fetch });
+    const draft = {
+      name: "Newsletter",
+      subject: "December",
+      body: "Hello",
+      audience: { type: "optedIn" as const },
+    };
+    await client.broadcasts.create(draft);
+    await client.broadcasts.update({
+      broadcastId: "bc_1",
+      body: "Hello again",
+    });
+    await client.broadcasts.send({ broadcastId: "bc_1" });
+    const requests = fetch.mock.calls.map(([request]) => request as Request);
+    expect(requests.map((r) => [r.method, new URL(r.url).pathname])).toEqual([
+      ["POST", "/broadcasts"],
+      ["PATCH", "/broadcasts/bc_1"],
+      ["POST", "/broadcasts/bc_1/send"],
+    ]);
+    expect(await requests[0]?.json()).toEqual(draft);
+    expect(await requests[1]?.json()).toEqual({ body: "Hello again" });
+  });
+
   it("fills path parameters", async () => {
     const fetch = mockFetch(200, {});
     const client = new Subscriber("sk_env_test", {

@@ -1,4 +1,15 @@
-import { Controller, Get, Param, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -10,14 +21,21 @@ import {
 import type { EnvironmentForUser } from "@subscriber.dev/db/repository/subscriber.repo";
 import { createDrizzleClient } from "@subscriber.dev/db/client";
 
+import type { User } from "../../common/interfaces/user.interface.js";
 import { CurrentEnvironment } from "../../common/decorators/current-environment.decorator.js";
+import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
 import { RequiresScope } from "../../common/environmentKey.js";
 import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { EnvironmentAccessGuard } from "../../common/guards/environment-access.guard.js";
 import {
-  BroadcastDetailResponseDto,
+  BroadcastResponseDto,
+  BroadcastSummaryDto,
+  CreateBroadcastDto,
   ListEnvironmentBroadcastsQueryDto,
   ListEnvironmentBroadcastsResponseDto,
+  PreviewBroadcastResponseDto,
+  SendBroadcastDto,
+  UpdateBroadcastDto,
 } from "./dto/broadcast.dto.js";
 import { WorkflowService } from "./workflow.service.js";
 
@@ -31,20 +49,14 @@ export class BroadcastsController {
   @Get()
   @RequiresScope("broadcasts:read")
   @ApiOperation({
-    operationId: "listEnvironmentBroadcasts",
+    operationId: "listBroadcasts",
     summary: "List recent broadcasts across an environment",
   })
   @ApiQuery({
     name: "q",
     required: false,
     type: String,
-    description: "Case-insensitive partial workflow name",
-  })
-  @ApiQuery({
-    name: "workflowId",
-    required: false,
-    type: String,
-    description: "Workflow public ID",
+    description: "Case-insensitive partial broadcast name",
   })
   @ApiQuery({ name: "limit", required: false, type: Number })
   @ApiQuery({ name: "offset", required: false, type: Number })
@@ -63,10 +75,10 @@ export class BroadcastsController {
   @Get(":broadcastId")
   @RequiresScope("broadcasts:read")
   @ApiOperation({
-    operationId: "getBroadcastById",
+    operationId: "getBroadcast",
     summary: "Get a broadcast in the current environment",
   })
-  @ApiResponse({ status: 200, type: BroadcastDetailResponseDto })
+  @ApiResponse({ status: 200, type: BroadcastResponseDto })
   @ApiResponse({
     status: 404,
     description: "Broadcast not found in this environment",
@@ -74,11 +86,195 @@ export class BroadcastsController {
   getBroadcastById(
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("broadcastId") broadcastId: string,
-  ): Promise<BroadcastDetailResponseDto> {
-    return this.workflowService.getEnvironmentBroadcast(
+  ): Promise<BroadcastResponseDto> {
+    return this.workflowService.getCampaign(
       createDrizzleClient(),
       environment.id,
       broadcastId,
+    );
+  }
+
+  @Post()
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "createBroadcast",
+    summary: "Create an email broadcast draft or send immediately",
+  })
+  @ApiResponse({ status: 201, type: BroadcastResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: "Duplicate key or plan limit exceeded",
+  })
+  create(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @CurrentUser() user: User | null,
+    @Body() input: CreateBroadcastDto,
+  ) {
+    return this.workflowService.createCampaign(
+      createDrizzleClient(),
+      environment.id,
+      user?.id ?? null,
+      input,
+    );
+  }
+
+  @Patch(":broadcastId")
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "updateBroadcast",
+    summary: "Edit a broadcast draft",
+  })
+  @ApiResponse({ status: 200, type: BroadcastResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: "Broadcast is locked or has changed",
+  })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  update(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @CurrentUser() user: User | null,
+    @Param("broadcastId") id: string,
+    @Body() input: UpdateBroadcastDto,
+  ) {
+    return this.workflowService.editCampaign(
+      createDrizzleClient(),
+      environment.id,
+      id,
+      user?.id ?? null,
+      input,
+    );
+  }
+
+  @Delete(":broadcastId")
+  @HttpCode(204)
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "deleteBroadcast",
+    summary: "Soft delete a draft or finished broadcast",
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({
+    status: 409,
+    description: "Broadcast has outstanding work or has changed",
+  })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  delete(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @CurrentUser() user: User | null,
+    @Param("broadcastId") id: string,
+  ) {
+    return this.workflowService.deleteCampaign(
+      createDrizzleClient(),
+      environment.id,
+      id,
+      user?.id ?? null,
+    );
+  }
+
+  @Post(":broadcastId/preview")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:read")
+  @ApiOperation({
+    operationId: "previewBroadcast",
+    summary: "Count recipients matching the draft audience",
+  })
+  @ApiResponse({ status: 200, type: PreviewBroadcastResponseDto })
+  @ApiResponse({ status: 409, description: "Only drafts can be previewed" })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  preview(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("broadcastId") id: string,
+  ) {
+    return this.workflowService.previewCampaign(
+      createDrizzleClient(),
+      environment.id,
+      id,
+    );
+  }
+
+  @Post(":broadcastId/send")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "sendBroadcast",
+    summary: "Lock the draft and queue delivery",
+  })
+  @ApiResponse({ status: 200, type: BroadcastResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: "Broadcast is locked or has changed",
+  })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  send(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("broadcastId") id: string,
+    @Body() input: SendBroadcastDto = {},
+  ) {
+    return this.workflowService.sendCampaign(
+      createDrizzleClient(),
+      environment.id,
+      id,
+      input.allowOverPlan,
+    );
+  }
+
+  @Post(":broadcastId/pause")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({ operationId: "pauseBroadcast", summary: "Pause a broadcast" })
+  @ApiResponse({ status: 200, type: BroadcastSummaryDto })
+  @ApiResponse({ status: 409, description: "Invalid broadcast state" })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  pause(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("broadcastId") id: string,
+  ) {
+    return this.workflowService.pauseBroadcast(
+      createDrizzleClient(),
+      environment.id,
+      id,
+    );
+  }
+
+  @Post(":broadcastId/resume")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "resumeBroadcast",
+    summary: "Resume a broadcast",
+  })
+  @ApiResponse({ status: 200, type: BroadcastSummaryDto })
+  @ApiResponse({ status: 409, description: "Invalid broadcast state" })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  resume(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("broadcastId") id: string,
+  ) {
+    return this.workflowService.resumeBroadcast(
+      createDrizzleClient(),
+      environment.id,
+      id,
+    );
+  }
+
+  @Post(":broadcastId/cancel")
+  @HttpCode(200)
+  @RequiresScope("broadcasts:write")
+  @ApiOperation({
+    operationId: "cancelBroadcast",
+    summary: "Cancel a broadcast",
+  })
+  @ApiResponse({ status: 200, type: BroadcastSummaryDto })
+  @ApiResponse({ status: 409, description: "Invalid broadcast state" })
+  @ApiResponse({ status: 404, description: "Broadcast not found" })
+  cancel(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("broadcastId") id: string,
+  ) {
+    return this.workflowService.cancelBroadcast(
+      createDrizzleClient(),
+      environment.id,
+      id,
     );
   }
 }

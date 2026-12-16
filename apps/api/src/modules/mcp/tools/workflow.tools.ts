@@ -4,8 +4,9 @@ import { z } from "zod";
 
 import { track } from "../../../posthog.js";
 import {
+  CreateBroadcastSchema,
   ListBroadcastsQuerySchema,
-  TriggerBroadcastSchema,
+  UpdateBroadcastSchema,
 } from "../../workflow/dto/broadcast.dto.js";
 import { CreateWorkflowSchema } from "../../workflow/dto/create-workflow.dto.js";
 import { ListRunsQuerySchema } from "../../workflow/dto/list-runs.dto.js";
@@ -16,6 +17,25 @@ import { WorkflowService } from "../../workflow/workflow.service.js";
 import { requireEnvironment } from "../mcp-environment.util.js";
 import { requireMcpDb, requireMcpUser } from "../mcp-user.util.js";
 
+const broadcastRef = z.object({
+  environmentId: z.string(),
+  broadcastId: z.string(),
+});
+const draftInput = CreateBroadcastSchema.omit({
+  send: true,
+  allowOverPlan: true,
+}).extend({ environmentId: z.string() });
+const editInput = z.object({
+  ...broadcastRef.shape,
+  changes: UpdateBroadcastSchema,
+});
+const sendInput = broadcastRef.extend({
+  allowOverPlan: z.boolean().optional(),
+});
+const listInput = ListBroadcastsQuerySchema.extend({
+  environmentId: z.string(),
+  q: z.string().optional(),
+});
 @Injectable()
 export class WorkflowTools {
   constructor(private readonly workflowService: WorkflowService) {}
@@ -281,20 +301,64 @@ export class WorkflowTools {
   }
 
   @Tool({
-    name: "preview_broadcast",
+    name: "create_broadcast",
     description:
-      "Resolve a broadcast's audience query and return how many subscribers currently match, without creating or sending anything. Use this to confirm a broadcast's blast radius before triggering it.",
-    parameters: TriggerBroadcastSchema.extend({
-      environmentId: z.string(),
-      workflowId: z.string(),
-    }),
+      "Create a draft email broadcast. Preview and confirm before sending.",
+    parameters: draftInput,
+    annotations: { destructiveHint: true, openWorldHint: true },
+  })
+  async createBroadcast(
+    args: z.infer<typeof draftInput>,
+    _context: unknown,
+    rawRequest: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const user = requireMcpUser(rawRequest);
+    const db = requireMcpDb(rawRequest);
+    const environment = await requireEnvironment(
+      db,
+      user.id,
+      args.environmentId,
+    );
+    const { environmentId: _, ...input } = args;
+    return this.workflowService.createCampaign(db, environment.id, user.id, {
+      ...input,
+      send: false,
+    });
+  }
+  @Tool({
+    name: "update_broadcast",
+    description: "Edit a draft broadcast.",
+    parameters: editInput,
+    annotations: { destructiveHint: true, openWorldHint: true },
+  })
+  async updateBroadcast(
+    args: z.infer<typeof editInput>,
+    _context: unknown,
+    rawRequest: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const user = requireMcpUser(rawRequest);
+    const db = requireMcpDb(rawRequest);
+    const environment = await requireEnvironment(
+      db,
+      user.id,
+      args.environmentId,
+    );
+    return this.workflowService.editCampaign(
+      db,
+      environment.id,
+      args.broadcastId,
+      user.id,
+      args.changes,
+    );
+  }
+  @Tool({
+    name: "preview_broadcast",
+    description: "Count matching recipients without sending.",
+    parameters: broadcastRef,
     annotations: { readOnlyHint: true },
   })
   async previewBroadcast(
-    args: z.infer<typeof TriggerBroadcastSchema> & {
-      environmentId: string;
-      workflowId: string;
-    },
+    args: z.infer<typeof broadcastRef>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -305,30 +369,21 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
-    return this.workflowService.previewBroadcast(
+    return this.workflowService.previewCampaign(
       db,
       environment.id,
-      args.workflowId,
-      args.audience,
+      args.broadcastId,
     );
   }
-
   @Tool({
-    name: "trigger_broadcast",
+    name: "send_broadcast",
     description:
-      "Fan this workflow out to every subscriber matching the audience query. Resolving the audience and scheduling sends happens asynchronously — poll the returned broadcast (via list_broadcasts/get_broadcast) for progress. Sends real email/webhooks; call preview_broadcast first to check the matched count. For large audiences, set sendOverHours to spread sends out; a running broadcast can be stopped with pause_broadcast or cancel_broadcast. Marketing email usually includes the sender's postal address: if list_workspaces shows postalAddress as null, offer to set one with update_workspace first.",
-    parameters: TriggerBroadcastSchema.extend({
-      environmentId: z.string(),
-      workflowId: z.string(),
-    }),
+      "Send a draft and lock its contents. Confirm the audience and any plan upgrade with the user first.",
+    parameters: sendInput,
     annotations: { destructiveHint: true, openWorldHint: true },
   })
-  async triggerBroadcast(
-    args: z.infer<typeof TriggerBroadcastSchema> & {
-      environmentId: string;
-      workflowId: string;
-    },
+  async sendBroadcast(
+    args: z.infer<typeof sendInput>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -339,37 +394,27 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
-    const broadcast = await this.workflowService.triggerBroadcast(
+    const result = await this.workflowService.sendCampaign(
       db,
       environment.id,
-      args.workflowId,
-      args.audience,
-      user.id,
-      { sendOverHours: args.sendOverHours, allowOverPlan: args.allowOverPlan },
+      args.broadcastId,
+      args.allowOverPlan,
     );
     track("broadcast_triggered", {
       via: "mcp",
       userId: user.id,
       workspaceId: environment.workspaceId,
     });
-    return broadcast;
+    return result;
   }
-
   @Tool({
     name: "list_broadcasts",
-    description: "List broadcasts triggered for a workflow, most recent first.",
-    parameters: ListBroadcastsQuerySchema.extend({
-      environmentId: z.string(),
-      workflowId: z.string(),
-    }),
+    description: "List broadcasts in this environment.",
+    parameters: listInput,
     annotations: { readOnlyHint: true },
   })
   async listBroadcasts(
-    args: z.infer<typeof ListBroadcastsQuerySchema> & {
-      environmentId: string;
-      workflowId: string;
-    },
+    args: z.infer<typeof listInput>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -380,35 +425,20 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
-    return this.workflowService.listBroadcasts(
-      db,
-      environment.id,
-      args.workflowId,
-      {
-        limit: args.limit,
-        offset: args.offset,
-      },
-    );
+    return this.workflowService.listEnvironmentBroadcasts(db, environment.id, {
+      limit: args.limit,
+      offset: args.offset,
+      q: args.q,
+    });
   }
-
   @Tool({
     name: "get_broadcast",
-    description:
-      "Get a single broadcast with its resolved audience size and derived step-outcome counts (sent/failed/skipped/pending).",
-    parameters: z.object({
-      environmentId: z.string(),
-      workflowId: z.string(),
-      broadcastId: z.string(),
-    }),
+    description: "Get broadcast content and delivery counts.",
+    parameters: broadcastRef,
     annotations: { readOnlyHint: true },
   })
   async getBroadcast(
-    args: {
-      environmentId: string;
-      workflowId: string;
-      broadcastId: string;
-    },
+    args: z.infer<typeof broadcastRef>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -419,32 +449,20 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
-    return this.workflowService.getBroadcast(
+    return this.workflowService.getCampaign(
       db,
       environment.id,
-      args.workflowId,
       args.broadcastId,
     );
   }
-
   @Tool({
-    name: "pause_broadcast",
-    description:
-      "Pause a running broadcast: every send that hasn't gone out yet is held until resume_broadcast. Already-sent emails are unaffected.",
-    parameters: z.object({
-      environmentId: z.string(),
-      workflowId: z.string(),
-      broadcastId: z.string(),
-    }),
-    annotations: { idempotentHint: true },
+    name: "delete_broadcast",
+    description: "Soft delete a draft or finished broadcast.",
+    parameters: broadcastRef,
+    annotations: { destructiveHint: true, openWorldHint: true },
   })
-  async pauseBroadcast(
-    args: {
-      environmentId: string;
-      workflowId: string;
-      broadcastId: string;
-    },
+  async deleteBroadcast(
+    args: z.infer<typeof broadcastRef>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -455,32 +473,46 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
+    await this.workflowService.deleteCampaign(
+      db,
+      environment.id,
+      args.broadcastId,
+      user.id,
+    );
+    return { deleted: true };
+  }
+  @Tool({
+    name: "pause_broadcast",
+    description: "Pause broadcast delivery.",
+    parameters: broadcastRef,
+    annotations: { destructiveHint: true, openWorldHint: true },
+  })
+  async pauseBroadcast(
+    args: z.infer<typeof broadcastRef>,
+    _context: unknown,
+    rawRequest: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const user = requireMcpUser(rawRequest);
+    const db = requireMcpDb(rawRequest);
+    const environment = await requireEnvironment(
+      db,
+      user.id,
+      args.environmentId,
+    );
     return this.workflowService.pauseBroadcast(
       db,
       environment.id,
-      args.workflowId,
       args.broadcastId,
     );
   }
-
   @Tool({
     name: "resume_broadcast",
-    description:
-      "Resume a paused broadcast. The remaining sends keep their original spacing, pushed back by however long it was paused. Sends real email/webhooks.",
-    parameters: z.object({
-      environmentId: z.string(),
-      workflowId: z.string(),
-      broadcastId: z.string(),
-    }),
+    description: "Resume broadcast delivery.",
+    parameters: broadcastRef,
     annotations: { destructiveHint: true, openWorldHint: true },
   })
   async resumeBroadcast(
-    args: {
-      environmentId: string;
-      workflowId: string;
-      broadcastId: string;
-    },
+    args: z.infer<typeof broadcastRef>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -491,32 +523,20 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
     return this.workflowService.resumeBroadcast(
       db,
       environment.id,
-      args.workflowId,
       args.broadcastId,
     );
   }
-
   @Tool({
     name: "cancel_broadcast",
-    description:
-      "Permanently stop a broadcast: every send that hasn't gone out yet is cancelled. Already-sent emails are unaffected. Cannot be undone — prefer pause_broadcast if it might need to carry on.",
-    parameters: z.object({
-      environmentId: z.string(),
-      workflowId: z.string(),
-      broadcastId: z.string(),
-    }),
-    annotations: { destructiveHint: true },
+    description: "Cancel broadcast delivery.",
+    parameters: broadcastRef,
+    annotations: { destructiveHint: true, openWorldHint: true },
   })
   async cancelBroadcast(
-    args: {
-      environmentId: string;
-      workflowId: string;
-      broadcastId: string;
-    },
+    args: z.infer<typeof broadcastRef>,
     _context: unknown,
     rawRequest: { user?: unknown; db?: unknown } | undefined,
   ) {
@@ -527,47 +547,9 @@ export class WorkflowTools {
       user.id,
       args.environmentId,
     );
-
     return this.workflowService.cancelBroadcast(
       db,
       environment.id,
-      args.workflowId,
-      args.broadcastId,
-    );
-  }
-
-  @Tool({
-    name: "redispatch_broadcast",
-    description:
-      "Re-run setup for a queued broadcast (once its first dispatch has finished): every matching subscriber who hasn't been set up yet (e.g. after setup jobs failed) is set up and spread over a fresh send window. Anyone already set up is skipped, so nobody gets the email twice. Sends real email/webhooks.",
-    parameters: z.object({
-      environmentId: z.string(),
-      workflowId: z.string(),
-      broadcastId: z.string(),
-    }),
-    annotations: { destructiveHint: true, openWorldHint: true },
-  })
-  async redispatchBroadcast(
-    args: {
-      environmentId: string;
-      workflowId: string;
-      broadcastId: string;
-    },
-    _context: unknown,
-    rawRequest: { user?: unknown; db?: unknown } | undefined,
-  ) {
-    const user = requireMcpUser(rawRequest);
-    const db = requireMcpDb(rawRequest);
-    const environment = await requireEnvironment(
-      db,
-      user.id,
-      args.environmentId,
-    );
-
-    return this.workflowService.redispatchBroadcast(
-      db,
-      environment.id,
-      args.workflowId,
       args.broadcastId,
     );
   }

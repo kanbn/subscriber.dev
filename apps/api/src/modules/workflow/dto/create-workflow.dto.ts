@@ -139,12 +139,7 @@ export const CreateWorkflowSchema = z.object({
     ),
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
-  type: z
-    .enum(["automation", "broadcast"])
-    .default("automation")
-    .describe(
-      "Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.",
-    ),
+  type: z.literal("automation").default("automation"),
   channels: workflowChannelsSchema.optional(),
   steps: z.array(WorkflowStepSchema).min(1).max(50),
   triggers: workflowTriggersSchema.optional(),

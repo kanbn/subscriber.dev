@@ -77,7 +77,7 @@ See [Workflows](/workflows).
 
 | Command | Description |
 | --- | --- |
-| `workflows list` | List workflows. `--type automation` or `--type broadcast` filters them. |
+| `workflows list` | List workflows. |
 | `workflows get <workflowId>` | Show a workflow and its steps. |
 | `workflows edit <workflowId>` | Open the workflow's emails in the [web editor](/workflows#editing-emails-in-the-browser). |
 | `workflows create --file <path>` | Create a workflow from a JSON file. |
@@ -86,7 +86,7 @@ See [Workflows](/workflows).
 | `workflows test <workflowId>` | Send yourself one of the workflow's emails, with `[Test]` before the subject, without creating a subscriber or a run. `--step <n>` picks the step, counting from 1 (defaults to the first email), `--to <email>` sends it to someone else, and `--data <json>` fills in [template variables](/templates#variables). |
 | `workflows trigger <key>` | Start a workflow for one subscriber, chosen by `--email`, `--external-id` or `--subscriber-id`. A new `--email` creates the subscriber, with `--first-name`, `--last-name` and `--name` if given. `--payload <json>` adds [template variables](/templates#variables). |
 | `workflows runs <workflowId>` | List a workflow's runs. |
-| `workflows run-history` | List runs across every workflow. |
+| `workflows run-history` | List workflow and broadcast runs in the current environment. |
 
 ## Images and videos
 
@@ -101,12 +101,11 @@ See [Broadcasts](/broadcasts).
 
 | Command | Description |
 | --- | --- |
-| `workflows broadcast <workflowId> --audience <path>` | Send a workflow to everyone matching an [audience](/broadcasts#audiences). `--send-over-hours <n>` spreads it over up to 168 hours. `--allow-over-plan` sends even if it goes past your plan's subscriber limit. |
-| `workflows broadcasts <workflowId>` | List a workflow's broadcasts. |
-| `workflows broadcast-pause <workflowId> <broadcastId>` | Hold every send that hasn't gone out yet. |
-| `workflows broadcast-resume <workflowId> <broadcastId>` | Carry on a paused broadcast. |
-| `workflows broadcast-cancel <workflowId> <broadcastId>` | Stop every send that hasn't gone out yet. This can't be undone. |
-| `workflows broadcast-redispatch <workflowId> <broadcastId>` | Retry anyone a broadcast didn't reach, such as after an error. People already sent to are skipped. |
+| `broadcasts create --file <path>` | Create a draft from [broadcast JSON](/broadcasts#create-a-draft). Including `"send": true` sends it immediately. |
+| `broadcasts list` | List recent broadcasts in the current environment. |
+| `broadcasts pause <broadcastId>` | Hold remaining sends. |
+| `broadcasts resume <broadcastId>` | Resume a paused broadcast. |
+| `broadcasts cancel <broadcastId>` | Permanently stop remaining sends. |
 
 ## Integrations
 

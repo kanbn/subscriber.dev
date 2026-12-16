@@ -1,66 +1,94 @@
 ---
 title: Broadcasts
-description: "Send a workflow to everyone in an audience, all at once or spread out."
+description: "Create a one-off email, preview its audience and track delivery."
 ---
 
-A broadcast sends a workflow to everyone who matches an audience, such as all opted-in subscribers, rather than one person at a time. You can send it all at once or spread it over up to a week.
+A broadcast sends one email to subscribers who match an [audience](#audiences). Use its own broadcast ID to edit, send or track it.
 
-## Send a broadcast
+## Create a draft
 
-Pick a workflow and an audience. Spreading the send over a few hours or days is gentler on your email provider and your sending reputation.
+Save the following as `changelog.json`. The example spreads delivery over two days. Omit `sendOverHours` for immediate delivery or set it to a positive number up to 168.
 
-Or ask [your agent](/mcp): "How many opted-in subscribers would the changelog broadcast reach? Send it to them over the next 48 hours." It previews the audience before it sends.
+```json
+{
+  "name": "December changelog",
+  "subject": "What's new in December",
+  "body": "<p>Here are this month's updates.</p>",
+  "audience": { "type": "optedIn" },
+  "sendOverHours": 48
+}
+```
 
 <Tabs>
+  <Tab title="API">
+    ```bash
+    curl https://api.subscriber.dev/broadcasts \
+      -H "x-api-key: $KEY" -H "content-type: application/json" \
+      --data-binary @changelog.json
+    ```
+  </Tab>
   <Tab title="CLI">
     ```bash
-    echo '{"type": "optedIn"}' > audience.json
-    subscriber workflows broadcast <workflowId> --audience audience.json --send-over-hours 48
+    subscriber broadcasts create --file changelog.json --json
     ```
   </Tab>
-  <Tab title="TUI">
-    Open **Broadcasts**, choose the workflow, press `b` and choose an audience.
-  </Tab>
-  <Tab title="API">
-    Preview the audience, then send:
-
-    ```bash
-    curl -X POST https://api.subscriber.dev/workflows/$WORKFLOW/broadcast/preview \
-      -H "x-api-key: $KEY" -H "content-type: application/json" \
-      -d '{"audience": {"type": "optedIn"}}'
-
-    curl -X POST https://api.subscriber.dev/workflows/$WORKFLOW/broadcast \
-      -H "x-api-key: $KEY" -H "content-type: application/json" \
-      -d '{"audience": {"type": "optedIn"}, "sendOverHours": 48}'
-    ```
+  <Tab title="MCP">
+    Ask [your agent](/mcp) to create a draft for opted-in subscribers, spread delivery over 48 hours and preview the recipient count before asking for confirmation.
   </Tab>
 </Tabs>
 
+The response includes a `publicId`. Use it as `BROADCAST` in the examples below. To edit a draft, send the changed fields to `PATCH /broadcasts/{broadcastId}`.
+
+## Send a broadcast
+
+Preview the current audience size first. The preview sends no email.
+
+```bash
+curl -X POST "https://api.subscriber.dev/broadcasts/$BROADCAST/preview" \
+  -H "x-api-key: $KEY"
+```
+
+When you're ready to send real email, run this command.
+
+```bash
+curl "https://api.subscriber.dev/broadcasts/$BROADCAST/send" \
+  -H "x-api-key: $KEY" -H "content-type: application/json" -d '{}'
+```
+
+Sending locks the content and captures the matching recipients at that time. The count can change between preview and send. Subscribers who opt out before delivery are skipped.
+
+To create and send in one request, include `"send": true` in the creation JSON. This also works with `subscriber broadcasts create`. An optional `idempotencyKey` prevents duplicate creation in the same environment. Reusing a key returns HTTP 409.
+
 ## Pause, resume or cancel
 
-While a broadcast is still sending, you can pause it, carry on later, or stop it for good. Emails that already went out stay sent.
+Use `GET /broadcasts` to list broadcasts and `GET /broadcasts/{broadcastId}` to see delivery counts. A completed broadcast may include failed or skipped recipients.
 
 <Tabs>
   <Tab title="CLI">
     ```bash
-    subscriber workflows broadcasts <workflowId>
-    subscriber workflows broadcast-pause <workflowId> <broadcastId>
-    subscriber workflows broadcast-resume <workflowId> <broadcastId>
-    subscriber workflows broadcast-cancel <workflowId> <broadcastId>
+    subscriber broadcasts list
+    subscriber broadcasts pause "$BROADCAST"
+    subscriber broadcasts resume "$BROADCAST"
     ```
+
+    To stop permanently, use `subscriber broadcasts cancel "$BROADCAST"`.
   </Tab>
   <Tab title="TUI">
-    Open **Broadcasts**, choose the workflow and press `h` for its broadcasts. On a broadcast, press `p` to pause, `r` to resume or `c` to cancel.
+    Open **Broadcasts** and select a broadcast. Press `p` to pause, `r` to resume or `c` to cancel.
   </Tab>
   <Tab title="API">
     ```bash
-    curl -X POST https://api.subscriber.dev/workflows/$WORKFLOW/broadcasts/$BROADCAST/pause \
+    curl -X POST "https://api.subscriber.dev/broadcasts/$BROADCAST/pause" \
       -H "x-api-key: $KEY"
     ```
 
     Use `/resume` or `/cancel` the same way.
   </Tab>
 </Tabs>
+
+Pausing holds remaining sends and keeps the content locked. Cancellation is permanent. A delivery already in progress may still finish. Queue recovery is automatic.
+
+Use `DELETE /broadcasts/{broadcastId}` to soft delete a draft or a finished, failed or cancelled broadcast. Active and paused broadcasts return HTTP 409. After cancelling, wait for any in-flight deliveries to finish before deleting.
 
 ## Audiences
 

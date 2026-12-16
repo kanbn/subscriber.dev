@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { Queue } from "bullmq";
@@ -22,6 +23,10 @@ import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBr
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
 
 import type { AudienceCondition } from "./audienceQuery.js";
+import type {
+  CreateBroadcastDto,
+  UpdateBroadcastDto,
+} from "./dto/broadcast.dto.js";
 import type { WorkflowStepSchema } from "./dto/create-workflow.dto.js";
 import type {
   BounceEventJobData,
@@ -50,7 +55,6 @@ import {
 type WorkflowStepInput = z.infer<typeof WorkflowStepSchema>;
 
 const HOUR_MS = 60 * 60 * 1000;
-const RESUME_SECOND_PASS_DELAY_MS = 60_000;
 
 type WorkflowChannelsUpdate = {
   [Channel in keyof WorkflowChannels]?: WorkflowChannels[Channel] | null;
@@ -227,43 +231,250 @@ export class WorkflowService {
     };
   }
 
+  private async campaignRow(db: dbClient, environmentId: number, id: string) {
+    const row = await workflowBroadcastRepo.getCampaign(db, environmentId, id);
+    if (!row) throw new NotFoundException("Broadcast not found");
+    return row;
+  }
+
+  private async draft(db: dbClient, environmentId: number, id: string) {
+    const row = await this.campaignRow(db, environmentId, id);
+    if (row.broadcast.status !== "draft")
+      throw new ConflictException("Only drafts can be changed or sent");
+    return row;
+  }
+
+  private campaignFields(
+    row: NonNullable<
+      Awaited<ReturnType<typeof workflowBroadcastRepo.getCampaign>>
+    >,
+  ) {
+    // Older broadcasts shared mutable workflows. Their original email cannot be inferred.
+    const config =
+      row.broadcast.revision > 0 && row.stepType === "email"
+        ? row.config
+        : null;
+    return {
+      name: row.name,
+      audience: row.broadcast.audienceQuery as AudienceCondition,
+      subject: typeof config?.subject === "string" ? config.subject : null,
+      body: typeof config?.body === "string" ? config.body : null,
+      layout: config
+        ? config.layout === "none"
+          ? ("none" as const)
+          : ("default" as const)
+        : null,
+      previewText:
+        typeof config?.previewText === "string" ? config.previewText : null,
+      fromName: config ? (row.channels?.email?.fromName ?? null) : null,
+      replyTo: config ? (row.channels?.email?.replyTo ?? null) : null,
+    };
+  }
+
+  async getCampaign(db: dbClient, environmentId: number, id: string) {
+    const row = await this.campaignRow(db, environmentId, id);
+    return {
+      ...(await this.broadcastDetail(db, row.broadcast)),
+      ...this.campaignFields(row),
+    };
+  }
+
+  private campaignContent(input: CreateBroadcastDto) {
+    return {
+      name: input.name,
+      audience: input.audience as Record<string, unknown>,
+      sendOverMs: input.sendOverHours
+        ? Math.round(input.sendOverHours * HOUR_MS)
+        : null,
+      email: {
+        subject: input.subject,
+        body: input.body,
+        layout: input.layout ?? "default",
+        previewText: input.previewText,
+      },
+      fromName: input.fromName,
+      replyTo: input.replyTo,
+    };
+  }
+
+  private async recipients(
+    db: dbClient,
+    environmentId: number,
+    audience: AudienceCondition,
+    allowOverPlan = false,
+  ) {
+    const ids = await resolveAudienceSubscriberIds(db, environmentId, audience);
+    await this.billing.checkBroadcast(
+      db,
+      environmentId,
+      ids.length,
+      allowOverPlan,
+    );
+    return ids;
+  }
+
+  async createCampaign(
+    db: dbClient,
+    environmentId: number,
+    userId: number | null,
+    input: CreateBroadcastDto,
+  ) {
+    const ids = input.send
+      ? await this.recipients(
+          db,
+          environmentId,
+          input.audience,
+          input.allowOverPlan,
+        )
+      : undefined;
+    const row = await workflowBroadcastRepo
+      .createCampaign(
+        db,
+        environmentId,
+        userId,
+        this.campaignContent(input),
+        ids,
+        input.idempotencyKey,
+      )
+      .catch((error: unknown) => {
+        if (input.idempotencyKey && isUniqueViolation(error))
+          throw new ConflictException("Broadcast idempotency key already used");
+        throw error;
+      });
+    if (ids) await this.dispatchCampaign(db, row.id);
+    return this.getCampaign(db, environmentId, row.publicId);
+  }
+
+  async editCampaign(
+    db: dbClient,
+    environmentId: number,
+    id: string,
+    userId: number | null,
+    patch: UpdateBroadcastDto,
+  ) {
+    const row = await this.draft(db, environmentId, id);
+    const merged = { ...this.campaignFields(row), ...patch };
+    if (!merged.subject || !merged.body)
+      throw new BadRequestException("Subject and body are required");
+    const content = this.campaignContent({
+      ...merged,
+      send: false,
+      subject: merged.subject,
+      body: merged.body,
+      layout: merged.layout ?? "default",
+      previewText: merged.previewText ?? undefined,
+      fromName: merged.fromName ?? undefined,
+      replyTo: merged.replyTo ?? undefined,
+      sendOverHours: patch.sendOverHours,
+    });
+    if (patch.sendOverHours === undefined)
+      content.sendOverMs = row.broadcast.sendOverMs;
+    if (
+      !(await workflowBroadcastRepo.editDraft(
+        db,
+        row.broadcast,
+        content,
+        userId,
+      ))
+    )
+      throw new ConflictException("Draft changed. Reload before editing.");
+    return this.getCampaign(db, environmentId, id);
+  }
+
+  async previewCampaign(db: dbClient, environmentId: number, id: string) {
+    const { broadcast } = await this.draft(db, environmentId, id);
+    const ids = await resolveAudienceSubscriberIds(
+      db,
+      environmentId,
+      broadcast.audienceQuery as AudienceCondition,
+    );
+    return { matchedCount: ids.length };
+  }
+
+  async sendCampaign(
+    db: dbClient,
+    environmentId: number,
+    id: string,
+    allowOverPlan = false,
+  ) {
+    const { broadcast } = await this.draft(db, environmentId, id);
+    const ids = await this.recipients(
+      db,
+      environmentId,
+      broadcast.audienceQuery as AudienceCondition,
+      allowOverPlan,
+    );
+    if (!(await workflowBroadcastRepo.sendDraft(db, broadcast, ids)))
+      throw new ConflictException("Draft changed. Reload before sending.");
+    await this.dispatchCampaign(db, broadcast.id);
+    return this.getCampaign(db, environmentId, id);
+  }
+
+  async dispatchCampaign(db: dbClient, id: number) {
+    try {
+      await this.enqueueDispatch(id, `broadcast-dispatch-${id}`);
+      await workflowBroadcastRepo.recordEnqueued(db, id);
+    } catch {
+      Logger.warn(
+        `Broadcast ${id} awaits dispatch recovery`,
+        WorkflowService.name,
+      );
+    }
+  }
+
+  async deleteCampaign(
+    db: dbClient,
+    environmentId: number,
+    id: string,
+    userId: number | null,
+  ) {
+    const { broadcast } = await this.campaignRow(db, environmentId, id);
+    if (!(await workflowBroadcastRepo.deleteCampaign(db, broadcast, userId)))
+      throw new ConflictException(
+        "Broadcast has changed or is still active. Cancel outstanding delivery before deleting.",
+      );
+  }
+
   private async requireBroadcast(
     db: dbClient,
     environmentId: number,
-    workflowPublicId: string,
     broadcastPublicId: string,
   ) {
-    const workflow = await workflowRepo.getWorkflowByPublicId(
+    const row = await workflowBroadcastRepo.getEnvironmentBroadcastByPublicId(
       db,
       environmentId,
-      workflowPublicId,
-    );
-    if (!workflow) throw new NotFoundException("Workflow not found");
-
-    const broadcast = await workflowBroadcastRepo.getBroadcastByPublicId(
-      db,
-      workflow.id,
       broadcastPublicId,
     );
-    if (!broadcast) throw new NotFoundException("Broadcast not found");
-    return broadcast;
+    if (!row) throw new NotFoundException("Broadcast not found");
+    return row;
   }
 
   private async isBroadcastFinished(
     db: dbClient,
-    broadcast: { id: number; matchedCount: number | null },
+    broadcast: {
+      id: number;
+      matchedCount: number | null;
+      setupFailedCount?: number;
+    },
   ) {
     if (broadcast.matchedCount === null) return false;
     const [counts, runCount] = await Promise.all([
       workflowBroadcastRepo.getBroadcastStepCounts(db, broadcast.id),
       workflowBroadcastRepo.countRunsForBroadcast(db, broadcast.id),
     ]);
-    return runCount >= broadcast.matchedCount && counts.pending === 0;
+    return (
+      runCount + (broadcast.setupFailedCount ?? 0) >= broadcast.matchedCount &&
+      counts.pending === 0
+    );
   }
 
   private async assertBroadcastNotFinished(
     db: dbClient,
-    broadcast: { id: number; matchedCount: number | null },
+    broadcast: {
+      id: number;
+      matchedCount: number | null;
+      setupFailedCount?: number;
+    },
   ) {
     if (await this.isBroadcastFinished(db, broadcast)) {
       throw new ConflictException("Broadcast has already finished sending");
@@ -288,13 +499,11 @@ export class WorkflowService {
   async pauseBroadcast(
     db: dbClient,
     environmentId: number,
-    workflowPublicId: string,
     broadcastPublicId: string,
   ) {
     const broadcast = await this.requireBroadcast(
       db,
       environmentId,
-      workflowPublicId,
       broadcastPublicId,
     );
     await this.assertBroadcastNotFinished(db, broadcast);
@@ -313,15 +522,21 @@ export class WorkflowService {
   async resumeBroadcast(
     db: dbClient,
     environmentId: number,
-    workflowPublicId: string,
     broadcastPublicId: string,
   ) {
     const broadcast = await this.requireBroadcast(
       db,
       environmentId,
-      workflowPublicId,
       broadcastPublicId,
     );
+    // An API retry while rescheduling is outstanding must not shift timestamps twice.
+    if (
+      broadcast.resumeToken &&
+      (broadcast.status === "pending" || broadcast.status === "queued")
+    ) {
+      await this.queueResume(broadcast.id, broadcast.resumeToken);
+      return this.toBroadcastSummary(broadcast);
+    }
     const updated = await workflowBroadcastRepo.resumeBroadcast(
       db,
       broadcast.id,
@@ -332,28 +547,49 @@ export class WorkflowService {
       );
     }
 
-    for (const delay of [0, RESUME_SECOND_PASS_DELAY_MS]) {
-      await this.broadcastResumeQueue.add(
-        BROADCAST_RESUME_JOB_NAME,
-        { broadcastId: broadcast.id } satisfies BroadcastResumeJobData,
-        {
-          delay,
-          attempts: 3,
-          backoff: { type: "exponential", delay: 60_000 },
-          removeOnComplete: true,
-          removeOnFail: 1000,
-        },
-      );
-    }
-
+    if (updated.resumeToken)
+      await this.queueResume(updated.id, updated.resumeToken);
     return this.toBroadcastSummary(updated);
   }
 
-  private async enqueueDispatch(broadcastId: number) {
+  async queueResume(id: number, resumeToken: string) {
+    try {
+      await this.broadcastResumeQueue.add(
+        BROADCAST_RESUME_JOB_NAME,
+        { broadcastId: id, resumeToken } satisfies BroadcastResumeJobData,
+        {
+          jobId: `broadcast-resume-${id}-${resumeToken}`,
+          attempts: 3,
+          backoff: { type: "exponential", delay: 60_000 },
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
+      );
+    } catch {
+      Logger.warn(
+        `Broadcast ${id} awaits resume recovery`,
+        WorkflowService.name,
+      );
+    }
+  }
+
+  async recoverDispatch(db: dbClient, id: number) {
+    const state = await this.broadcastDispatchQueue.getJobState(
+      `broadcast-dispatch-${id}`,
+    );
+    if (state === "failed") {
+      await workflowBroadcastRepo.markBroadcastFailed(db, id);
+    } else if (state === "unknown") {
+      await this.dispatchCampaign(db, id);
+    }
+  }
+
+  private async enqueueDispatch(broadcastId: number, jobId?: string) {
     await this.broadcastDispatchQueue.add(
       BROADCAST_DISPATCH_JOB_NAME,
       { broadcastId } satisfies BroadcastDispatchJobData,
       {
+        jobId,
         attempts: 3,
         backoff: { type: "exponential", delay: 60_000 },
         removeOnComplete: true,
@@ -362,39 +598,14 @@ export class WorkflowService {
     );
   }
 
-  async redispatchBroadcast(
-    db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-    broadcastPublicId: string,
-  ) {
-    const broadcast = await this.requireBroadcast(
-      db,
-      environmentId,
-      workflowPublicId,
-      broadcastPublicId,
-    );
-    if (broadcast.status !== "queued") {
-      throw new ConflictException(
-        `Broadcast can't be re-dispatched while ${broadcast.status}`,
-      );
-    }
-
-    await this.enqueueDispatch(broadcast.id);
-
-    return this.toBroadcastSummary(broadcast);
-  }
-
   async cancelBroadcast(
     db: dbClient,
     environmentId: number,
-    workflowPublicId: string,
     broadcastPublicId: string,
   ) {
     const broadcast = await this.requireBroadcast(
       db,
       environmentId,
-      workflowPublicId,
       broadcastPublicId,
     );
     await this.assertBroadcastNotFinished(db, broadcast);
@@ -409,11 +620,6 @@ export class WorkflowService {
         `Broadcast can't be cancelled while ${broadcast.status}`,
       );
     }
-    await workflowBroadcastRepo.cancelPendingStepsForBroadcast(
-      db,
-      broadcast.id,
-      "Broadcast cancelled",
-    );
     return this.toBroadcastSummary(updated);
   }
 
@@ -913,11 +1119,20 @@ export class WorkflowService {
         status: run.status,
         triggeredAt: run.triggeredAt.toISOString(),
         completedAt: run.completedAt?.toISOString() ?? null,
-        workflow: {
-          publicId: run.workflow.publicId,
-          key: run.workflow.key,
-          name: run.workflow.name,
-        },
+        ...(run.broadcast
+          ? {
+              broadcast: {
+                publicId: run.broadcast.publicId,
+                name: run.workflow.name,
+              },
+            }
+          : {
+              workflow: {
+                publicId: run.workflow.publicId,
+                key: run.workflow.key,
+                name: run.workflow.name,
+              },
+            }),
         subscriber: {
           publicId: run.subscriber.publicId,
           email: run.subscriber.email,
@@ -967,94 +1182,10 @@ export class WorkflowService {
     );
   }
 
-  private async getWorkflowReadyForBroadcast(
-    db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-  ) {
-    const workflow = await workflowRepo.getWorkflowByPublicId(
-      db,
-      environmentId,
-      workflowPublicId,
-    );
-    if (!workflow) throw new NotFoundException("Workflow not found");
-    if (workflow.status === "paused") {
-      throw new BadRequestException("Workflow is paused");
-    }
-
-    const steps = await workflowRepo.listStepsForWorkflow(db, workflow.id);
-    if (steps.length === 0) {
-      throw new BadRequestException("Workflow has no steps");
-    }
-
-    return workflow;
-  }
-
-  async previewBroadcast(
-    db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-    audience: AudienceCondition,
-  ) {
-    await this.getWorkflowReadyForBroadcast(
-      db,
-      environmentId,
-      workflowPublicId,
-    );
-
-    const subscriberIds = await resolveAudienceSubscriberIds(
-      db,
-      environmentId,
-      audience,
-    );
-
-    return { matchedCount: subscriberIds.length };
-  }
-
-  async triggerBroadcast(
-    db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-    audience: AudienceCondition,
-    triggeredBy: number | null,
-    opts: { sendOverHours?: number; allowOverPlan?: boolean } = {},
-  ) {
-    const workflow = await this.getWorkflowReadyForBroadcast(
-      db,
-      environmentId,
-      workflowPublicId,
-    );
-    if (this.billing.isEnabled()) {
-      const audienceSize = (
-        await resolveAudienceSubscriberIds(db, environmentId, audience)
-      ).length;
-      await this.billing.checkBroadcast(
-        db,
-        environmentId,
-        audienceSize,
-        opts.allowOverPlan ?? false,
-      );
-    }
-
-    const broadcast = await workflowBroadcastRepo.createBroadcast(db, {
-      workflowId: workflow.id,
-      environmentId,
-      audienceQuery: audience as Record<string, unknown>,
-      sendOverMs: opts.sendOverHours
-        ? Math.round(opts.sendOverHours * HOUR_MS)
-        : null,
-      createdBy: triggeredBy,
-    });
-
-    await this.enqueueDispatch(broadcast.id);
-
-    return { broadcastId: broadcast.publicId, status: broadcast.status };
-  }
-
   async listEnvironmentBroadcasts(
     db: dbClient,
     environmentId: number,
-    opts: { limit: number; offset: number; q?: string; workflowId?: string },
+    opts: { limit: number; offset: number; q?: string },
   ) {
     const rows = await workflowBroadcastRepo.listEnvironmentBroadcasts(
       db,
@@ -1062,68 +1193,26 @@ export class WorkflowService {
       opts,
     );
     return {
-      broadcasts: await Promise.all(
-        rows.map(async ({ broadcast, workflowName }) => ({
-          ...(await this.withCompletedStatus(db, broadcast)),
-          workflowName,
-        })),
-      ),
+      broadcasts: rows.map(({ broadcast, workflowName, completed }) => ({
+        ...this.toBroadcastSummary(broadcast),
+        name: workflowName,
+        ...(completed ? { status: "completed" as const } : {}),
+      })),
       limit: opts.limit,
       offset: opts.offset,
     };
   }
 
-  async listBroadcasts(
+  private async broadcastDetail(
     db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-    opts: { limit: number; offset: number },
+    broadcast: NonNullable<
+      Awaited<
+        ReturnType<
+          typeof workflowBroadcastRepo.getEnvironmentBroadcastByPublicId
+        >
+      >
+    >,
   ) {
-    const workflow = await workflowRepo.getWorkflowByPublicId(
-      db,
-      environmentId,
-      workflowPublicId,
-    );
-    if (!workflow) throw new NotFoundException("Workflow not found");
-
-    const rows = await workflowBroadcastRepo.listBroadcastsForWorkflow(
-      db,
-      workflow.id,
-      opts,
-    );
-
-    return {
-      broadcasts: await Promise.all(
-        rows.map((b) => this.withCompletedStatus(db, b)),
-      ),
-      limit: opts.limit,
-      offset: opts.offset,
-    };
-  }
-
-  async getBroadcast(
-    db: dbClient,
-    environmentId: number,
-    workflowPublicId: string,
-    broadcastPublicId: string,
-  ) {
-    const broadcast = await this.requireBroadcast(
-      db,
-      environmentId,
-      workflowPublicId,
-      broadcastPublicId,
-    );
-
-    return this.broadcastDetail(db, broadcast);
-  }
-
-  async getEnvironmentBroadcast(db: dbClient, environmentId: number, publicId: string) {
-    const broadcast = await workflowBroadcastRepo.getEnvironmentBroadcastByPublicId(db, environmentId, publicId);
-    if (!broadcast) throw new NotFoundException("Broadcast not found");
-    return this.broadcastDetail(db, broadcast);
-  }
-
-  private async broadcastDetail(db: dbClient, broadcast: NonNullable<Awaited<ReturnType<typeof workflowBroadcastRepo.getBroadcastByPublicId>>>) {
     const [counts, bounceBreakdown] = await Promise.all([
       workflowBroadcastRepo.getBroadcastStepCounts(db, broadcast.id),
       workflowBroadcastRepo.getBroadcastBounceBreakdown(db, broadcast.id),
@@ -1132,13 +1221,16 @@ export class WorkflowService {
     return {
       ...(await this.withCompletedStatus(db, broadcast)),
       sentCount: counts.sent,
-      failedCount: counts.failed,
+      failedCount: counts.failed + (broadcast.setupFailedCount ?? 0),
       skippedCount: counts.skipped,
       pendingCount: counts.pending,
       bouncedCount: counts.bounced,
       hardBounceCount: bounceBreakdown.hard,
       softBounceCount: bounceBreakdown.soft,
-      successRate: this.successRate(counts.sent, counts.failed),
+      successRate: this.successRate(
+        counts.sent,
+        counts.failed + (broadcast.setupFailedCount ?? 0),
+      ),
     };
   }
 
