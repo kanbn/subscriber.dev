@@ -35,7 +35,7 @@ You describe a workflow as JSON:
 | --- | --- |
 | `key` | Stable identifier you trigger the workflow by, such as `welcome`. Unique within the environment. |
 | `name`, `description` | For you and your agent. |
-| `type` | `automation` (triggered per subscriber, the default) or `broadcast` (sent to everyone). This only organises your workflows; either type can be used either way. |
+| `type` | Optional. Defaults to `automation`. |
 | `steps` | 1 to 50 email or webhook steps. |
 | `triggers`, `exitConditions` | Events from connected integrations that start or stop the workflow. See [Stripe triggers](/integrations/stripe). |
 
@@ -166,4 +166,4 @@ Identify the subscriber by `email`, `externalId` or `publicId`. If no one matche
 
 If the workflow is paused, the trigger returns `{"triggered": false, "reason": "workflow_paused"}` and nothing sends.
 
-To start workflows automatically from events in your other tools, see [Stripe triggers](/integrations/stripe). To send a workflow to everyone at once, see [Broadcasts](/broadcasts).
+To start workflows automatically from events in your other tools, see [Stripe triggers](/integrations/stripe). To send a one-off email to an audience, see [Broadcasts](/broadcasts).

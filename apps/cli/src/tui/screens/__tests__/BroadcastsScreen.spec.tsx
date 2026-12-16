@@ -6,7 +6,6 @@ import {
   getBroadcast,
   listBroadcasts,
   pauseBroadcast,
-  redispatchBroadcast,
 } from "@subscriber.dev/api-client/cli";
 
 import { BroadcastsScreen } from "../BroadcastsScreen.js";
@@ -17,7 +16,6 @@ vi.mock("@subscriber.dev/api-client/cli", () => ({
   pauseBroadcast: vi.fn(),
   resumeBroadcast: vi.fn(),
   cancelBroadcast: vi.fn(),
-  redispatchBroadcast: vi.fn(),
 }));
 
 const testBroadcast = {
@@ -56,10 +54,7 @@ describe("BroadcastsScreen", () => {
     listBroadcastsMock([testBroadcast]);
 
     const { lastFrame } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -72,10 +67,7 @@ describe("BroadcastsScreen", () => {
     listBroadcastsMock([]);
 
     const { lastFrame } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -91,10 +83,7 @@ describe("BroadcastsScreen", () => {
     } as never);
 
     const { lastFrame } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="missing"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -117,10 +106,7 @@ describe("BroadcastsScreen detail", () => {
     } as never);
 
     const { lastFrame, stdin } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -133,10 +119,7 @@ describe("BroadcastsScreen detail", () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("sent: 10");
     });
-    expect(getBroadcast).toHaveBeenCalledWith(
-      "test-workflow-1",
-      "test-broadcast-1",
-    );
+    expect(getBroadcast).toHaveBeenCalledWith("test-broadcast-1");
     expect(lastFrame()).toContain("failed: 1");
     expect(lastFrame()).toContain("skipped: 2");
     expect(lastFrame()).toContain("pending: 29");
@@ -153,10 +136,7 @@ describe("BroadcastsScreen detail", () => {
     } as never);
 
     const { lastFrame, stdin } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -187,10 +167,7 @@ describe("BroadcastsScreen detail", () => {
     } as never);
 
     const { lastFrame, stdin } = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
 
     await vi.waitFor(() => {
@@ -213,10 +190,7 @@ describe("BroadcastsScreen detail", () => {
       data: testDetail,
     } as never);
     const screen = render(
-      <BroadcastsScreen
-        environmentId="test-environment-1"
-        workflowId="test-workflow-1"
-      />,
+      <BroadcastsScreen environmentId="test-environment-1" />,
     );
     await vi.waitFor(() => {
       expect(screen.lastFrame()).toContain("queued");
@@ -255,10 +229,7 @@ describe("BroadcastsScreen detail", () => {
       expect(lastFrame()).toContain("Paused.");
     });
     expect(lastFrame()).toContain("status: paused");
-    expect(pauseBroadcast).toHaveBeenCalledWith(
-      "test-workflow-1",
-      "test-broadcast-1",
-    );
+    expect(pauseBroadcast).toHaveBeenCalledWith("test-broadcast-1");
   });
 
   it("explains when an action isn't allowed in the current status", async () => {
@@ -316,36 +287,6 @@ describe("BroadcastsScreen detail", () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("Cancelled.");
     });
-    expect(cancelBroadcast).toHaveBeenCalledWith(
-      "test-workflow-1",
-      "test-broadcast-1",
-    );
-  });
-
-  it("sets up missing subscribers with 's' once confirmed", async () => {
-    vi.mocked(redispatchBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: testBroadcast,
-    } as never);
-    const { lastFrame, stdin } = await openDetail();
-
-    await tick();
-    stdin.write("s");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("hasn't been set up yet?");
-    });
-    await tick();
-    stdin.write("\u001B[A");
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Setting up remaining subscribers.");
-    });
-    expect(redispatchBroadcast).toHaveBeenCalledWith(
-      "test-workflow-1",
-      "test-broadcast-1",
-    );
+    expect(cancelBroadcast).toHaveBeenCalledWith("test-broadcast-1");
   });
 });

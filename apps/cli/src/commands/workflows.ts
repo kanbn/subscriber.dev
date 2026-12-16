@@ -1,12 +1,13 @@
 import type { Command } from "commander";
 
 import type {
+  CreateBroadcastDto,
   CreateWorkflowDto,
-  TriggerBroadcastDto,
   UpdateWorkflowDto,
 } from "@subscriber.dev/api-client/cli";
 import {
   cancelBroadcast,
+  createBroadcast,
   createWorkflow,
   deleteWorkflow,
   getWorkflow,
@@ -15,10 +16,8 @@ import {
   listWorkflowRuns,
   listWorkflows,
   pauseBroadcast,
-  redispatchBroadcast,
   resumeBroadcast,
   sendTestEmail,
-  triggerBroadcast,
   triggerWorkflow,
   updateWorkflow,
 } from "@subscriber.dev/api-client/cli";
@@ -42,10 +41,6 @@ export function registerWorkflowsCommand(program: Command): void {
       "--environment <environmentId>",
       "environment public ID (defaults to the current environment)",
     )
-    .option(
-      "--type <type>",
-      'filter by workflow type: "automation" or "broadcast"',
-    )
     .option("--limit <limit>", "max results (1-100)")
     .option("--offset <offset>", "pagination offset")
     .option("--json", "output as JSON")
@@ -53,7 +48,6 @@ export function registerWorkflowsCommand(program: Command): void {
       run(
         async (opts: {
           environment?: string;
-          type?: "automation" | "broadcast";
           limit?: string;
           offset?: string;
           json?: boolean;
@@ -61,7 +55,6 @@ export function registerWorkflowsCommand(program: Command): void {
           ensureLoggedIn();
           requireEnvironmentId(opts);
           const response = await listWorkflows({
-            type: opts.type,
             limit: opts.limit ? Number(opts.limit) : undefined,
             offset: opts.offset ? Number(opts.offset) : undefined,
           });
@@ -285,7 +278,7 @@ export function registerWorkflowsCommand(program: Command): void {
   workflows
     .command("create")
     .description(
-      'Create a workflow from a JSON file: {"key", "name", "description"?, "type"?: "automation"|"broadcast", "steps": [...]}',
+      'Create a workflow from a JSON file: {"key", "name", "description"?, "type"?: "automation", "steps": [...]}',
     )
     .requiredOption(
       "--file <path>",
@@ -463,85 +456,37 @@ export function registerWorkflowsCommand(program: Command): void {
       ),
     );
 
-  workflows
-    .command("broadcast <workflowId>")
+  const broadcasts = program
+    .command("broadcasts")
+    .description("Manage broadcasts");
+  broadcasts
+    .command("create")
     .description(
-      'Trigger a broadcast: fan this workflow out to every subscriber matching an audience filter, e.g. {"type":"optedIn"}',
+      "Create a draft from JSON, or include send: true to send immediately",
     )
-    .requiredOption(
-      "--audience <path>",
-      'path to a JSON file with the audience filter (use "-" for stdin)',
-    )
-    .option(
-      "--send-over-hours <hours>",
-      "spread sends evenly over this many hours (max 168) instead of sending immediately",
-    )
-    .option(
-      "--allow-over-plan",
-      "subscriber.dev cloud: send even if it reaches more subscribers than your plan includes (moves you up a plan after 3 days)",
-    )
-    .option(
-      "--environment <environmentId>",
-      "environment public ID (defaults to the current environment)",
-    )
-    .option("--json", "output as JSON")
+    .requiredOption("--file <path>")
+    .option("--environment <environmentId>")
+    .option("--json")
     .action(
       run(
-        async (
-          workflowId: string,
-          opts: {
-            audience: string;
-            sendOverHours?: string;
-            allowOverPlan?: boolean;
-            environment?: string;
-            json?: boolean;
-          },
-        ) => {
+        async (opts: {
+          file: string;
+          environment?: string;
+          json?: boolean;
+        }) => {
           ensureLoggedIn();
           requireEnvironmentId(opts);
-
-          const sendOverHours =
-            opts.sendOverHours === undefined
-              ? undefined
-              : Number(opts.sendOverHours);
-          if (
-            sendOverHours !== undefined &&
-            !(sendOverHours > 0 && sendOverHours <= 168)
-          ) {
-            console.error("--send-over-hours must be between 0 and 168.");
-            process.exitCode = 1;
-            return;
-          }
-
-          const result = readJsonFile(opts.audience);
+          const result = readJsonFile(opts.file);
           if (!result.ok) {
             console.error(result.message);
             process.exitCode = 1;
             return;
           }
-
-          const response = await triggerBroadcast(workflowId, {
-            audience: result.data,
-            sendOverHours,
-            allowOverPlan: opts.allowOverPlan,
-          } as TriggerBroadcastDto);
-          if (response.status === 400) {
-            console.error("Workflow is paused or has no steps.");
-            process.exitCode = 1;
-            return;
-          }
-          if (response.status === 404) {
-            console.error("Workflow not found.");
-            process.exitCode = 1;
-            return;
-          }
-          if ((response.status as number) === 409) {
-            const message = (response.data as { message?: unknown }).message;
-            console.error(
-              typeof message === "string"
-                ? message.replace("allowOverPlan: true", "--allow-over-plan")
-                : "This broadcast is over your plan.",
-            );
+          const response = await createBroadcast(
+            result.data as CreateBroadcastDto,
+          );
+          if (response.status !== 201) {
+            console.error(response.data ?? "Could not create broadcast.");
             process.exitCode = 1;
             return;
           }
@@ -549,10 +494,9 @@ export function registerWorkflowsCommand(program: Command): void {
         },
       ),
     );
-
-  workflows
-    .command("broadcasts <workflowId>")
-    .description("List broadcasts triggered for a workflow")
+  broadcasts
+    .command("list")
+    .description("List broadcasts in the current environment")
     .option(
       "--environment <environmentId>",
       "environment public ID (defaults to the current environment)",
@@ -562,33 +506,26 @@ export function registerWorkflowsCommand(program: Command): void {
     .option("--json", "output as JSON")
     .action(
       run(
-        async (
-          workflowId: string,
-          opts: {
-            environment?: string;
-            limit?: string;
-            offset?: string;
-            json?: boolean;
-          },
-        ) => {
+        async (opts: {
+          environment?: string;
+          limit?: string;
+          offset?: string;
+          json?: boolean;
+        }) => {
           ensureLoggedIn();
           requireEnvironmentId(opts);
-          const response = await listBroadcasts(workflowId, {
+          const response = await listBroadcasts({
             limit: opts.limit ? Number(opts.limit) : undefined,
             offset: opts.offset ? Number(opts.offset) : undefined,
           });
-          if (response.status === 404) {
-            console.error("Workflow not found.");
-            process.exitCode = 1;
-            return;
-          }
+
           printResult(response.data.broadcasts, opts);
         },
       ),
     );
 
-  workflows
-    .command("broadcast-pause <workflowId> <broadcastId>")
+  broadcasts
+    .command("pause <broadcastId>")
     .description("Pause a broadcast: hold every send that hasn't gone out yet")
     .option(
       "--environment <environmentId>",
@@ -598,18 +535,18 @@ export function registerWorkflowsCommand(program: Command): void {
     .action(
       run(
         async (
-          workflowId: string,
           broadcastId: string,
           opts: { environment?: string; json?: boolean },
         ) => {
           ensureLoggedIn();
           requireEnvironmentId(opts);
-          const response = await pauseBroadcast(workflowId, broadcastId);
+          const response = await pauseBroadcast(broadcastId);
           if (response.status === 404) {
-            console.error("Workflow or broadcast not found.");
+            console.error("Broadcast not found.");
             process.exitCode = 1;
             return;
           }
+
           if (response.status === 409) {
             console.error(`Can't pause this broadcast in its current status.`);
             process.exitCode = 1;
@@ -624,8 +561,8 @@ export function registerWorkflowsCommand(program: Command): void {
       ),
     );
 
-  workflows
-    .command("broadcast-resume <workflowId> <broadcastId>")
+  broadcasts
+    .command("resume <broadcastId>")
     .description("Resume a paused broadcast")
     .option(
       "--environment <environmentId>",
@@ -635,18 +572,18 @@ export function registerWorkflowsCommand(program: Command): void {
     .action(
       run(
         async (
-          workflowId: string,
           broadcastId: string,
           opts: { environment?: string; json?: boolean },
         ) => {
           ensureLoggedIn();
           requireEnvironmentId(opts);
-          const response = await resumeBroadcast(workflowId, broadcastId);
+          const response = await resumeBroadcast(broadcastId);
           if (response.status === 404) {
-            console.error("Workflow or broadcast not found.");
+            console.error("Broadcast not found.");
             process.exitCode = 1;
             return;
           }
+
           if (response.status === 409) {
             console.error(`Can't resume this broadcast in its current status.`);
             process.exitCode = 1;
@@ -661,8 +598,8 @@ export function registerWorkflowsCommand(program: Command): void {
       ),
     );
 
-  workflows
-    .command("broadcast-cancel <workflowId> <broadcastId>")
+  broadcasts
+    .command("cancel <broadcastId>")
     .description(
       "Cancel a broadcast: stop every send that hasn't gone out yet (cannot be undone)",
     )
@@ -674,18 +611,18 @@ export function registerWorkflowsCommand(program: Command): void {
     .action(
       run(
         async (
-          workflowId: string,
           broadcastId: string,
           opts: { environment?: string; json?: boolean },
         ) => {
           ensureLoggedIn();
           requireEnvironmentId(opts);
-          const response = await cancelBroadcast(workflowId, broadcastId);
+          const response = await cancelBroadcast(broadcastId);
           if (response.status === 404) {
-            console.error("Workflow or broadcast not found.");
+            console.error("Broadcast not found.");
             process.exitCode = 1;
             return;
           }
+
           if (response.status === 409) {
             console.error(`Can't cancel this broadcast in its current status.`);
             process.exitCode = 1;
@@ -695,47 +632,6 @@ export function registerWorkflowsCommand(program: Command): void {
             printResult(response.data, opts);
           } else {
             console.log(`Cancelled broadcast ${broadcastId}.`);
-          }
-        },
-      ),
-    );
-
-  workflows
-    .command("broadcast-redispatch <workflowId> <broadcastId>")
-    .description(
-      "Set up every matching subscriber who hasn't been set up yet (e.g. after setup failed), over a fresh send window; anyone already set up is skipped",
-    )
-    .option(
-      "--environment <environmentId>",
-      "environment public ID (defaults to the current environment)",
-    )
-    .option("--json", "output as JSON")
-    .action(
-      run(
-        async (
-          workflowId: string,
-          broadcastId: string,
-          opts: { environment?: string; json?: boolean },
-        ) => {
-          ensureLoggedIn();
-          requireEnvironmentId(opts);
-          const response = await redispatchBroadcast(workflowId, broadcastId);
-          if (response.status === 404) {
-            console.error("Workflow or broadcast not found.");
-            process.exitCode = 1;
-            return;
-          }
-          if (response.status === 409) {
-            console.error(
-              `Can't re-dispatch this broadcast in its current status.`,
-            );
-            process.exitCode = 1;
-            return;
-          }
-          if (opts.json) {
-            printResult(response.data, opts);
-          } else {
-            console.log(`Re-dispatched broadcast ${broadcastId}.`);
           }
         },
       ),

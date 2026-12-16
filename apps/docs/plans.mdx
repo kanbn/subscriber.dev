@@ -40,7 +40,7 @@ Opted-out and deleted subscribers don't count, unless you emailed them earlier i
 
 **On a paid plan**, nothing stops straight away. You can grow up to the next plan's limit, and after 3 days over, you're moved up to the next plan automatically and charged the difference. If you drop back under within 3 days, nothing changes. Past the next plan's limit, your newest subscribers aren't emailed until you upgrade.
 
-**Broadcasts** check first. If a broadcast would take you over your plan, it asks you to confirm with `--allow-over-plan` (or `allowOverPlan: true` in the API). A broadcast that would go past the next plan's limit is refused until you upgrade.
+**Broadcasts** check first. If a broadcast would take you over your plan, it asks you to confirm with `"allowOverPlan": true` in the send request or immediate-send JSON file. A broadcast that would go past the next plan's limit is refused until you upgrade.
 
 At renewal, you move to the paid plan that fits your opted-in subscribers, so if your list shrinks, so does your bill. You stay on at least Starter until you cancel.
 

@@ -6,7 +6,7 @@ import {
   WorkerHost,
 } from "@nestjs/bullmq";
 import { Injectable, Logger } from "@nestjs/common";
-import { Queue } from "bullmq";
+import { DelayedError, Queue } from "bullmq";
 
 import { createDrizzleClient } from "@subscriber.dev/db/client";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
@@ -45,19 +45,66 @@ export class BroadcastDispatchProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<BroadcastDispatchJobData>): Promise<void> {
+  async process(
+    job: Job<BroadcastDispatchJobData>,
+    token?: string,
+  ): Promise<void> {
+    if (!job.data.recordFailureOnly) {
+      try {
+        return await this.dispatch(job);
+      } catch (error) {
+        if (job.attemptsMade + 1 < (job.opts.attempts ?? 1)) throw error;
+        this.logger.error("Broadcast dispatch exhausted retries", error);
+      }
+    }
+    // Persist the terminal state before acknowledging the job. A database
+    // outage must not cause another fan-out after the last dispatch attempt.
+    try {
+      await workflowBroadcastRepo.markBroadcastFailed(
+        createDrizzleClient(),
+        job.data.broadcastId,
+      );
+    } catch (error) {
+      this.logger.error(
+        "Deferring broadcast dispatch failure recording",
+        error,
+      );
+      if (!job.data.recordFailureOnly)
+        await job.updateData({ ...job.data, recordFailureOnly: true });
+      await job.moveToDelayed(Date.now() + 60_000, token);
+      throw new DelayedError();
+    }
+  }
+  private async dispatch(job: Job<BroadcastDispatchJobData>): Promise<void> {
     const db = createDrizzleClient();
     const broadcast = await workflowBroadcastRepo.getBroadcastById(
       db,
       job.data.broadcastId,
     );
-    if (!broadcast || broadcast.status === "cancelled") return;
+    if (
+      !broadcast ||
+      broadcast.matchedCount != null ||
+      broadcast.status === "cancelled" ||
+      broadcast.status === "failed" ||
+      broadcast.status === "draft"
+    )
+      return;
 
-    const subscriberIds = await resolveAudienceSubscriberIds(
+    const frozen = await workflowBroadcastRepo.getDispatchAudience(
       db,
-      broadcast.environmentId,
-      broadcast.audienceQuery as AudienceCondition,
+      broadcast.id,
     );
+    // Only historical workflow sends predate snapshots. Never expand a new
+    // broadcast to a different audience if its snapshot is unavailable.
+    if (frozen === undefined && broadcast.revision > 0)
+      throw new Error("Missing broadcast recipient snapshot");
+    const subscriberIds =
+      frozen ??
+      (await resolveAudienceSubscriberIds(
+        db,
+        broadcast.environmentId,
+        broadcast.audienceQuery as AudienceCondition,
+      ));
 
     const total = subscriberIds.length;
     for (let i = 0; i < total; i += SETUP_JOB_CHUNK_SIZE) {
@@ -99,7 +146,7 @@ export class BroadcastDispatchProcessor extends WorkerHost {
       `Broadcast dispatch job ${job.id} failed: ${error.message}`,
     );
 
-    if ((job.attemptsMade ?? 0) >= (job.opts.attempts ?? 1)) {
+    if (job.attemptsMade >= (job.opts.attempts ?? 1)) {
       try {
         const db = createDrizzleClient();
         await workflowBroadcastRepo.markBroadcastFailed(

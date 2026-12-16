@@ -1,3 +1,4 @@
+import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
@@ -14,6 +15,7 @@ vi.mock("@subscriber.dev/db/client", () => ({
 
 vi.mock("@subscriber.dev/db/repository/workflowBroadcast.repo", () => ({
   getBroadcastById: vi.fn(),
+  getDispatchAudience: vi.fn(),
   markBroadcastDispatched: vi.fn(),
   markBroadcastFailed: vi.fn(),
 }));
@@ -50,6 +52,42 @@ describe("process", () => {
 
     expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
     expect(mockSetupQueue.addBulk).not.toHaveBeenCalled();
+  });
+
+  it("never re-resolves a missing snapshot for a new broadcast", async () => {
+    vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValueOnce({
+      id: 1,
+      revision: 1,
+      status: "pending",
+    } as never);
+    vi.mocked(workflowBroadcastRepo.getDispatchAudience).mockResolvedValueOnce(
+      undefined,
+    );
+    await expect(processor.process(makeJob())).rejects.toThrow(
+      "Missing broadcast recipient snapshot",
+    );
+    expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
+    expect(mockSetupQueue.addBulk).not.toHaveBeenCalled();
+  });
+
+  it("uses the frozen recipients on every dispatch attempt", async () => {
+    vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValue({
+      id: 1,
+      status: "pending",
+    } as any);
+    vi.mocked(workflowBroadcastRepo.getDispatchAudience).mockResolvedValueOnce([
+      4, 9,
+    ]);
+    await processor.process(makeJob());
+    expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
+    expect(mockSetupQueue.addBulk).toHaveBeenCalledWith([
+      expect.objectContaining({
+        data: expect.objectContaining({ subscriberId: 4 }),
+      }),
+      expect.objectContaining({
+        data: expect.objectContaining({ subscriberId: 9 }),
+      }),
+    ]);
   });
 
   it("resolves the audience, bulk-enqueues one deterministic setup job per subscriber, and records progress", async () => {
@@ -192,4 +230,43 @@ describe("onFailed", () => {
 
     expect(workflowBroadcastRepo.markBroadcastFailed).not.toHaveBeenCalled();
   });
+});
+
+it("persists the exhausted outcome after an outage without repeating fan-out", async () => {
+  const job = {
+    ...makeJob(),
+    attemptsMade: 2,
+    updateData: vi.fn(),
+    moveToDelayed: vi.fn(),
+  };
+  vi.mocked(workflowBroadcastRepo.getBroadcastById).mockRejectedValueOnce(
+    new Error("db offline"),
+  );
+  vi.mocked(workflowBroadcastRepo.markBroadcastFailed)
+    .mockRejectedValueOnce(new Error("db still offline"))
+    .mockResolvedValueOnce();
+  await expect(processor.process(job, "lock")).rejects.toBeInstanceOf(
+    DelayedError,
+  );
+  expect(job.updateData).toHaveBeenCalledWith({
+    broadcastId: 1,
+    recordFailureOnly: true,
+  });
+  await processor.process({
+    ...job,
+    data: { broadcastId: 1, recordFailureOnly: true },
+  });
+  expect(workflowBroadcastRepo.getBroadcastById).toHaveBeenCalledTimes(1);
+  expect(workflowBroadcastRepo.markBroadcastFailed).toHaveBeenCalledTimes(2);
+  expect(mockSetupQueue.addBulk).not.toHaveBeenCalled();
+});
+it("ignores stale dispatch jobs after setup has already been queued", async () => {
+  vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValueOnce({
+    id: 1,
+    status: "paused",
+    matchedCount: 0,
+  } as never);
+  await processor.process(makeJob());
+  expect(mockSetupQueue.addBulk).not.toHaveBeenCalled();
+  expect(workflowBroadcastRepo.markBroadcastDispatched).not.toHaveBeenCalled();
 });

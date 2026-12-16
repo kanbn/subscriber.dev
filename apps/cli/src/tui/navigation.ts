@@ -39,7 +39,6 @@ export type Screen =
       kind: "workflows";
       workspace: WorkspaceSummary;
       environment: EnvironmentSummary;
-      workflowType: "automation" | "broadcast";
     }
   | {
       kind: "workflowDetail";
@@ -67,7 +66,6 @@ export type Screen =
   | {
       kind: "broadcasts";
       environment: EnvironmentSummary;
-      workflowId: string;
     }
   | {
       kind: "runHistory";

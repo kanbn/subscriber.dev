@@ -128,13 +128,15 @@ export function App({ version = "dev" }: { version?: string }) {
               });
               return;
             }
-            if (section === "workflows" || section === "broadcastWorkflows") {
+            if (section === "broadcastWorkflows") {
+              push({ kind: "broadcasts", environment: screen.environment });
+              return;
+            }
+            if (section === "workflows") {
               push({
                 kind: "workflows",
                 workspace: screen.workspace,
                 environment: screen.environment,
-                workflowType:
-                  section === "workflows" ? "automation" : "broadcast",
               });
               return;
             }
@@ -171,7 +173,6 @@ export function App({ version = "dev" }: { version?: string }) {
       {screen.kind === "workflows" && (
         <WorkflowsScreen
           environmentId={screen.environment.publicId}
-          workflowType={screen.workflowType}
           onSelect={(workflowId) =>
             push({
               kind: "workflowDetail",
@@ -190,13 +191,6 @@ export function App({ version = "dev" }: { version?: string }) {
           onViewRuns={() =>
             push({
               kind: "workflowRuns",
-              environment: screen.environment,
-              workflowId: screen.workflowId,
-            })
-          }
-          onViewBroadcasts={() =>
-            push({
-              kind: "broadcasts",
               environment: screen.environment,
               workflowId: screen.workflowId,
             })
@@ -259,10 +253,7 @@ export function App({ version = "dev" }: { version?: string }) {
       )}
 
       {screen.kind === "broadcasts" && (
-        <BroadcastsScreen
-          environmentId={screen.environment.publicId}
-          workflowId={screen.workflowId}
-        />
+        <BroadcastsScreen environmentId={screen.environment.publicId} />
       )}
 
       {screen.kind === "runHistory" && (

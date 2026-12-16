@@ -197,6 +197,16 @@ describe("process", () => {
     );
   });
 
+  it("preserves provider acceptance if saving the sent status fails", async () => {
+    vi.mocked(workflowRunRepo.updateRunStepStatus).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    await expect(processor.process(makeJob())).rejects.toMatchObject({
+      providerMessageId: "msg-1",
+    });
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("tracks first_email_sent only for the environment's first send", async () => {
     await processor.process(makeJob());
     expect(track).not.toHaveBeenCalled();
@@ -653,6 +663,18 @@ describe("process", () => {
     );
   });
 
+  it("completes the run after skipping a soft-deleted subscriber", async () => {
+    vi.mocked(subscriberRepo.getSubscriberById).mockResolvedValue({
+      ...mockSubscriber,
+      deletedAt: new Date(),
+    } as never);
+    await processor.process(makeJob());
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
+    );
+  });
   it("marks the run-step skipped when the subscriber no longer exists", async () => {
     vi.mocked(subscriberRepo.getSubscriberById).mockResolvedValue(undefined);
 
@@ -663,6 +685,10 @@ describe("process", () => {
       1,
       "skipped",
       "Subscriber not found",
+    );
+    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
     );
   });
 });

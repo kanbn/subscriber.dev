@@ -73,7 +73,7 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
           <table aria-busy={!runs} className="w-full text-left text-xs">
             <thead className="text-muted-foreground">
               <tr>
-                {["Workflow", "Subscriber", "Status", "Time"].map((title) => (
+                {["Source", "Subscriber", "Status", "Time"].map((title) => (
                   <th
                     key={title}
                     scope="col"
@@ -90,7 +90,11 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
               ) : (
                 runs.slice(0, pageSize).map((run) => (
                   <tr key={run.publicId} className="border-t">
-                    <td className="py-3 pr-3">{run.workflow.name}</td>
+                    <td className="py-3 pr-3">
+                      {run.broadcast
+                        ? `Broadcast · ${run.broadcast.name}`
+                        : run.workflow?.name}
+                    </td>
                     <td className="py-3 pr-3">
                       {run.subscriber.email ||
                         run.subscriber.name ||

@@ -10,7 +10,7 @@ import {
 import {
   useGetAnalytics,
   useGetWorkspaces,
-  useListEnvironmentBroadcasts,
+  useListBroadcasts,
   useListEnvironments,
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
@@ -479,7 +479,7 @@ function BroadcastResults({
 }) {
   const [offset, setOffset] = useState(0);
   const pageSize = 25;
-  const result = useListEnvironmentBroadcasts(
+  const result = useListBroadcasts(
     { limit: pageSize + 1, offset, q: search || undefined },
     {
       request: { headers: { "x-environment-id": environment } },
@@ -533,7 +533,7 @@ function BroadcastResults({
               rows.slice(0, pageSize).map((row) => (
                 <tr key={row.publicId} className="border-t">
                   <td className="py-3 break-words">
-                    {row.workflowName}
+                    {row.name}
                     <div className="text-muted-foreground">
                       <span className="capitalize">{row.status}</span> ·{" "}
                       {row.matchedCount === null

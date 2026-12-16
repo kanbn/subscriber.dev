@@ -1,16 +1,10 @@
 import { Box, Text, useInput } from "ink";
-import SelectInput from "ink-select-input";
 import { useState } from "react";
 
-import type {
-  TriggerBroadcastDto,
-  UpdateWorkflowDto,
-} from "@subscriber.dev/api-client/cli";
+import type { UpdateWorkflowDto } from "@subscriber.dev/api-client/cli";
 import {
   deleteWorkflow,
   getWorkflow,
-  previewBroadcast,
-  triggerBroadcast,
   triggerWorkflow,
   updateWorkflow,
 } from "@subscriber.dev/api-client/cli";
@@ -23,41 +17,22 @@ import TextInput from "../components/TextInput.js";
 import { WorkflowMetaForm } from "../components/WorkflowMetaForm.js";
 import { useAsyncData } from "../useAsyncData.js";
 
-const SEND_WINDOW_OPTIONS: { label: string; value: number | null }[] = [
-  { label: "Send now", value: null },
-  { label: "6 hours", value: 6 },
-  { label: "24 hours", value: 24 },
-  { label: "48 hours", value: 48 },
-];
-
 type DeleteStatus = "idle" | "confirming" | "deleting" | "error";
 type TriggerStatus =
   "idle" | "entering-email" | "triggering" | "success" | "error";
 type MetaMode = "idle" | "editing";
-type BroadcastStatus =
-  | "idle"
-  | "choosing-audience"
-  | "entering-tag"
-  | "previewing"
-  | "choosing-window"
-  | "confirming"
-  | "triggering"
-  | "success"
-  | "error";
 
 export function WorkflowDetailScreen({
   environmentId,
   workflowId,
   onDeleted,
   onViewRuns,
-  onViewBroadcasts,
   onViewTriggers,
 }: {
   environmentId: string;
   workflowId: string;
   onDeleted: () => void;
   onViewRuns: () => void;
-  onViewBroadcasts: () => void;
   onViewTriggers: () => void;
 }) {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -79,31 +54,12 @@ export function WorkflowDetailScreen({
 
   const [metaMode, setMetaMode] = useState<MetaMode>("idle");
 
-  const [broadcastStatus, setBroadcastStatus] =
-    useState<BroadcastStatus>("idle");
-  const [broadcastTag, setBroadcastTag] = useState("");
-  const [broadcastMessage, setBroadcastMessage] = useState("");
-  const [pendingAudience, setPendingAudience] = useState<
-    TriggerBroadcastDto["audience"] | null
-  >(null);
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
-  const [pendingWindowHours, setPendingWindowHours] = useState<number | null>(
-    null,
-  );
-
   const idle =
-    deleteStatus === "idle" &&
-    triggerStatus === "idle" &&
-    metaMode === "idle" &&
-    broadcastStatus === "idle";
+    deleteStatus === "idle" && triggerStatus === "idle" && metaMode === "idle";
 
   useInput((input) => {
     if (triggerStatus === "success" || triggerStatus === "error") {
       setTriggerStatus("idle");
-      return;
-    }
-    if (broadcastStatus === "success" || broadcastStatus === "error") {
-      setBroadcastStatus("idle");
       return;
     }
     if (!idle || !workflow) return;
@@ -116,16 +72,6 @@ export function WorkflowDetailScreen({
       onViewRuns();
     } else if (input === "e" || input === "E") {
       setMetaMode("editing");
-    } else if (
-      (input === "b" || input === "B") &&
-      workflow.type === "broadcast"
-    ) {
-      setBroadcastStatus("choosing-audience");
-    } else if (
-      (input === "h" || input === "H") &&
-      workflow.type === "broadcast"
-    ) {
-      onViewBroadcasts();
     } else if (
       (input === "g" || input === "G") &&
       workflow.type === "automation"
@@ -198,65 +144,9 @@ export function WorkflowDetailScreen({
     }
   };
 
-  const handlePreviewBroadcast = async (
-    audience: TriggerBroadcastDto["audience"],
-  ) => {
-    setPendingAudience(audience);
-    setBroadcastStatus("previewing");
-    try {
-      const response = await previewBroadcast(workflowId, {
-        audience,
-      } as TriggerBroadcastDto);
-      if (response.status === 400) {
-        setBroadcastMessage("Workflow is paused or has no steps.");
-        setBroadcastStatus("error");
-        return;
-      }
-      if (response.status === 404) {
-        setBroadcastMessage("Workflow not found.");
-        setBroadcastStatus("error");
-        return;
-      }
-      setPendingCount(response.data.matchedCount);
-      setBroadcastStatus("choosing-window");
-    } catch (err) {
-      setBroadcastMessage(err instanceof Error ? err.message : String(err));
-      setBroadcastStatus("error");
-    }
-  };
-
-  const handleSubmitBroadcast = async () => {
-    if (!pendingAudience) return;
-
-    setBroadcastStatus("triggering");
-    try {
-      const response = await triggerBroadcast(workflowId, {
-        audience: pendingAudience,
-        sendOverHours: pendingWindowHours ?? undefined,
-      } as TriggerBroadcastDto);
-      if (response.status === 400) {
-        setBroadcastMessage("Workflow is paused or has no steps.");
-        setBroadcastStatus("error");
-        return;
-      }
-      if (response.status === 404) {
-        setBroadcastMessage("Workflow not found.");
-        setBroadcastStatus("error");
-        return;
-      }
-      setBroadcastMessage(`Broadcast queued: ${response.data.broadcastId}`);
-      setBroadcastStatus("success");
-    } catch (err) {
-      setBroadcastMessage(err instanceof Error ? err.message : String(err));
-      setBroadcastStatus("error");
-    }
-  };
-
   return (
     <Box flexDirection="column" flexGrow={1}>
-      <Text bold>
-        {workflow?.type === "broadcast" ? "Broadcast" : "Workflow"}
-      </Text>
+      <Text bold>Workflow</Text>
       <AsyncBoundary state={state}>
         {(loadedWorkflow) => (
           <Box flexDirection="column">
@@ -336,11 +226,7 @@ export function WorkflowDetailScreen({
 
       {triggerStatus === "entering-email" && (
         <Box>
-          <Text>
-            {workflow?.type === "broadcast"
-              ? "Send test to subscriber email: "
-              : "Trigger for subscriber email: "}
-          </Text>
+          <Text>{"Trigger for subscriber email: "}</Text>
           <TextInput
             value={triggerEmail}
             onChange={setTriggerEmail}
@@ -366,97 +252,15 @@ export function WorkflowDetailScreen({
         />
       )}
 
-      {broadcastStatus === "choosing-audience" && (
-        <SelectInput
-          items={[
-            { label: "All opted-in subscribers", value: "all" as const },
-            {
-              label: "Opted-in subscribers with a tag",
-              value: "tag" as const,
-            },
-          ]}
-          onSelect={(item) => {
-            if (item.value === "all") {
-              void handlePreviewBroadcast({ type: "optedIn" });
-            } else {
-              setBroadcastTag("");
-              setBroadcastStatus("entering-tag");
-            }
-          }}
-        />
-      )}
-      {broadcastStatus === "entering-tag" && (
-        <Box>
-          <Text>Tag: </Text>
-          <TextInput
-            value={broadcastTag}
-            onChange={setBroadcastTag}
-            onSubmit={(value) => {
-              const trimmed = value.trim();
-              if (!trimmed) return;
-              void handlePreviewBroadcast({
-                type: "and",
-                clauses: [{ type: "optedIn" }, { type: "tag", tag: trimmed }],
-              });
-            }}
-          />
-        </Box>
-      )}
-      {broadcastStatus === "previewing" && (
-        <Text color="gray">Checking audience size…</Text>
-      )}
-      {broadcastStatus === "choosing-window" && (
-        <Box flexDirection="column">
-          <Text>Send over:</Text>
-          <SelectInput
-            items={SEND_WINDOW_OPTIONS}
-            onSelect={(item) => {
-              setPendingWindowHours(item.value);
-              setBroadcastStatus("confirming");
-            }}
-          />
-        </Box>
-      )}
-      {broadcastStatus === "confirming" && pendingCount !== null && (
-        <ConfirmPrompt
-          message={`Broadcast to ${pendingCount} matched subscriber${pendingCount === 1 ? "" : "s"}${pendingWindowHours ? `, spread over ${pendingWindowHours} hours` : " now"}? You can pause or cancel it from broadcast history.`}
-          confirmLabel="Yes, send"
-          onConfirm={() => void handleSubmitBroadcast()}
-          onCancel={() => {
-            setPendingAudience(null);
-            setPendingCount(null);
-            setPendingWindowHours(null);
-            setBroadcastStatus("idle");
-          }}
-        />
-      )}
-      {broadcastStatus === "triggering" && (
-        <Text color="gray">Triggering broadcast…</Text>
-      )}
-      {broadcastStatus === "success" && (
-        <Text color="green">{broadcastMessage}</Text>
-      )}
-      {broadcastStatus === "error" && (
-        <Text color="red">{broadcastMessage}</Text>
-      )}
-
       <Hints
         text={
           idle
-            ? workflow?.type === "broadcast"
-              ? "d delete · e edit · t send test · b broadcast · r runs · h broadcasts · Esc back · q quit"
-              : "d delete · e edit · t trigger · g triggers · r runs · Esc back · q quit"
+            ? "d delete · e edit · t trigger · g triggers · r runs · Esc back · q quit"
             : triggerStatus === "success" || triggerStatus === "error"
               ? "any key to continue"
               : triggerStatus === "entering-email"
-                ? workflow?.type === "broadcast"
-                  ? "Enter to send test · Esc back"
-                  : "Enter to trigger · Esc back"
-                : broadcastStatus === "success" || broadcastStatus === "error"
-                  ? "any key to continue"
-                  : broadcastStatus === "entering-tag"
-                    ? "Enter to trigger · Esc back"
-                    : "↑↓ navigate · Enter select"
+                ? "Enter to trigger · Esc back"
+                : "↑↓ navigate · Enter select"
         }
       />
     </Box>

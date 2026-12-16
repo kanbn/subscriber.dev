@@ -388,22 +388,43 @@ export type ListEnvironmentBroadcastsResponse = {
         /**
          * completed: every matched subscriber has a run and no sends are pending.
          */
-        status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
+        status: 'draft' | 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
         matchedCount: number | null;
         sendOverHours: number | null;
         createdAt: string;
-        workflowName: string;
+        name: string;
     }>;
     limit: number;
     offset: number;
 };
 
-export type BroadcastDetailResponse = {
+export type CreateBroadcastRequest = {
+    name: string;
+    subject: string;
+    body: string;
+    layout?: 'default' | 'none';
+    previewText?: string;
+    fromName?: string;
+    replyTo?: string;
+    audience: AudienceCondition;
+    sendOverHours?: number | null;
+    /**
+     * Send immediately and permanently lock the content and audience. Omit to create a draft.
+     */
+    send?: boolean;
+    /**
+     * Confirm sending above the current subscriber limit, which may increase your monthly bill.
+     */
+    allowOverPlan?: boolean;
+    idempotencyKey?: string;
+};
+
+export type BroadcastResponse = {
     publicId: string;
     /**
      * completed: every matched subscriber has a run and no sends are pending.
      */
-    status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
+    status: 'draft' | 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
     matchedCount: number | null;
     sendOverHours: number | null;
     createdAt: string;
@@ -415,6 +436,48 @@ export type BroadcastDetailResponse = {
     hardBounceCount: number;
     softBounceCount: number;
     successRate: number | null;
+    name: string;
+    audience: AudienceCondition;
+    subject: string | null;
+    body: string | null;
+    layout: 'default' | 'none' | null;
+    previewText: string | null;
+    fromName: string | null;
+    replyTo: string | null;
+};
+
+export type UpdateBroadcastRequest = {
+    name?: string;
+    subject?: string;
+    body?: string;
+    layout?: 'default' | 'none';
+    previewText?: string | null;
+    fromName?: string | null;
+    replyTo?: string | null;
+    audience?: AudienceCondition;
+    sendOverHours?: number | null;
+};
+
+export type PreviewBroadcastResponse = {
+    matchedCount: number;
+};
+
+export type SendBroadcastRequest = {
+    /**
+     * Confirm sending above the current subscriber limit, which may increase your monthly bill.
+     */
+    allowOverPlan?: boolean;
+};
+
+export type BroadcastSummary = {
+    publicId: string;
+    /**
+     * completed: every matched subscriber has a run and no sends are pending.
+     */
+    status: 'draft' | 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
+    matchedCount: number | null;
+    sendOverHours: number | null;
+    createdAt: string;
 };
 
 export type TriggerWorkflowRequest = {
@@ -454,10 +517,7 @@ export type CreateWorkflowRequest = {
     key: string;
     name: string;
     description?: string;
-    /**
-     * Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.
-     */
-    type?: 'automation' | 'broadcast';
+    type?: 'automation';
     /**
      * Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral.
      */
@@ -723,9 +783,13 @@ export type ListEnvironmentRunsResponse = {
             errorMessage: string | null;
             bounceType: 'hard' | 'soft' | null;
         }>;
-        workflow: {
+        workflow?: {
             publicId: string;
             key: string;
+            name: string;
+        };
+        broadcast?: {
+            publicId: string;
             name: string;
         };
     }>;
@@ -933,53 +997,6 @@ export type ListRunsResponse = {
     }>;
     limit: number;
     offset: number;
-};
-
-export type TriggerBroadcastRequest = {
-    audience: AudienceCondition;
-    /**
-     * Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.
-     */
-    sendOverHours?: number;
-    /**
-     * subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it.
-     */
-    allowOverPlan?: boolean;
-};
-
-export type PreviewBroadcastResponse = {
-    matchedCount: number;
-};
-
-export type TriggerBroadcastResponse = {
-    broadcastId: string;
-    status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled';
-};
-
-export type ListBroadcastsResponse = {
-    broadcasts: Array<{
-        publicId: string;
-        /**
-         * completed: every matched subscriber has a run and no sends are pending.
-         */
-        status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
-        matchedCount: number | null;
-        sendOverHours: number | null;
-        createdAt: string;
-    }>;
-    limit: number;
-    offset: number;
-};
-
-export type BroadcastSummary = {
-    publicId: string;
-    /**
-     * completed: every matched subscriber has a run and no sends are pending.
-     */
-    status: 'pending' | 'queued' | 'failed' | 'paused' | 'cancelled' | 'completed';
-    matchedCount: number | null;
-    sendOverHours: number | null;
-    createdAt: string;
 };
 
 export type EmailContentRequest = {
@@ -1731,13 +1748,9 @@ export type GetBroadcastsData = {
         limit?: number;
         offset?: number;
         /**
-         * Case-insensitive partial workflow name
+         * Case-insensitive partial broadcast name
          */
         q?: string;
-        /**
-         * Workflow public ID
-         */
-        workflowId?: string;
     };
     url: '/broadcasts';
 };
@@ -1760,6 +1773,91 @@ export type GetBroadcastsResponses = {
 };
 
 export type GetBroadcastsResponse = GetBroadcastsResponses[keyof GetBroadcastsResponses];
+
+export type PostBroadcastsData = {
+    body: {
+        name: string;
+        subject: string;
+        body: string;
+        layout?: 'default' | 'none';
+        previewText?: string;
+        fromName?: string;
+        replyTo?: string;
+        audience: AudienceCondition;
+        sendOverHours?: number | null;
+        /**
+         * Send immediately and permanently lock the content and audience. Omit to create a draft.
+         */
+        send?: boolean;
+        /**
+         * Confirm sending above the current subscriber limit, which may increase your monthly bill.
+         */
+        allowOverPlan?: boolean;
+        idempotencyKey?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/broadcasts';
+};
+
+export type PostBroadcastsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Duplicate key or plan limit exceeded
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsError = PostBroadcastsErrors[keyof PostBroadcastsErrors];
+
+export type PostBroadcastsResponses = {
+    201: BroadcastResponse;
+};
+
+export type PostBroadcastsResponse = PostBroadcastsResponses[keyof PostBroadcastsResponses];
+
+export type DeleteBroadcastsByBroadcastIdData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}';
+};
+
+export type DeleteBroadcastsByBroadcastIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Broadcast has outstanding work or has changed
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type DeleteBroadcastsByBroadcastIdError = DeleteBroadcastsByBroadcastIdErrors[keyof DeleteBroadcastsByBroadcastIdErrors];
+
+export type DeleteBroadcastsByBroadcastIdResponses = {
+    204: void;
+};
+
+export type DeleteBroadcastsByBroadcastIdResponse = DeleteBroadcastsByBroadcastIdResponses[keyof DeleteBroadcastsByBroadcastIdResponses];
 
 export type GetBroadcastsByBroadcastIdData = {
     body?: never;
@@ -1788,10 +1886,241 @@ export type GetBroadcastsByBroadcastIdErrors = {
 export type GetBroadcastsByBroadcastIdError = GetBroadcastsByBroadcastIdErrors[keyof GetBroadcastsByBroadcastIdErrors];
 
 export type GetBroadcastsByBroadcastIdResponses = {
-    200: BroadcastDetailResponse;
+    200: BroadcastResponse;
 };
 
 export type GetBroadcastsByBroadcastIdResponse = GetBroadcastsByBroadcastIdResponses[keyof GetBroadcastsByBroadcastIdResponses];
+
+export type PatchBroadcastsByBroadcastIdData = {
+    body: {
+        name?: string;
+        subject?: string;
+        body?: string;
+        layout?: 'default' | 'none';
+        previewText?: string | null;
+        fromName?: string | null;
+        replyTo?: string | null;
+        audience?: AudienceCondition;
+        sendOverHours?: number | null;
+    };
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}';
+};
+
+export type PatchBroadcastsByBroadcastIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Broadcast is locked or has changed
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PatchBroadcastsByBroadcastIdError = PatchBroadcastsByBroadcastIdErrors[keyof PatchBroadcastsByBroadcastIdErrors];
+
+export type PatchBroadcastsByBroadcastIdResponses = {
+    200: BroadcastResponse;
+};
+
+export type PatchBroadcastsByBroadcastIdResponse = PatchBroadcastsByBroadcastIdResponses[keyof PatchBroadcastsByBroadcastIdResponses];
+
+export type PostBroadcastsByBroadcastIdPreviewData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}/preview';
+};
+
+export type PostBroadcastsByBroadcastIdPreviewErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Only drafts can be previewed
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsByBroadcastIdPreviewError = PostBroadcastsByBroadcastIdPreviewErrors[keyof PostBroadcastsByBroadcastIdPreviewErrors];
+
+export type PostBroadcastsByBroadcastIdPreviewResponses = {
+    200: PreviewBroadcastResponse;
+};
+
+export type PostBroadcastsByBroadcastIdPreviewResponse = PostBroadcastsByBroadcastIdPreviewResponses[keyof PostBroadcastsByBroadcastIdPreviewResponses];
+
+export type PostBroadcastsByBroadcastIdSendData = {
+    body: {
+        /**
+         * Confirm sending above the current subscriber limit, which may increase your monthly bill.
+         */
+        allowOverPlan?: boolean;
+    };
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}/send';
+};
+
+export type PostBroadcastsByBroadcastIdSendErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Broadcast is locked or has changed
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsByBroadcastIdSendError = PostBroadcastsByBroadcastIdSendErrors[keyof PostBroadcastsByBroadcastIdSendErrors];
+
+export type PostBroadcastsByBroadcastIdSendResponses = {
+    200: BroadcastResponse;
+};
+
+export type PostBroadcastsByBroadcastIdSendResponse = PostBroadcastsByBroadcastIdSendResponses[keyof PostBroadcastsByBroadcastIdSendResponses];
+
+export type PostBroadcastsByBroadcastIdPauseData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}/pause';
+};
+
+export type PostBroadcastsByBroadcastIdPauseErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Invalid broadcast state
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsByBroadcastIdPauseError = PostBroadcastsByBroadcastIdPauseErrors[keyof PostBroadcastsByBroadcastIdPauseErrors];
+
+export type PostBroadcastsByBroadcastIdPauseResponses = {
+    200: BroadcastSummary;
+};
+
+export type PostBroadcastsByBroadcastIdPauseResponse = PostBroadcastsByBroadcastIdPauseResponses[keyof PostBroadcastsByBroadcastIdPauseResponses];
+
+export type PostBroadcastsByBroadcastIdResumeData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}/resume';
+};
+
+export type PostBroadcastsByBroadcastIdResumeErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Invalid broadcast state
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsByBroadcastIdResumeError = PostBroadcastsByBroadcastIdResumeErrors[keyof PostBroadcastsByBroadcastIdResumeErrors];
+
+export type PostBroadcastsByBroadcastIdResumeResponses = {
+    200: BroadcastSummary;
+};
+
+export type PostBroadcastsByBroadcastIdResumeResponse = PostBroadcastsByBroadcastIdResumeResponses[keyof PostBroadcastsByBroadcastIdResumeResponses];
+
+export type PostBroadcastsByBroadcastIdCancelData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/broadcasts/{broadcastId}/cancel';
+};
+
+export type PostBroadcastsByBroadcastIdCancelErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Broadcast not found
+     */
+    404: ErrorResponse;
+    /**
+     * Invalid broadcast state
+     */
+    409: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsByBroadcastIdCancelError = PostBroadcastsByBroadcastIdCancelErrors[keyof PostBroadcastsByBroadcastIdCancelErrors];
+
+export type PostBroadcastsByBroadcastIdCancelResponses = {
+    200: BroadcastSummary;
+};
+
+export type PostBroadcastsByBroadcastIdCancelResponse = PostBroadcastsByBroadcastIdCancelResponses[keyof PostBroadcastsByBroadcastIdCancelResponses];
 
 export type PostWorkflowsTriggerData = {
     body: {
@@ -1851,7 +2180,7 @@ export type GetWorkflowsData = {
     query?: {
         limit?: number;
         offset?: number;
-        type?: 'automation' | 'broadcast';
+        type?: 'automation';
     };
     url: '/workflows';
 };
@@ -1887,10 +2216,7 @@ export type PostWorkflowsData = {
         key: string;
         name: string;
         description?: string;
-        /**
-         * Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.
-         */
-        type?: 'automation' | 'broadcast';
+        type?: 'automation';
         /**
          * Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral.
          */
@@ -2250,314 +2576,6 @@ export type GetWorkflowsByWorkflowIdRunsResponses = {
 };
 
 export type GetWorkflowsByWorkflowIdRunsResponse = GetWorkflowsByWorkflowIdRunsResponses[keyof GetWorkflowsByWorkflowIdRunsResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastPreviewData = {
-    body: {
-        audience: AudienceCondition;
-        /**
-         * Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.
-         */
-        sendOverHours?: number;
-        /**
-         * subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it.
-         */
-        allowOverPlan?: boolean;
-    };
-    path: {
-        workflowId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcast/preview';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastPreviewErrors = {
-    /**
-     * Workflow is paused or has no steps
-     */
-    400: ErrorResponse;
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow not found
-     */
-    404: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastPreviewError = PostWorkflowsByWorkflowIdBroadcastPreviewErrors[keyof PostWorkflowsByWorkflowIdBroadcastPreviewErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastPreviewResponses = {
-    200: PreviewBroadcastResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastPreviewResponse = PostWorkflowsByWorkflowIdBroadcastPreviewResponses[keyof PostWorkflowsByWorkflowIdBroadcastPreviewResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastData = {
-    body: {
-        audience: AudienceCondition;
-        /**
-         * Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.
-         */
-        sendOverHours?: number;
-        /**
-         * subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it.
-         */
-        allowOverPlan?: boolean;
-    };
-    path: {
-        workflowId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcast';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastErrors = {
-    /**
-     * Workflow is paused or has no steps
-     */
-    400: ErrorResponse;
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow not found
-     */
-    404: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastError = PostWorkflowsByWorkflowIdBroadcastErrors[keyof PostWorkflowsByWorkflowIdBroadcastErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastResponses = {
-    200: TriggerBroadcastResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastResponse = PostWorkflowsByWorkflowIdBroadcastResponses[keyof PostWorkflowsByWorkflowIdBroadcastResponses];
-
-export type GetWorkflowsByWorkflowIdBroadcastsData = {
-    body?: never;
-    path: {
-        workflowId: string;
-    };
-    query?: {
-        limit?: number;
-        offset?: number;
-    };
-    url: '/workflows/{workflowId}/broadcasts';
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow not found
-     */
-    404: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsError = GetWorkflowsByWorkflowIdBroadcastsErrors[keyof GetWorkflowsByWorkflowIdBroadcastsErrors];
-
-export type GetWorkflowsByWorkflowIdBroadcastsResponses = {
-    200: ListBroadcastsResponse;
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsResponse = GetWorkflowsByWorkflowIdBroadcastsResponses[keyof GetWorkflowsByWorkflowIdBroadcastsResponses];
-
-export type GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdData = {
-    body?: never;
-    path: {
-        workflowId: string;
-        broadcastId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcasts/{broadcastId}';
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow or broadcast not found
-     */
-    404: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdError = GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors[keyof GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdErrors];
-
-export type GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses = {
-    200: BroadcastDetailResponse;
-};
-
-export type GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponse = GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses[keyof GetWorkflowsByWorkflowIdBroadcastsByBroadcastIdResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseData = {
-    body?: never;
-    path: {
-        workflowId: string;
-        broadcastId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcasts/{broadcastId}/pause';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow or broadcast not found
-     */
-    404: ErrorResponse;
-    /**
-     * Broadcast isn't pending or queued
-     */
-    409: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseError = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses = {
-    200: BroadcastSummary;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponse = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdPauseResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeData = {
-    body?: never;
-    path: {
-        workflowId: string;
-        broadcastId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcasts/{broadcastId}/resume';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow or broadcast not found
-     */
-    404: ErrorResponse;
-    /**
-     * Broadcast isn't paused
-     */
-    409: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeError = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses = {
-    200: BroadcastSummary;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponse = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdResumeResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelData = {
-    body?: never;
-    path: {
-        workflowId: string;
-        broadcastId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcasts/{broadcastId}/cancel';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow or broadcast not found
-     */
-    404: ErrorResponse;
-    /**
-     * Broadcast isn't pending, queued or paused
-     */
-    409: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelError = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses = {
-    200: BroadcastSummary;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponse = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdCancelResponses];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchData = {
-    body?: never;
-    path: {
-        workflowId: string;
-        broadcastId: string;
-    };
-    query?: never;
-    url: '/workflows/{workflowId}/broadcasts/{broadcastId}/redispatch';
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors = {
-    /**
-     * Missing or invalid API key
-     */
-    401: ErrorResponse;
-    /**
-     * Workflow or broadcast not found
-     */
-    404: ErrorResponse;
-    /**
-     * Broadcast isn't queued
-     */
-    409: ErrorResponse;
-    /**
-     * Rate limited. Wait a second and retry.
-     */
-    429: ErrorResponse;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchError = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchErrors];
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses = {
-    200: BroadcastSummary;
-};
-
-export type PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponse = PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses[keyof PostWorkflowsByWorkflowIdBroadcastsByBroadcastIdRedispatchResponses];
 
 export type PostEmailsPreviewData = {
     body: {

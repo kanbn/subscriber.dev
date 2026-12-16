@@ -37,6 +37,7 @@ export const getWorkflowByPublicId = async (
   return await db.query.workflows.findFirst({
     where: and(
       eq(workflows.environmentId, environmentId),
+      eq(workflows.type, "automation"),
       eq(workflows.publicId, publicId),
       isNull(workflows.deletedAt),
     ),
@@ -51,6 +52,7 @@ export const getWorkflowByKey = async (
   return await db.query.workflows.findFirst({
     where: and(
       eq(workflows.environmentId, environmentId),
+      eq(workflows.type, "automation"),
       eq(workflows.key, key),
       isNull(workflows.deletedAt),
     ),
@@ -65,6 +67,7 @@ export const listWorkflows = async (
   return await db.query.workflows.findMany({
     where: and(
       eq(workflows.environmentId, environmentId),
+      eq(workflows.type, "automation"),
       isNull(workflows.deletedAt),
       opts.type ? eq(workflows.type, opts.type) : undefined,
     ),

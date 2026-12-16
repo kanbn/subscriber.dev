@@ -3,15 +3,14 @@ import SelectInput from "ink-select-input";
 import { useState } from "react";
 
 import type {
-  BroadcastDetailResponseDto,
-  ListBroadcastsResponseDtoBroadcastsItem,
+  BroadcastResponseDto,
+  ListEnvironmentBroadcastsResponseDtoBroadcastsItem,
 } from "@subscriber.dev/api-client/cli";
 import {
   cancelBroadcast,
   getBroadcast,
   listBroadcasts,
   pauseBroadcast,
-  redispatchBroadcast,
   resumeBroadcast,
 } from "@subscriber.dev/api-client/cli";
 
@@ -22,19 +21,14 @@ import { formatRelativeTime } from "../formatRelativeTime.js";
 import { useAsyncData } from "../useAsyncData.js";
 import { useListLimit } from "../useListLimit.js";
 
-type Broadcast = ListBroadcastsResponseDtoBroadcastsItem;
+type Broadcast = ListEnvironmentBroadcastsResponseDtoBroadcastsItem;
 type Mode = "list" | "loading-detail" | "detail";
-type ActionStatus =
-  "idle" | "confirming-cancel" | "confirming-redispatch" | "working";
+type ActionStatus = "idle" | "confirming-cancel" | "working";
 
 const ACTIONS = {
   pause: { call: pauseBroadcast, done: "Paused." },
   resume: { call: resumeBroadcast, done: "Resumed." },
   cancel: { call: cancelBroadcast, done: "Cancelled." },
-  redispatch: {
-    call: redispatchBroadcast,
-    done: "Setting up remaining subscribers.",
-  },
 } as const;
 
 function formatSendWindow(sendOverHours: unknown): string {
@@ -44,40 +38,44 @@ function formatSendWindow(sendOverHours: unknown): string {
 }
 
 function broadcastRowLabel(broadcast: Broadcast): string {
-  const triggered = formatRelativeTime(broadcast.createdAt as string);
+  const created = formatRelativeTime(broadcast.createdAt);
   const matched = broadcast.matchedCount ?? "…";
-  return `${broadcast.status} — ${matched} matched — triggered ${triggered}`;
+  return `${broadcast.name} — ${broadcast.status} — ${matched} matched — created ${created}`;
 }
 
-export function BroadcastsScreen({
-  environmentId,
-  workflowId,
-}: {
-  environmentId: string;
-  workflowId: string;
-}) {
+export function BroadcastsScreen({ environmentId }: { environmentId: string }) {
   const listLimit = useListLimit();
   const state = useAsyncData(async () => {
-    const response = await listBroadcasts(workflowId, {
+    const response = await listBroadcasts({
       limit: 50,
     });
     if (response.status !== 200) {
-      throw new Error("Workflow not found.");
+      throw new Error("Could not load broadcasts.");
     }
     return response.data.broadcasts;
-  }, [environmentId, workflowId]);
+  }, [environmentId]);
 
   const [mode, setMode] = useState<Mode>("list");
-  const [detail, setDetail] = useState<BroadcastDetailResponseDto | null>(null);
+  const [detail, setDetail] = useState<BroadcastResponseDto | null>(null);
   const [detailError, setDetailError] = useState("");
   const [actionStatus, setActionStatus] = useState<ActionStatus>("idle");
   const [actionMessage, setActionMessage] = useState("");
+
+  const loadDetail = async (broadcastPublicId: string) => {
+    const response = await getBroadcast(broadcastPublicId);
+    if (response.status !== 200) {
+      setDetailError("Broadcast not found.");
+      return false;
+    }
+    setDetail(response.data);
+    return true;
+  };
 
   const runAction = async (action: keyof typeof ACTIONS) => {
     if (!detail) return;
     setActionStatus("working");
     try {
-      const response = await ACTIONS[action].call(workflowId, detail.publicId);
+      const response = await ACTIONS[action].call(detail.publicId);
       if (response.status === 409) {
         setActionMessage(
           `Can't ${action} a broadcast that's ${detail.status}.`,
@@ -107,25 +105,13 @@ export function BroadcastsScreen({
       void runAction("resume");
     } else if (key === "c") {
       setActionStatus("confirming-cancel");
-    } else if (key === "s") {
-      setActionStatus("confirming-redispatch");
     }
   });
-
-  const loadDetail = async (broadcastPublicId: string) => {
-    const response = await getBroadcast(workflowId, broadcastPublicId);
-    if (response.status !== 200) {
-      setDetailError("Broadcast not found.");
-      return false;
-    }
-    setDetail(response.data);
-    return true;
-  };
 
   const handleSelect = async (broadcast: Broadcast) => {
     setMode("loading-detail");
     try {
-      const response = await getBroadcast(workflowId, broadcast.publicId);
+      const response = await getBroadcast(broadcast.publicId);
       if (response.status !== 200) {
         setDetailError("Broadcast not found.");
         setMode("detail");
@@ -156,9 +142,7 @@ export function BroadcastsScreen({
             <Text>status: {detail.status}</Text>
             <Text>matched: {detail.matchedCount ?? "—"}</Text>
             <Text>send window: {formatSendWindow(detail.sendOverHours)}</Text>
-            <Text>
-              triggered: {formatRelativeTime(detail.createdAt as string)}
-            </Text>
+            <Text>triggered: {formatRelativeTime(detail.createdAt)}</Text>
             <Text bold>Step outcomes:</Text>
             <Text color="green"> sent: {detail.sentCount}</Text>
             <Text color="red"> failed: {detail.failedCount}</Text>
@@ -180,15 +164,7 @@ export function BroadcastsScreen({
         ) : (
           <Text color="red">Error: {detailError}</Text>
         )}
-        {actionStatus === "confirming-redispatch" && detail && (
-          <ConfirmPrompt
-            message="Set up every matching subscriber who hasn't been set up yet? They'll be sent this email over a fresh send window. Anyone already set up is skipped."
-            confirmLabel="Yes, set them up"
-            cancelLabel="No, leave it"
-            onConfirm={() => void runAction("redispatch")}
-            onCancel={() => setActionStatus("idle")}
-          />
-        )}
+
         {actionStatus === "confirming-cancel" && detail && (
           <ConfirmPrompt
             message="Cancel this broadcast? Every send that hasn't gone out yet will be stopped. This cannot be undone."
@@ -204,10 +180,9 @@ export function BroadcastsScreen({
         )}
         <Hints
           text={
-            actionStatus === "confirming-cancel" ||
-            actionStatus === "confirming-redispatch"
+            actionStatus === "confirming-cancel"
               ? "↑↓ navigate · Enter select"
-              : "p pause · r resume · c cancel · s set up missing · b back · q quit"
+              : "p pause · r resume · c cancel · b back · q quit"
           }
         />
       </Box>

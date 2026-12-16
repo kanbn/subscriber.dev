@@ -16,7 +16,7 @@ type Run = ListEnvironmentRunsResponseDtoRunsItem;
 
 function runRowLabel(run: Run): string {
   const triggered = formatRelativeTime(run.triggeredAt as string);
-  return `${run.workflow.name} — ${subscriberLabel(run.subscriber)} — ${run.status} — triggered ${triggered} — ${stepSummary(run.steps)}`;
+  return `${run.broadcast?.name ?? run.workflow?.name} — ${subscriberLabel(run.subscriber)} — ${run.status} — triggered ${triggered} — ${stepSummary(run.steps)}`;
 }
 
 export function RunHistoryScreen({ environmentId }: { environmentId: string }) {
@@ -49,7 +49,10 @@ export function RunHistoryScreen({ environmentId }: { environmentId: string }) {
     return (
       <Box flexDirection="column" flexGrow={1}>
         <Text bold>Run {run.publicId}</Text>
-        <Text>workflow: {run.workflow.name}</Text>
+        <Text>
+          {run.broadcast ? "broadcast" : "workflow"}:{" "}
+          {run.broadcast?.name ?? run.workflow?.name}
+        </Text>
         <Text>subscriber: {subscriberLabel(run.subscriber)}</Text>
         <Text>status: {run.status}</Text>
         <Text>triggered: {formatRelativeTime(run.triggeredAt as string)}</Text>

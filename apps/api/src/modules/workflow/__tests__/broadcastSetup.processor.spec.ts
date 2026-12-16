@@ -1,3 +1,4 @@
+import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
@@ -26,10 +27,12 @@ vi.mock("@subscriber.dev/db/repository/workflow.repo", () => ({
 
 vi.mock("@subscriber.dev/db/repository/workflowBroadcast.repo", () => ({
   getBroadcastById: vi.fn(),
+  recordSetupFailure: vi.fn(),
   getRunForSubscriber: vi.fn(),
 }));
 
 vi.mock("@subscriber.dev/db/repository/workflowRun.repo", () => ({
+  BroadcastStoppedError: class extends Error {},
   listUnqueuedPendingSteps: vi.fn(),
 }));
 
@@ -48,7 +51,11 @@ beforeEach(() => {
 });
 
 function makeJob(broadcastId = 1, subscriberId = 100) {
-  return { data: { broadcastId, subscriberId } } as any;
+  return {
+    attemptsMade: 0,
+    opts: { attempts: 3 },
+    data: { broadcastId, subscriberId },
+  } as any;
 }
 
 const mockBroadcast = {
@@ -141,7 +148,7 @@ describe("process", () => {
     expect(createRunForSubscriber).not.toHaveBeenCalled();
   });
 
-  it("is a no-op when the subscriber no longer exists", async () => {
+  it("records a setup failure when the subscriber no longer exists", async () => {
     vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValue(
       mockBroadcast as any,
     );
@@ -149,10 +156,15 @@ describe("process", () => {
 
     await processor.process(makeJob());
 
+    expect(workflowBroadcastRepo.recordSetupFailure).toHaveBeenCalledWith(
+      {},
+      1,
+      100,
+    );
     expect(createRunForSubscriber).not.toHaveBeenCalled();
   });
 
-  it("is a no-op when the workflow no longer exists", async () => {
+  it("records a setup failure when the workflow no longer exists", async () => {
     vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValue(
       mockBroadcast as any,
     );
@@ -163,10 +175,15 @@ describe("process", () => {
 
     await processor.process(makeJob());
 
+    expect(workflowBroadcastRepo.recordSetupFailure).toHaveBeenCalledWith(
+      {},
+      1,
+      100,
+    );
     expect(createRunForSubscriber).not.toHaveBeenCalled();
   });
 
-  it("is a no-op when the workflow has no steps", async () => {
+  it("records a setup failure when the workflow has no steps", async () => {
     vi.mocked(workflowBroadcastRepo.getBroadcastById).mockResolvedValue(
       mockBroadcast as any,
     );
@@ -180,6 +197,11 @@ describe("process", () => {
 
     await processor.process(makeJob());
 
+    expect(workflowBroadcastRepo.recordSetupFailure).toHaveBeenCalledWith(
+      {},
+      1,
+      100,
+    );
     expect(createRunForSubscriber).not.toHaveBeenCalled();
   });
 
@@ -261,4 +283,52 @@ describe("process", () => {
       );
     });
   });
+});
+
+it("delays final failure accounting during an outage without repeating setup", async () => {
+  const job = {
+    ...makeJob(),
+    attemptsMade: 2,
+    updateData: vi.fn(),
+    moveToDelayed: vi.fn(),
+  };
+  vi.mocked(workflowBroadcastRepo.getBroadcastById).mockRejectedValueOnce(
+    new Error("offline"),
+  );
+  vi.mocked(workflowBroadcastRepo.recordSetupFailure).mockRejectedValueOnce(
+    new Error("offline"),
+  );
+  await expect(processor.process(job, "lock")).rejects.toBeInstanceOf(
+    DelayedError,
+  );
+  expect(job.updateData).toHaveBeenCalledWith({
+    ...job.data,
+    recordFailureOnly: true,
+  });
+  await processor.process({
+    ...job,
+    data: { ...job.data, recordFailureOnly: true },
+  });
+  expect(workflowBroadcastRepo.getBroadcastById).toHaveBeenCalledTimes(1);
+  expect(workflowBroadcastRepo.recordSetupFailure).toHaveBeenCalledTimes(2);
+});
+
+it("records setup failures only when retries are exhausted", async () => {
+  const job = {
+    id: "setup",
+    data: { broadcastId: 1, subscriberId: 100 },
+    attemptsMade: 2,
+    opts: { attempts: 3 },
+  };
+  await processor.onFailed(job as never, new Error("retry"));
+  expect(workflowBroadcastRepo.recordSetupFailure).not.toHaveBeenCalled();
+  await processor.onFailed(
+    { ...job, attemptsMade: 3 } as never,
+    new Error("exhausted"),
+  );
+  expect(workflowBroadcastRepo.recordSetupFailure).toHaveBeenCalledWith(
+    {},
+    1,
+    100,
+  );
 });

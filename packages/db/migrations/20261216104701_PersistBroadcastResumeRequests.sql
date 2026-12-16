@@ -1,0 +1,1 @@
+ALTER TABLE "workflow_broadcasts" ADD COLUMN "resumeToken" text;

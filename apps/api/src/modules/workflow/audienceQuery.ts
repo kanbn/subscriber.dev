@@ -26,6 +26,10 @@ const AttributeConditionSchema = z
     op: z.enum(["equals", "contains", "exists"]),
     value: z.string().optional(),
   })
+  .refine(
+    (condition) => condition.op === "exists" || condition.value !== undefined,
+    { message: "Attribute comparisons require a value", path: ["value"] },
+  )
   .meta({ id: "AttributeCondition" });
 
 export interface AudienceAndCondition {

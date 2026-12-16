@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   deleteWorkflow,
   getWorkflow,
-  previewBroadcast,
-  triggerBroadcast,
   triggerWorkflow,
   updateWorkflow,
 } from "@subscriber.dev/api-client/cli";
@@ -17,8 +15,6 @@ vi.mock("@subscriber.dev/api-client/cli", () => ({
   deleteWorkflow: vi.fn(),
   triggerWorkflow: vi.fn(),
   updateWorkflow: vi.fn(),
-  triggerBroadcast: vi.fn(),
-  previewBroadcast: vi.fn(),
 }));
 
 const testWorkflow = {
@@ -64,13 +60,11 @@ const testWorkflow = {
 function renderScreen(
   onDeleted = vi.fn(),
   onViewRuns = vi.fn(),
-  onViewBroadcasts = vi.fn(),
   onViewTriggers = vi.fn(),
 ) {
   return {
     onDeleted,
     onViewRuns,
-    onViewBroadcasts,
     onViewTriggers,
     ...render(
       <WorkflowDetailScreen
@@ -78,7 +72,6 @@ function renderScreen(
         workflowId="test-workflow-1"
         onDeleted={onDeleted}
         onViewRuns={onViewRuns}
-        onViewBroadcasts={onViewBroadcasts}
         onViewTriggers={onViewTriggers}
       />,
     ),
@@ -157,7 +150,6 @@ describe("WorkflowDetailScreen", () => {
         workflowId="missing"
         onDeleted={vi.fn()}
         onViewRuns={vi.fn()}
-        onViewBroadcasts={vi.fn()}
         onViewTriggers={vi.fn()}
       />,
     );
@@ -488,12 +480,7 @@ describe("WorkflowDetailScreen runs", () => {
       data: testWorkflow,
     } as never);
     const onViewTriggers = vi.fn();
-    const { lastFrame, stdin } = renderScreen(
-      vi.fn(),
-      vi.fn(),
-      vi.fn(),
-      onViewTriggers,
-    );
+    const { lastFrame, stdin } = renderScreen(vi.fn(), vi.fn(), onViewTriggers);
 
     await vi.waitFor(() => {
       expect(lastFrame()).toContain("key: test-signup");
@@ -503,233 +490,5 @@ describe("WorkflowDetailScreen runs", () => {
     stdin.write("g");
 
     expect(onViewTriggers).toHaveBeenCalled();
-  });
-
-  it("calls onViewBroadcasts when 'h' is pressed", async () => {
-    vi.mocked(getWorkflow).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { ...testWorkflow, type: "broadcast" },
-    } as never);
-    const onViewBroadcasts = vi.fn();
-    const { lastFrame, stdin } = renderScreen(
-      vi.fn(),
-      vi.fn(),
-      onViewBroadcasts,
-    );
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("key: test-signup");
-    });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    stdin.write("h");
-
-    expect(onViewBroadcasts).toHaveBeenCalled();
-  });
-});
-
-describe("WorkflowDetailScreen broadcast", () => {
-  function tick() {
-    return new Promise<void>((resolve) => setTimeout(resolve, 50));
-  }
-
-  async function loaded() {
-    vi.mocked(getWorkflow).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { ...testWorkflow, type: "broadcast" },
-    } as never);
-    const screen = renderScreen();
-    await vi.waitFor(() => {
-      expect(screen.lastFrame()).toContain("key: test-signup");
-    });
-    return screen;
-  }
-
-  it("sends a test to a single subscriber when 't' is pressed", async () => {
-    vi.mocked(triggerWorkflow).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { triggered: true, runPublicId: "test-run-1" },
-    } as never);
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("t");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Send test to subscriber email:");
-    });
-
-    await tick();
-    stdin.write("test@example.com");
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Triggered. Run: test-run-1");
-    });
-    expect(triggerWorkflow).toHaveBeenCalledWith({
-      key: "test-signup",
-      subscriber: { email: "test@example.com" },
-      payload: {},
-    });
-    expect(triggerBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("shows the audience menu when 'b' is pressed", async () => {
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("b");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("All opted-in subscribers");
-    });
-    expect(lastFrame()).toContain("Opted-in subscribers with a tag");
-  });
-
-  it("previews the matched audience size before asking to confirm, defaulting to cancel", async () => {
-    vi.mocked(previewBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { matchedCount: 4231 },
-    } as never);
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("b");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("All opted-in subscribers");
-    });
-
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Send over:");
-    });
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain(
-        "Broadcast to 4231 matched subscribers now?",
-      );
-    });
-    expect(previewBroadcast).toHaveBeenCalledWith("test-workflow-1", {
-      audience: { type: "optedIn" },
-    });
-    // Default-selected item is "No, cancel" — the confirm step must not
-    // fire the actual broadcast on its own.
-    expect(triggerBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("cancels without triggering when 'No, cancel' (the default) is confirmed", async () => {
-    vi.mocked(previewBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { matchedCount: 4231 },
-    } as never);
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("b");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("All opted-in subscribers");
-    });
-    await tick();
-    stdin.write("\r");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Send over:");
-    });
-    await tick();
-    stdin.write("\r");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Broadcast to 4231");
-    });
-
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).not.toContain("Broadcast to 4231");
-    });
-    expect(triggerBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("triggers with the chosen send window once confirmed", async () => {
-    vi.mocked(previewBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { matchedCount: 4231 },
-    } as never);
-    vi.mocked(triggerBroadcast).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: { broadcastId: "bc_1", status: "pending" },
-    } as never);
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("b");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("All opted-in subscribers");
-    });
-    await tick();
-    stdin.write("\r");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Send over:");
-    });
-
-    // "Send now" → "6 hours" → "24 hours"
-    await tick();
-    stdin.write("\u001B[B");
-    await tick();
-    stdin.write("\u001B[B");
-    await tick();
-    stdin.write("\r");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain(
-        "Broadcast to 4231 matched subscribers, spread over 24 hours?",
-      );
-    });
-
-    // Default is "No, cancel"; move to "Yes, send".
-    await tick();
-    stdin.write("\u001B[A");
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Broadcast queued: bc_1");
-    });
-    expect(triggerBroadcast).toHaveBeenCalledWith("test-workflow-1", {
-      audience: { type: "optedIn" },
-      sendOverHours: 24,
-    });
-  });
-
-  it("shows an error from the preview when the workflow is paused or has no steps", async () => {
-    vi.mocked(previewBroadcast).mockResolvedValue({
-      status: 400,
-      headers: new Headers(),
-      data: undefined,
-    } as never);
-    const { lastFrame, stdin } = await loaded();
-
-    await tick();
-    stdin.write("b");
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("All opted-in subscribers");
-    });
-
-    await tick();
-    stdin.write("\r");
-
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain("Workflow is paused or has no steps.");
-    });
-    expect(triggerBroadcast).not.toHaveBeenCalled();
   });
 });

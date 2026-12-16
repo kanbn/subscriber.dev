@@ -12,7 +12,6 @@ import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
 
-import { resolveAudienceSubscriberIds } from "../audienceQuery.js";
 import { mergeChannels, WorkflowService } from "../workflow.service.js";
 
 vi.mock("../audienceQuery.js", () => ({
@@ -41,7 +40,8 @@ vi.mock("@subscriber.dev/db/repository/environmentIntegrations.repo", () => ({
 vi.mock("@subscriber.dev/db/repository/workflowBroadcast.repo", () => ({
   createBroadcast: vi.fn(),
   listBroadcastsForWorkflow: vi.fn(),
-  getBroadcastByPublicId: vi.fn(),
+  getEnvironmentBroadcastByPublicId: vi.fn(),
+  getCampaign: vi.fn(),
   getBroadcastStepCounts: vi.fn(),
   getBroadcastBounceBreakdown: vi.fn(),
   transitionBroadcastStatus: vi.fn(),
@@ -1183,7 +1183,7 @@ describe("listRunsForEnvironment", () => {
       offset: 0,
     });
 
-    expect(result.runs[0]?.workflow).toEqual({
+    expect(result.runs[0]).toHaveProperty("workflow", {
       publicId: "wf_abc",
       key: "user-signup",
       name: "User Signup",
@@ -1196,176 +1196,6 @@ describe("listRunsForEnvironment", () => {
     });
     expect(result.runs[0]?.steps[0]).toEqual(
       expect.objectContaining({ type: "email", status: "sent" }),
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// previewBroadcast
-// ---------------------------------------------------------------------------
-
-describe("previewBroadcast", () => {
-  const workflow = { id: 1, key: "user-signup", status: "active" as const };
-  const steps = [
-    { id: 10, stepOrder: 0, type: "email", delayMs: 0, config: {} },
-  ];
-  const audience = { type: "optedIn" as const };
-
-  it("returns the resolved audience size without creating a broadcast", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue(
-      steps as any,
-    );
-    vi.mocked(resolveAudienceSubscriberIds).mockResolvedValue([1, 2, 3]);
-
-    const result = await service.previewBroadcast(
-      mockDb,
-      10,
-      "wf_abc",
-      audience,
-    );
-
-    expect(result).toEqual({ matchedCount: 3 });
-    expect(workflowBroadcastRepo.createBroadcast).not.toHaveBeenCalled();
-    expect(mockBroadcastDispatchQueue.add).not.toHaveBeenCalled();
-  });
-
-  it("throws NotFoundException when the workflow does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(undefined);
-
-    await expect(
-      service.previewBroadcast(mockDb, 10, "wf_missing", audience),
-    ).rejects.toThrow(NotFoundException);
-    expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
-  });
-
-  it("throws BadRequestException when the workflow is paused", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
-      ...workflow,
-      status: "paused",
-    } as any);
-
-    await expect(
-      service.previewBroadcast(mockDb, 10, "wf_abc", audience),
-    ).rejects.toThrow(BadRequestException);
-    expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
-  });
-
-  it("throws BadRequestException when the workflow has no steps", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
-
-    await expect(
-      service.previewBroadcast(mockDb, 10, "wf_abc", audience),
-    ).rejects.toThrow(BadRequestException);
-    expect(resolveAudienceSubscriberIds).not.toHaveBeenCalled();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// triggerBroadcast
-// ---------------------------------------------------------------------------
-
-describe("triggerBroadcast", () => {
-  const workflow = { id: 1, key: "user-signup", status: "active" as const };
-  const steps = [
-    { id: 10, stepOrder: 0, type: "email", delayMs: 0, config: {} },
-  ];
-  const audience = { type: "optedIn" as const };
-
-  it("throws NotFoundException when the workflow does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(undefined);
-
-    await expect(
-      service.triggerBroadcast(mockDb, 10, "wf_missing", audience, 1),
-    ).rejects.toThrow(NotFoundException);
-    expect(workflowBroadcastRepo.createBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("throws BadRequestException when the workflow is paused", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
-      ...workflow,
-      status: "paused",
-    } as any);
-
-    await expect(
-      service.triggerBroadcast(mockDb, 10, "wf_abc", audience, 1),
-    ).rejects.toThrow(BadRequestException);
-    expect(workflowBroadcastRepo.createBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("throws BadRequestException when the workflow has no steps", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue([]);
-
-    await expect(
-      service.triggerBroadcast(mockDb, 10, "wf_abc", audience, 1),
-    ).rejects.toThrow(BadRequestException);
-    expect(workflowBroadcastRepo.createBroadcast).not.toHaveBeenCalled();
-  });
-
-  it("creates the broadcast row and enqueues the dispatch job", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue(
-      steps as any,
-    );
-    vi.mocked(workflowBroadcastRepo.createBroadcast).mockResolvedValue({
-      id: 5,
-      publicId: "bc_abc",
-      status: "pending",
-    } as any);
-
-    const result = await service.triggerBroadcast(
-      mockDb,
-      10,
-      "wf_abc",
-      audience,
-      1,
-    );
-
-    expect(result).toEqual({ broadcastId: "bc_abc", status: "pending" });
-    expect(workflowBroadcastRepo.createBroadcast).toHaveBeenCalledWith(mockDb, {
-      workflowId: 1,
-      environmentId: 10,
-      audienceQuery: audience,
-      sendOverMs: null,
-      createdBy: 1,
-    });
-    expect(mockBroadcastDispatchQueue.add).toHaveBeenCalledWith(
-      "dispatch",
-      { broadcastId: 5 },
-      expect.objectContaining({ attempts: 3 }),
-    );
-  });
-
-  it("stores the send window in milliseconds", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(
-      workflow as any,
-    );
-    vi.mocked(workflowRepo.listStepsForWorkflow).mockResolvedValue(
-      steps as any,
-    );
-    vi.mocked(workflowBroadcastRepo.createBroadcast).mockResolvedValue({
-      id: 5,
-      publicId: "bc_abc",
-      status: "pending",
-    } as any);
-
-    await service.triggerBroadcast(mockDb, 10, "wf_abc", audience, 1, {
-      sendOverHours: 1.5,
-    });
-
-    expect(workflowBroadcastRepo.createBroadcast).toHaveBeenCalledWith(
-      mockDb,
-      expect.objectContaining({ sendOverMs: 90 * 60 * 1000 }),
     );
   });
 });
@@ -1397,9 +1227,9 @@ describe("broadcast pause/resume/cancel", () => {
     vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
       id: 1,
     } as any);
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue(
-      broadcast as any,
-    );
+    vi.mocked(
+      workflowBroadcastRepo.getEnvironmentBroadcastByPublicId,
+    ).mockResolvedValue(broadcast as any);
     vi.mocked(workflowBroadcastRepo.getBroadcastStepCounts).mockResolvedValue(
       stillSending,
     );
@@ -1414,7 +1244,7 @@ describe("broadcast pause/resume/cancel", () => {
       status: "paused",
     } as any);
 
-    const result = await service.pauseBroadcast(mockDb, 10, "wf_abc", "bc_abc");
+    const result = await service.pauseBroadcast(mockDb, 10, "bc_abc");
 
     expect(result.status).toBe("paused");
     expect(workflowBroadcastRepo.pauseBroadcast).toHaveBeenCalledWith(
@@ -1428,9 +1258,9 @@ describe("broadcast pause/resume/cancel", () => {
       undefined,
     );
 
-    await expect(
-      service.pauseBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.pauseBroadcast(mockDb, 10, "bc_abc")).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it.each(["pauseBroadcast", "cancelBroadcast"] as const)(
@@ -1440,9 +1270,9 @@ describe("broadcast pause/resume/cancel", () => {
         { ...stillSending, pending: 0, sent: 100 },
       );
 
-      await expect(
-        service[method](mockDb, 10, "wf_abc", "bc_abc"),
-      ).rejects.toThrow("Broadcast has already finished sending");
+      await expect(service[method](mockDb, 10, "bc_abc")).rejects.toThrow(
+        "Broadcast has already finished sending",
+      );
       expect(workflowBroadcastRepo.pauseBroadcast).not.toHaveBeenCalled();
       expect(
         workflowBroadcastRepo.transitionBroadcastStatus,
@@ -1464,7 +1294,7 @@ describe("broadcast pause/resume/cancel", () => {
     ).mockResolvedValue({ ...broadcast, status: "cancelled" } as any);
 
     await expect(
-      service.cancelBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
+      service.cancelBroadcast(mockDb, 10, "bc_abc"),
     ).resolves.toEqual(expect.objectContaining({ status: "cancelled" }));
   });
 
@@ -1482,40 +1312,39 @@ describe("broadcast pause/resume/cancel", () => {
       status: "paused",
     } as any);
 
-    await expect(
-      service.pauseBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
-    ).resolves.toEqual(expect.objectContaining({ status: "paused" }));
+    await expect(service.pauseBroadcast(mockDb, 10, "bc_abc")).resolves.toEqual(
+      expect.objectContaining({ status: "paused" }),
+    );
   });
 
-  it("resumes and queues a reschedule now plus a second pass a minute later", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue({
+  it("persists a resume token and queues one two-pass reschedule", async () => {
+    vi.mocked(
+      workflowBroadcastRepo.getEnvironmentBroadcastByPublicId,
+    ).mockResolvedValue({
       ...broadcast,
       status: "paused",
     } as any);
     vi.mocked(workflowBroadcastRepo.resumeBroadcast).mockResolvedValue({
       ...broadcast,
       status: "queued",
+      resumeToken: "cycle",
     } as any);
 
-    const result = await service.resumeBroadcast(
-      mockDb,
-      10,
-      "wf_abc",
-      "bc_abc",
-    );
+    const result = await service.resumeBroadcast(mockDb, 10, "bc_abc");
 
     expect(result.status).toBe("queued");
     expect(workflowBroadcastRepo.resumeBroadcast).toHaveBeenCalledWith(
       mockDb,
       5,
     );
-    const delays = mockBroadcastResumeQueue.add.mock.calls.map(
-      ([name, data, opts]) => [name, data, opts.delay],
+    expect(mockBroadcastResumeQueue.add).toHaveBeenCalledWith(
+      "reschedule",
+      { broadcastId: 5, resumeToken: "cycle" },
+      expect.objectContaining({
+        jobId: "broadcast-resume-5-cycle",
+        removeOnFail: true,
+      }),
     );
-    expect(delays).toEqual([
-      ["reschedule", { broadcastId: 5 }, 0],
-      ["reschedule", { broadcastId: 5 }, 60_000],
-    ]);
   });
 
   it("rejects resuming a broadcast that isn't paused, without rescheduling", async () => {
@@ -1523,9 +1352,9 @@ describe("broadcast pause/resume/cancel", () => {
       undefined,
     );
 
-    await expect(
-      service.resumeBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.resumeBroadcast(mockDb, 10, "bc_abc")).rejects.toThrow(
+      ConflictException,
+    );
     expect(mockBroadcastResumeQueue.add).not.toHaveBeenCalled();
   });
 
@@ -1534,12 +1363,7 @@ describe("broadcast pause/resume/cancel", () => {
       workflowBroadcastRepo.transitionBroadcastStatus,
     ).mockResolvedValue({ ...broadcast, status: "cancelled" } as any);
 
-    const result = await service.cancelBroadcast(
-      mockDb,
-      10,
-      "wf_abc",
-      "bc_abc",
-    );
+    const result = await service.cancelBroadcast(mockDb, 10, "bc_abc");
 
     expect(result.status).toBe("cancelled");
     expect(
@@ -1550,9 +1374,6 @@ describe("broadcast pause/resume/cancel", () => {
       ["pending", "queued", "paused"],
       "cancelled",
     );
-    expect(
-      workflowBroadcastRepo.cancelPendingStepsForBroadcast,
-    ).toHaveBeenCalledWith(mockDb, 5, "Broadcast cancelled");
   });
 
   it("doesn't touch steps when the broadcast can't be cancelled", async () => {
@@ -1560,109 +1381,26 @@ describe("broadcast pause/resume/cancel", () => {
       workflowBroadcastRepo.transitionBroadcastStatus,
     ).mockResolvedValue(undefined);
 
-    await expect(
-      service.cancelBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.cancelBroadcast(mockDb, 10, "bc_abc")).rejects.toThrow(
+      ConflictException,
+    );
     expect(
       workflowBroadcastRepo.cancelPendingStepsForBroadcast,
     ).not.toHaveBeenCalled();
   });
 
-  it("re-dispatches a queued broadcast", async () => {
-    const result = await service.redispatchBroadcast(
-      mockDb,
-      10,
-      "wf_abc",
-      "bc_abc",
-    );
-
-    expect(result.status).toBe("queued");
-    expect(mockBroadcastDispatchQueue.add).toHaveBeenCalledWith(
-      "dispatch",
-      { broadcastId: 5 },
-      expect.objectContaining({ attempts: 3 }),
-    );
-  });
-
-  it.each(["pending", "paused", "cancelled", "failed"] as const)(
-    "refuses to re-dispatch a %s broadcast",
-    async (status) => {
-      vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue(
-        { ...broadcast, status } as any,
-      );
-
-      await expect(
-        service.redispatchBroadcast(mockDb, 10, "wf_abc", "bc_abc"),
-      ).rejects.toThrow(ConflictException);
-      expect(mockBroadcastDispatchQueue.add).not.toHaveBeenCalled();
-    },
-  );
-
   it("throws NotFoundException for an unknown broadcast", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue(
-      undefined,
-    );
-
-    await expect(
-      service.pauseBroadcast(mockDb, 10, "wf_abc", "bc_missing"),
-    ).rejects.toThrow(NotFoundException);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// listBroadcasts
-// ---------------------------------------------------------------------------
-
-describe("listBroadcasts", () => {
-  it("maps broadcast rows to summaries", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
-      id: 1,
-    } as any);
     vi.mocked(
-      workflowBroadcastRepo.listBroadcastsForWorkflow,
-    ).mockResolvedValue([
-      {
-        publicId: "bc_abc",
-        status: "queued",
-        matchedCount: 42,
-        sendOverMs: 2 * 60 * 60 * 1000,
-        createdAt: new Date("2026-01-01T00:00:00Z"),
-      },
-    ] as any);
-
-    const result = await service.listBroadcasts(mockDb, 10, "wf_abc", {
-      limit: 20,
-      offset: 0,
-    });
-
-    expect(result.broadcasts).toEqual([
-      {
-        publicId: "bc_abc",
-        status: "queued",
-        matchedCount: 42,
-        sendOverHours: 2,
-        createdAt: "2026-01-01T00:00:00.000Z",
-      },
-    ]);
-    expect(result.limit).toBe(20);
-  });
-
-  it("throws NotFoundException when the workflow does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(undefined);
+      workflowBroadcastRepo.getEnvironmentBroadcastByPublicId,
+    ).mockResolvedValue(undefined);
 
     await expect(
-      service.listBroadcasts(mockDb, 10, "wf_missing", {
-        limit: 20,
-        offset: 0,
-      }),
+      service.pauseBroadcast(mockDb, 10, "bc_missing"),
     ).rejects.toThrow(NotFoundException);
   });
 });
 
 // ---------------------------------------------------------------------------
-// getWorkflow
-// ---------------------------------------------------------------------------
-
 describe("getWorkflow", () => {
   it("returns the workflow with derived step-outcome counts", async () => {
     vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
@@ -1774,13 +1512,15 @@ describe("getBroadcast", () => {
     vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
       id: 1,
     } as any);
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue({
-      id: 5,
-      publicId: "bc_abc",
-      status: "queued",
-      matchedCount: 3,
-      sendOverMs: null,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
+    vi.mocked(workflowBroadcastRepo.getCampaign).mockResolvedValue({
+      broadcast: {
+        id: 5,
+        publicId: "bc_abc",
+        status: "queued",
+        matchedCount: 3,
+        sendOverMs: null,
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      },
     } as any);
     vi.mocked(workflowBroadcastRepo.getBroadcastStepCounts).mockResolvedValue({
       pending: 1,
@@ -1794,9 +1534,9 @@ describe("getBroadcast", () => {
       workflowBroadcastRepo.getBroadcastBounceBreakdown,
     ).mockResolvedValue({ hard: 0, soft: 0 });
 
-    const result = await service.getBroadcast(mockDb, 10, "wf_abc", "bc_abc");
+    const result = await service.getCampaign(mockDb, 10, "bc_abc");
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       publicId: "bc_abc",
       status: "queued",
       matchedCount: 3,
@@ -1817,13 +1557,15 @@ describe("getBroadcast", () => {
     vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
       id: 1,
     } as any);
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue({
-      id: 5,
-      publicId: "bc_abc",
-      status: "queued",
-      matchedCount: 3,
-      sendOverMs: null,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
+    vi.mocked(workflowBroadcastRepo.getCampaign).mockResolvedValue({
+      broadcast: {
+        id: 5,
+        publicId: "bc_abc",
+        status: "queued",
+        matchedCount: 3,
+        sendOverMs: null,
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      },
     } as any);
     vi.mocked(workflowBroadcastRepo.getBroadcastStepCounts).mockResolvedValue({
       pending: 0,
@@ -1838,38 +1580,16 @@ describe("getBroadcast", () => {
     ).mockResolvedValue({ hard: 0, soft: 0 });
 
     vi.mocked(workflowBroadcastRepo.countRunsForBroadcast).mockResolvedValue(2);
-    expect(
-      (await service.getBroadcast(mockDb, 10, "wf_abc", "bc_abc")).status,
-    ).toBe("queued");
-
-    vi.mocked(workflowBroadcastRepo.countRunsForBroadcast).mockResolvedValue(3);
-    expect(
-      (await service.getBroadcast(mockDb, 10, "wf_abc", "bc_abc")).status,
-    ).toBe("completed");
-  });
-
-  it("throws NotFoundException when the workflow does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue(undefined);
-
-    await expect(
-      service.getBroadcast(mockDb, 10, "wf_missing", "bc_abc"),
-    ).rejects.toThrow(NotFoundException);
-  });
-
-  it("throws NotFoundException when the broadcast does not exist", async () => {
-    vi.mocked(workflowRepo.getWorkflowByPublicId).mockResolvedValue({
-      id: 1,
-    } as any);
-    vi.mocked(workflowBroadcastRepo.getBroadcastByPublicId).mockResolvedValue(
-      undefined,
+    expect((await service.getCampaign(mockDb, 10, "bc_abc")).status).toBe(
+      "queued",
     );
 
-    await expect(
-      service.getBroadcast(mockDb, 10, "wf_abc", "bc_missing"),
-    ).rejects.toThrow(NotFoundException);
+    vi.mocked(workflowBroadcastRepo.countRunsForBroadcast).mockResolvedValue(3);
+    expect((await service.getCampaign(mockDb, 10, "bc_abc")).status).toBe(
+      "completed",
+    );
   });
 });
-
 describe("recordBounceEvent", () => {
   it("enqueues a bounce-events job with a deterministic jobId keyed by the run step", async () => {
     vi.mocked(workflowRunRepo.getRunStepByPublicId).mockResolvedValue({

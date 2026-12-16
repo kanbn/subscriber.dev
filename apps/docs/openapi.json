@@ -1632,7 +1632,7 @@
     },
     "/broadcasts": {
       "get": {
-        "operationId": "listEnvironmentBroadcasts",
+        "operationId": "listBroadcasts",
         "parameters": [
           {
             "name": "limit",
@@ -1660,18 +1660,8 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Case-insensitive partial workflow name",
+            "description": "Case-insensitive partial broadcast name",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "workflowId",
-            "required": false,
-            "in": "query",
-            "description": "Workflow public ID",
-            "schema": {
-              "minLength": 1,
               "type": "string"
             }
           }
@@ -1722,11 +1712,81 @@
         "tags": [
           "Broadcasts"
         ]
+      },
+      "post": {
+        "operationId": "createBroadcast",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBroadcastRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate key or plan limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Create an email broadcast draft or send immediately",
+        "tags": [
+          "Broadcasts"
+        ]
       }
     },
     "/broadcasts/{broadcastId}": {
       "get": {
-        "operationId": "getBroadcastById",
+        "operationId": "getBroadcast",
         "parameters": [
           {
             "name": "broadcastId",
@@ -1743,7 +1803,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BroadcastDetailResponse"
+                  "$ref": "#/components/schemas/BroadcastResponse"
                 }
               }
             }
@@ -1790,6 +1850,582 @@
           }
         ],
         "summary": "Get a broadcast in the current environment",
+        "tags": [
+          "Broadcasts"
+        ]
+      },
+      "patch": {
+        "operationId": "updateBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBroadcastRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Broadcast is locked or has changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Edit a broadcast draft",
+        "tags": [
+          "Broadcasts"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Broadcast has outstanding work or has changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Soft delete a draft or finished broadcast",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/{broadcastId}/preview": {
+      "post": {
+        "operationId": "previewBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewBroadcastResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Only drafts can be previewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:read"
+            ]
+          }
+        ],
+        "summary": "Count recipients matching the draft audience",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/{broadcastId}/send": {
+      "post": {
+        "operationId": "sendBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBroadcastRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Broadcast is locked or has changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Lock the draft and queue delivery",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/{broadcastId}/pause": {
+      "post": {
+        "operationId": "pauseBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid broadcast state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Pause a broadcast",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/{broadcastId}/resume": {
+      "post": {
+        "operationId": "resumeBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid broadcast state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Resume a broadcast",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/{broadcastId}/cancel": {
+      "post": {
+        "operationId": "cancelBroadcast",
+        "parameters": [
+          {
+            "name": "broadcastId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Broadcast not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invalid broadcast state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:write"
+            ]
+          }
+        ],
+        "summary": "Cancel a broadcast",
         "tags": [
           "Broadcasts"
         ]
@@ -1972,10 +2608,10 @@
             "in": "query",
             "schema": {
               "enum": [
-                "automation",
-                "broadcast"
+                "automation"
               ],
-              "type": "string"
+              "type": "string",
+              "const": "automation"
             }
           }
         ],
@@ -2429,724 +3065,6 @@
         "summary": "List runs for a workflow",
         "tags": [
           "Workflows"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcast/preview": {
-      "post": {
-        "description": "Resolves the audience query and returns how many subscribers currently match, without creating or sending anything. Intended for confirming a broadcast's blast radius before triggering it.",
-        "operationId": "previewBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TriggerBroadcastRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PreviewBroadcastResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Workflow is paused or has no steps",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:read"
-            ]
-          }
-        ],
-        "summary": "Preview a broadcast's audience size",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcast": {
-      "post": {
-        "description": "Fans this workflow out to every subscriber matching the audience query. Resolving the audience and scheduling sends happens asynchronously — poll the returned broadcast (via listBroadcasts/getBroadcast) for progress.",
-        "operationId": "triggerBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TriggerBroadcastRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TriggerBroadcastResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Workflow is paused or has no steps",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:write"
-            ]
-          }
-        ],
-        "summary": "Trigger a broadcast",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts": {
-      "get": {
-        "description": "Returns a paginated list of broadcasts triggered for this workflow, most recent first",
-        "operationId": "listBroadcasts",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "offset",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "maximum": 9007199254740991,
-              "default": 0,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListBroadcastsResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:read"
-            ]
-          }
-        ],
-        "summary": "List broadcasts for a workflow",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts/{broadcastId}": {
-      "get": {
-        "description": "Returns a single broadcast with its resolved audience size and derived step-outcome counts (sent/failed/skipped/pending)",
-        "operationId": "getBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "broadcastId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BroadcastDetailResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow or broadcast not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:read"
-            ]
-          }
-        ],
-        "summary": "Get a broadcast",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts/{broadcastId}/pause": {
-      "post": {
-        "description": "Holds every send that hasn't gone out yet until the broadcast is resumed. Already-sent emails are unaffected.",
-        "operationId": "pauseBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "broadcastId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BroadcastSummary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow or broadcast not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Broadcast isn't pending or queued",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:write"
-            ]
-          }
-        ],
-        "summary": "Pause a broadcast",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts/{broadcastId}/resume": {
-      "post": {
-        "description": "Lets a paused broadcast carry on sending. The remaining sends keep their original spacing, pushed back by however long it was paused.",
-        "operationId": "resumeBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "broadcastId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BroadcastSummary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow or broadcast not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Broadcast isn't paused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:write"
-            ]
-          }
-        ],
-        "summary": "Resume a paused broadcast",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts/{broadcastId}/cancel": {
-      "post": {
-        "description": "Permanently stops a broadcast: every send that hasn't gone out yet is cancelled. Already-sent emails are unaffected. Cannot be undone.",
-        "operationId": "cancelBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "broadcastId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BroadcastSummary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow or broadcast not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Broadcast isn't pending, queued or paused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:write"
-            ]
-          }
-        ],
-        "summary": "Cancel a broadcast",
-        "tags": [
-          "Broadcasts"
-        ]
-      }
-    },
-    "/workflows/{workflowId}/broadcasts/{broadcastId}/redispatch": {
-      "post": {
-        "description": "Re-runs setup for every matching subscriber who hasn't been set up yet (for example after setup jobs failed), spread over a fresh send window. Subscribers already set up are skipped, so nobody receives the email twice.",
-        "operationId": "redispatchBroadcast",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "broadcastId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BroadcastSummary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Workflow or broadcast not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Broadcast isn't queued",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited. Wait a second and retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "api-key": [
-              "broadcasts:write"
-            ]
-          }
-        ],
-        "summary": "Re-dispatch a broadcast",
-        "tags": [
-          "Broadcasts"
         ]
       }
     },
@@ -5866,6 +5784,7 @@
                 "status": {
                   "type": "string",
                   "enum": [
+                    "draft",
                     "pending",
                     "queued",
                     "failed",
@@ -5892,7 +5811,7 @@
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                 },
-                "workflowName": {
+                "name": {
                   "type": "string"
                 }
               },
@@ -5902,7 +5821,7 @@
                 "matchedCount",
                 "sendOverHours",
                 "createdAt",
-                "workflowName"
+                "name"
               ]
             }
           },
@@ -5919,7 +5838,82 @@
           "offset"
         ]
       },
-      "BroadcastDetailResponse": {
+      "CreateBroadcastRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "default",
+              "none"
+            ]
+          },
+          "previewText": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "fromName": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "replyTo": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceCondition"
+          },
+          "sendOverHours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 168
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "send": {
+            "default": false,
+            "description": "Send immediately and permanently lock the content and audience. Omit to create a draft.",
+            "type": "boolean"
+          },
+          "allowOverPlan": {
+            "description": "Confirm sending above the current subscriber limit, which may increase your monthly bill.",
+            "type": "boolean"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "name",
+          "subject",
+          "body",
+          "audience"
+        ],
+        "additionalProperties": false
+      },
+      "BroadcastResponse": {
         "type": "object",
         "properties": {
           "publicId": {
@@ -5928,6 +5922,7 @@
           "status": {
             "type": "string",
             "enum": [
+              "draft",
               "pending",
               "queued",
               "failed",
@@ -5992,6 +5987,76 @@
                 "type": "null"
               }
             ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceCondition"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previewText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fromName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6007,7 +6072,166 @@
           "bouncedCount",
           "hardBounceCount",
           "softBounceCount",
-          "successRate"
+          "successRate",
+          "name",
+          "audience",
+          "subject",
+          "body",
+          "layout",
+          "previewText",
+          "fromName",
+          "replyTo"
+        ]
+      },
+      "UpdateBroadcastRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "default",
+              "none"
+            ]
+          },
+          "previewText": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fromName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceCondition"
+          },
+          "sendOverHours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 168
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PreviewBroadcastResponse": {
+        "type": "object",
+        "properties": {
+          "matchedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "matchedCount"
+        ]
+      },
+      "SendBroadcastRequest": {
+        "type": "object",
+        "properties": {
+          "allowOverPlan": {
+            "description": "Confirm sending above the current subscriber limit, which may increase your monthly bill.",
+            "type": "boolean"
+          }
+        },
+        "default": {},
+        "additionalProperties": false
+      },
+      "BroadcastSummary": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending",
+              "queued",
+              "failed",
+              "paused",
+              "cancelled",
+              "completed"
+            ],
+            "description": "completed: every matched subscriber has a run and no sends are pending."
+          },
+          "matchedCount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendOverHours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "publicId",
+          "status",
+          "matchedCount",
+          "sendOverHours",
+          "createdAt"
         ]
       },
       "TriggerWorkflowRequest": {
@@ -6095,12 +6319,8 @@
           },
           "type": {
             "default": "automation",
-            "description": "Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.",
             "type": "string",
-            "enum": [
-              "automation",
-              "broadcast"
-            ]
+            "const": "automation"
           },
           "channels": {
             "type": "object",
@@ -6833,6 +7053,21 @@
                     "key",
                     "name"
                   ]
+                },
+                "broadcast": {
+                  "type": "object",
+                  "properties": {
+                    "publicId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "publicId",
+                    "name"
+                  ]
                 }
               },
               "required": [
@@ -6841,8 +7076,7 @@
                 "triggeredAt",
                 "completedAt",
                 "subscriber",
-                "steps",
-                "workflow"
+                "steps"
               ]
             }
           },
@@ -7456,175 +7690,6 @@
           "runs",
           "limit",
           "offset"
-        ]
-      },
-      "TriggerBroadcastRequest": {
-        "type": "object",
-        "properties": {
-          "audience": {
-            "$ref": "#/components/schemas/AudienceCondition"
-          },
-          "sendOverHours": {
-            "description": "Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.",
-            "type": "number",
-            "exclusiveMinimum": 0,
-            "maximum": 168
-          },
-          "allowOverPlan": {
-            "description": "subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it.",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "audience"
-        ]
-      },
-      "PreviewBroadcastResponse": {
-        "type": "object",
-        "properties": {
-          "matchedCount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "matchedCount"
-        ]
-      },
-      "TriggerBroadcastResponse": {
-        "type": "object",
-        "properties": {
-          "broadcastId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "queued",
-              "failed",
-              "paused",
-              "cancelled"
-            ]
-          }
-        },
-        "required": [
-          "broadcastId",
-          "status"
-        ]
-      },
-      "ListBroadcastsResponse": {
-        "type": "object",
-        "properties": {
-          "broadcasts": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "publicId": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "pending",
-                    "queued",
-                    "failed",
-                    "paused",
-                    "cancelled",
-                    "completed"
-                  ],
-                  "description": "completed: every matched subscriber has a run and no sends are pending."
-                },
-                "matchedCount": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "sendOverHours": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                }
-              },
-              "required": [
-                "publicId",
-                "status",
-                "matchedCount",
-                "sendOverHours",
-                "createdAt"
-              ]
-            }
-          },
-          "limit": {
-            "type": "number"
-          },
-          "offset": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "broadcasts",
-          "limit",
-          "offset"
-        ]
-      },
-      "BroadcastSummary": {
-        "type": "object",
-        "properties": {
-          "publicId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "queued",
-              "failed",
-              "paused",
-              "cancelled",
-              "completed"
-            ],
-            "description": "completed: every matched subscriber has a run and no sends are pending."
-          },
-          "matchedCount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "sendOverHours": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": [
-          "publicId",
-          "status",
-          "matchedCount",
-          "sendOverHours",
-          "createdAt"
         ]
       },
       "EmailContentRequest": {

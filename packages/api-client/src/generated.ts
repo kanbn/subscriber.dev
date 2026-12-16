@@ -571,6 +571,7 @@ export type ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = typeof Li
 
 
 export const ListEnvironmentBroadcastsResponseDtoBroadcastsItemStatus = {
+  draft: 'draft',
   pending: 'pending',
   queued: 'queued',
   failed: 'failed',
@@ -589,7 +590,7 @@ export type ListEnvironmentBroadcastsResponseDtoBroadcastsItem = {
   sendOverHours: number | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
-  workflowName: string;
+  name: string;
 };
 
 export interface ListEnvironmentBroadcastsResponseDto {
@@ -598,13 +599,61 @@ export interface ListEnvironmentBroadcastsResponseDto {
   offset: number;
 }
 
+export const OptedInConditionValue = {
+  type: 'optedIn',
+} as const;
+export type OptedInCondition = typeof OptedInConditionValue;
+
+export interface TagCondition {
+  type: 'tag';
+  /** @minLength 1 */
+  tag: string;
+}
+
+export type AttributeConditionOp = typeof AttributeConditionOp[keyof typeof AttributeConditionOp];
+
+
+export const AttributeConditionOp = {
+  equals: 'equals',
+  contains: 'contains',
+  exists: 'exists',
+} as const;
+
+export interface AttributeCondition {
+  type: 'attribute';
+  /** @minLength 1 */
+  field: string;
+  op: AttributeConditionOp;
+  value?: string;
+}
+
+export interface AndCondition {
+  type: 'and';
+  /** @minItems 1 */
+  clauses: AudienceCondition[];
+}
+
+export interface OrCondition {
+  type: 'or';
+  /** @minItems 1 */
+  clauses: AudienceCondition[];
+}
+
+export interface NotCondition {
+  type: 'not';
+  clause: AudienceCondition;
+}
+
+export type AudienceCondition = OptedInCondition | TagCondition | AttributeCondition | AndCondition | OrCondition | NotCondition;
+
 /**
  * completed: every matched subscriber has a run and no sends are pending.
  */
-export type BroadcastDetailResponseDtoStatus = typeof BroadcastDetailResponseDtoStatus[keyof typeof BroadcastDetailResponseDtoStatus];
+export type BroadcastResponseDtoStatus = typeof BroadcastResponseDtoStatus[keyof typeof BroadcastResponseDtoStatus];
 
 
-export const BroadcastDetailResponseDtoStatus = {
+export const BroadcastResponseDtoStatus = {
+  draft: 'draft',
   pending: 'pending',
   queued: 'queued',
   failed: 'failed',
@@ -613,10 +662,18 @@ export const BroadcastDetailResponseDtoStatus = {
   completed: 'completed',
 } as const;
 
-export interface BroadcastDetailResponseDto {
+export type BroadcastResponseDtoLayout = typeof BroadcastResponseDtoLayout[keyof typeof BroadcastResponseDtoLayout] | null;
+
+
+export const BroadcastResponseDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface BroadcastResponseDto {
   publicId: string;
   /** completed: every matched subscriber has a run and no sends are pending. */
-  status: BroadcastDetailResponseDtoStatus;
+  status: BroadcastResponseDtoStatus;
   matchedCount: number | null;
   sendOverHours: number | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -629,6 +686,119 @@ export interface BroadcastDetailResponseDto {
   hardBounceCount: number;
   softBounceCount: number;
   successRate: number | null;
+  name: string;
+  audience: AudienceCondition;
+  subject: string | null;
+  body: string | null;
+  layout: BroadcastResponseDtoLayout;
+  previewText: string | null;
+  fromName: string | null;
+  replyTo: string | null;
+}
+
+export type CreateBroadcastDtoLayout = typeof CreateBroadcastDtoLayout[keyof typeof CreateBroadcastDtoLayout];
+
+
+export const CreateBroadcastDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface CreateBroadcastDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  subject: string;
+  /** @minLength 1 */
+  body: string;
+  layout?: CreateBroadcastDtoLayout;
+  /** @maxLength 255 */
+  previewText?: string;
+  /** @maxLength 255 */
+  fromName?: string;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  replyTo?: string;
+  audience: AudienceCondition;
+  sendOverHours?: number | null;
+  /** Send immediately and permanently lock the content and audience. Omit to create a draft. */
+  send?: boolean;
+  /** Confirm sending above the current subscriber limit, which may increase your monthly bill. */
+  allowOverPlan?: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  idempotencyKey?: string;
+}
+
+export type UpdateBroadcastDtoLayout = typeof UpdateBroadcastDtoLayout[keyof typeof UpdateBroadcastDtoLayout];
+
+
+export const UpdateBroadcastDtoLayout = {
+  default: 'default',
+  none: 'none',
+} as const;
+
+export interface UpdateBroadcastDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name?: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  subject?: string;
+  /** @minLength 1 */
+  body?: string;
+  layout?: UpdateBroadcastDtoLayout;
+  previewText?: string | null;
+  fromName?: string | null;
+  replyTo?: string | null;
+  audience?: AudienceCondition;
+  sendOverHours?: number | null;
+}
+
+export interface PreviewBroadcastResponseDto {
+  matchedCount: number;
+}
+
+export interface SendBroadcastDto {
+  /** Confirm sending above the current subscriber limit, which may increase your monthly bill. */
+  allowOverPlan?: boolean;
+}
+
+/**
+ * completed: every matched subscriber has a run and no sends are pending.
+ */
+export type BroadcastSummaryDtoStatus = typeof BroadcastSummaryDtoStatus[keyof typeof BroadcastSummaryDtoStatus];
+
+
+export const BroadcastSummaryDtoStatus = {
+  draft: 'draft',
+  pending: 'pending',
+  queued: 'queued',
+  failed: 'failed',
+  paused: 'paused',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export interface BroadcastSummaryDto {
+  publicId: string;
+  /** completed: every matched subscriber has a run and no sends are pending. */
+  status: BroadcastSummaryDtoStatus;
+  matchedCount: number | null;
+  sendOverHours: number | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
 }
 
 /**
@@ -666,17 +836,6 @@ export interface TriggerWorkflowResponseDto {
   runPublicId?: string;
   reason?: string;
 }
-
-/**
- * Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way.
- */
-export type CreateWorkflowDtoType = typeof CreateWorkflowDtoType[keyof typeof CreateWorkflowDtoType];
-
-
-export const CreateWorkflowDtoType = {
-  automation: 'automation',
-  broadcast: 'broadcast',
-} as const;
 
 /**
  * Email settings for every email in this workflow. Leave a field out to use the email integration's.
@@ -786,8 +945,7 @@ export interface CreateWorkflowDto {
   name: string;
   /** @maxLength 2000 */
   description?: string;
-  /** Purely organizational: automation workflows are meant to be triggered individually per-subscriber; broadcast workflows are meant to be fanned out via the broadcast endpoint. Either can technically still be used either way. */
-  type?: CreateWorkflowDtoType;
+  type?: 'automation';
   /** Settings for each channel this workflow sends on. Channel-specific, so the workflow itself stays channel-neutral. */
   channels?: CreateWorkflowDtoChannels;
   /**
@@ -1091,6 +1249,11 @@ export type ListEnvironmentRunsResponseDtoRunsItemWorkflow = {
   name: string;
 };
 
+export type ListEnvironmentRunsResponseDtoRunsItemBroadcast = {
+  publicId: string;
+  name: string;
+};
+
 export type ListEnvironmentRunsResponseDtoRunsItem = {
   publicId: string;
   status: ListEnvironmentRunsResponseDtoRunsItemStatus;
@@ -1099,7 +1262,8 @@ export type ListEnvironmentRunsResponseDtoRunsItem = {
   completedAt: string | null;
   subscriber: ListEnvironmentRunsResponseDtoRunsItemSubscriber;
   steps: ListEnvironmentRunsResponseDtoRunsItemStepsItem[];
-  workflow: ListEnvironmentRunsResponseDtoRunsItemWorkflow;
+  workflow?: ListEnvironmentRunsResponseDtoRunsItemWorkflow;
+  broadcast?: ListEnvironmentRunsResponseDtoRunsItemBroadcast;
 };
 
 export interface ListEnvironmentRunsResponseDto {
@@ -1426,143 +1590,6 @@ export interface ListRunsResponseDto {
   runs: ListRunsResponseDtoRunsItem[];
   limit: number;
   offset: number;
-}
-
-export const OptedInConditionValue = {
-  type: 'optedIn',
-} as const;
-export type OptedInCondition = typeof OptedInConditionValue;
-
-export interface TagCondition {
-  type: 'tag';
-  /** @minLength 1 */
-  tag: string;
-}
-
-export type AttributeConditionOp = typeof AttributeConditionOp[keyof typeof AttributeConditionOp];
-
-
-export const AttributeConditionOp = {
-  equals: 'equals',
-  contains: 'contains',
-  exists: 'exists',
-} as const;
-
-export interface AttributeCondition {
-  type: 'attribute';
-  /** @minLength 1 */
-  field: string;
-  op: AttributeConditionOp;
-  value?: string;
-}
-
-export interface AndCondition {
-  type: 'and';
-  /** @minItems 1 */
-  clauses: AudienceCondition[];
-}
-
-export interface OrCondition {
-  type: 'or';
-  /** @minItems 1 */
-  clauses: AudienceCondition[];
-}
-
-export interface NotCondition {
-  type: 'not';
-  clause: AudienceCondition;
-}
-
-export type AudienceCondition = OptedInCondition | TagCondition | AttributeCondition | AndCondition | OrCondition | NotCondition;
-
-export interface TriggerBroadcastDto {
-  audience: AudienceCondition;
-  /**
-     * Spread sends evenly over this many hours (max 168) instead of sending as fast as possible. Gentler on sender reputation for large audiences, and leaves time to pause or cancel.
-     * @maximum 168
-     * @exclusiveMinimum 0
-     */
-  sendOverHours?: number;
-  /** subscriber.dev cloud: confirm sending to more subscribers than the plan includes, which moves the workspace up one plan after 3 days. Without it, such a broadcast is refused with an explanation; ask the user before setting it. */
-  allowOverPlan?: boolean;
-}
-
-export interface PreviewBroadcastResponseDto {
-  matchedCount: number;
-}
-
-export type TriggerBroadcastResponseDtoStatus = typeof TriggerBroadcastResponseDtoStatus[keyof typeof TriggerBroadcastResponseDtoStatus];
-
-
-export const TriggerBroadcastResponseDtoStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-} as const;
-
-export interface TriggerBroadcastResponseDto {
-  broadcastId: string;
-  status: TriggerBroadcastResponseDtoStatus;
-}
-
-/**
- * completed: every matched subscriber has a run and no sends are pending.
- */
-export type ListBroadcastsResponseDtoBroadcastsItemStatus = typeof ListBroadcastsResponseDtoBroadcastsItemStatus[keyof typeof ListBroadcastsResponseDtoBroadcastsItemStatus];
-
-
-export const ListBroadcastsResponseDtoBroadcastsItemStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-  completed: 'completed',
-} as const;
-
-export type ListBroadcastsResponseDtoBroadcastsItem = {
-  publicId: string;
-  /** completed: every matched subscriber has a run and no sends are pending. */
-  status: ListBroadcastsResponseDtoBroadcastsItemStatus;
-  /** @nullable */
-  matchedCount: number | null;
-  /** @nullable */
-  sendOverHours: number | null;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-};
-
-export interface ListBroadcastsResponseDto {
-  broadcasts: ListBroadcastsResponseDtoBroadcastsItem[];
-  limit: number;
-  offset: number;
-}
-
-/**
- * completed: every matched subscriber has a run and no sends are pending.
- */
-export type BroadcastSummaryDtoStatus = typeof BroadcastSummaryDtoStatus[keyof typeof BroadcastSummaryDtoStatus];
-
-
-export const BroadcastSummaryDtoStatus = {
-  pending: 'pending',
-  queued: 'queued',
-  failed: 'failed',
-  paused: 'paused',
-  cancelled: 'cancelled',
-  completed: 'completed',
-} as const;
-
-export interface BroadcastSummaryDto {
-  publicId: string;
-  /** completed: every matched subscriber has a run and no sends are pending. */
-  status: BroadcastSummaryDtoStatus;
-  matchedCount: number | null;
-  sendOverHours: number | null;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
 }
 
 export type BounceWebhookBodyDtoBounceType = typeof BounceWebhookBodyDtoBounceType[keyof typeof BounceWebhookBodyDtoBounceType];
@@ -2043,7 +2070,7 @@ q?: string;
 emailOptedIn?: 'true' | 'false';
 };
 
-export type ListEnvironmentBroadcastsParams = {
+export type ListBroadcastsParams = {
 /**
  * @minimum 1
  * @maximum 100
@@ -2055,14 +2082,9 @@ limit?: number;
  */
 offset?: number;
 /**
- * Case-insensitive partial workflow name
+ * Case-insensitive partial broadcast name
  */
 q?: string;
-/**
- * Workflow public ID
- * @minLength 1
- */
-workflowId?: string;
 };
 
 export type ListWorkflowsParams = {
@@ -2084,7 +2106,6 @@ export type ListWorkflowsType = typeof ListWorkflowsType[keyof typeof ListWorkfl
 
 export const ListWorkflowsType = {
   automation: 'automation',
-  broadcast: 'broadcast',
 } as const;
 
 export type ListEnvironmentRunsParams = {
@@ -2101,19 +2122,6 @@ offset?: number;
 };
 
 export type ListWorkflowRunsParams = {
-/**
- * @minimum 1
- * @maximum 100
- */
-limit?: number;
-/**
- * @minimum 0
- * @maximum 9007199254740991
- */
-offset?: number;
-};
-
-export type ListBroadcastsParams = {
 /**
  * @minimum 1
  * @maximum 100
@@ -4895,19 +4903,19 @@ export const useUnsubscribe = <TError = void,
       return useMutation(getUnsubscribeMutationOptions(options), queryClient);
     }
 
-export type listEnvironmentBroadcastsResponse200 = {
+export type listBroadcastsResponse200 = {
   data: ListEnvironmentBroadcastsResponseDto
   status: 200
 }
 
-export type listEnvironmentBroadcastsResponseSuccess = (listEnvironmentBroadcastsResponse200) & {
+export type listBroadcastsResponseSuccess = (listBroadcastsResponse200) & {
   headers: Headers;
 };
 ;
 
-export type listEnvironmentBroadcastsResponse = (listEnvironmentBroadcastsResponseSuccess)
+export type listBroadcastsResponse = (listBroadcastsResponseSuccess)
 
-export const getListEnvironmentBroadcastsUrl = (params?: ListEnvironmentBroadcastsParams,) => {
+export const getListBroadcastsUrl = (params?: ListBroadcastsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -4925,9 +4933,9 @@ export const getListEnvironmentBroadcastsUrl = (params?: ListEnvironmentBroadcas
 /**
  * @summary List recent broadcasts across an environment
  */
-export const listEnvironmentBroadcasts = async (params?: ListEnvironmentBroadcastsParams, options?: Parameters<typeof customFetch>[1]): Promise<listEnvironmentBroadcastsResponse> => {
+export const listBroadcasts = async (params?: ListBroadcastsParams, options?: Parameters<typeof customFetch>[1]): Promise<listBroadcastsResponse> => {
 
-  return customFetch<listEnvironmentBroadcastsResponse>(getListEnvironmentBroadcastsUrl(params),
+  return customFetch<listBroadcastsResponse>(getListBroadcastsUrl(params),
   {
       credentials: 'include',
     ...options,
@@ -4941,69 +4949,69 @@ export const listEnvironmentBroadcasts = async (params?: ListEnvironmentBroadcas
 
 
 
-export const getListEnvironmentBroadcastsQueryKey = (params?: ListEnvironmentBroadcastsParams,) => {
+export const getListBroadcastsQueryKey = (params?: ListBroadcastsParams,) => {
     return [
     `/broadcasts`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListEnvironmentBroadcastsQueryOptions = <TData = Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError = unknown>(params?: ListEnvironmentBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListBroadcastsQueryOptions = <TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = unknown>(params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListEnvironmentBroadcastsQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getListBroadcastsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>> = ({ signal }) => listEnvironmentBroadcasts(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBroadcasts>>> = ({ signal }) => listBroadcasts(params, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type ListEnvironmentBroadcastsQueryResult = NonNullable<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>>
-export type ListEnvironmentBroadcastsQueryError = unknown
+export type ListBroadcastsQueryResult = NonNullable<Awaited<ReturnType<typeof listBroadcasts>>>
+export type ListBroadcastsQueryError = unknown
 
 
-export function useListEnvironmentBroadcasts<TData = Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError = unknown>(
- params: undefined |  ListEnvironmentBroadcastsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData>> & Pick<
+export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = unknown>(
+ params: undefined |  ListBroadcastsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listEnvironmentBroadcasts>>,
+          Awaited<ReturnType<typeof listBroadcasts>>,
           TError,
-          Awaited<ReturnType<typeof listEnvironmentBroadcasts>>
+          Awaited<ReturnType<typeof listBroadcasts>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListEnvironmentBroadcasts<TData = Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError = unknown>(
- params?: ListEnvironmentBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData>> & Pick<
+export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = unknown>(
+ params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listEnvironmentBroadcasts>>,
+          Awaited<ReturnType<typeof listBroadcasts>>,
           TError,
-          Awaited<ReturnType<typeof listEnvironmentBroadcasts>>
+          Awaited<ReturnType<typeof listBroadcasts>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListEnvironmentBroadcasts<TData = Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError = unknown>(
- params?: ListEnvironmentBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = unknown>(
+ params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary List recent broadcasts across an environment
  */
 
-export function useListEnvironmentBroadcasts<TData = Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError = unknown>(
- params?: ListEnvironmentBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEnvironmentBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = unknown>(
+ params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListEnvironmentBroadcastsQueryOptions(params,options)
+  const queryOptions = getListBroadcastsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -5016,26 +5024,134 @@ export function useListEnvironmentBroadcasts<TData = Awaited<ReturnType<typeof l
 
 
 
-export type getBroadcastByIdResponse200 = {
-  data: BroadcastDetailResponseDto
+export type createBroadcastResponse201 = {
+  data: BroadcastResponseDto
+  status: 201
+}
+
+export type createBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type createBroadcastResponseSuccess = (createBroadcastResponse201) & {
+  headers: Headers;
+};
+export type createBroadcastResponseError = (createBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type createBroadcastResponse = (createBroadcastResponseSuccess | createBroadcastResponseError)
+
+export const getCreateBroadcastUrl = () => {
+
+
+
+
+  return `/broadcasts`
+}
+
+/**
+ * @summary Create an email broadcast draft or send immediately
+ */
+export const createBroadcast = async (createBroadcastDto: CreateBroadcastDto, options?: Parameters<typeof customFetch>[1]): Promise<createBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<createBroadcastResponse>(getCreateBroadcastUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBroadcastDto)
+  }
+);}
+
+
+
+
+
+export const getCreateBroadcastMutationKey = () => ['createBroadcast'] as const;
+
+export const getCreateBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBroadcast>>, TError,CreateBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBroadcast>>, TError,CreateBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getCreateBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBroadcast>>, CreateBroadcastMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBroadcast(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof createBroadcast>>>
+    export type CreateBroadcastMutationBody = CreateBroadcastDto
+    export type CreateBroadcastMutationError = void
+    export type CreateBroadcastMutationVariables = {data: CreateBroadcastDto}
+
+    /**
+ * @summary Create an email broadcast draft or send immediately
+ */
+export const useCreateBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBroadcast>>, TError,CreateBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createBroadcast>>,
+        TError,
+        CreateBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateBroadcastMutationOptions(options), queryClient);
+    }
+
+export type getBroadcastResponse200 = {
+  data: BroadcastResponseDto
   status: 200
 }
 
-export type getBroadcastByIdResponse404 = {
+export type getBroadcastResponse404 = {
   data: void
   status: 404
 }
 
-export type getBroadcastByIdResponseSuccess = (getBroadcastByIdResponse200) & {
+export type getBroadcastResponseSuccess = (getBroadcastResponse200) & {
   headers: Headers;
 };
-export type getBroadcastByIdResponseError = (getBroadcastByIdResponse404) & {
+export type getBroadcastResponseError = (getBroadcastResponse404) & {
   headers: Headers;
 };
 
-export type getBroadcastByIdResponse = (getBroadcastByIdResponseSuccess | getBroadcastByIdResponseError)
+export type getBroadcastResponse = (getBroadcastResponseSuccess | getBroadcastResponseError)
 
-export const getGetBroadcastByIdUrl = (broadcastId: string,) => {
+export const getGetBroadcastUrl = (broadcastId: string,) => {
 
 
 
@@ -5046,9 +5162,9 @@ export const getGetBroadcastByIdUrl = (broadcastId: string,) => {
 /**
  * @summary Get a broadcast in the current environment
  */
-export const getBroadcastById = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<getBroadcastByIdResponse> => {
+export const getBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<getBroadcastResponse> => {
 
-  return customFetch<getBroadcastByIdResponse>(getGetBroadcastByIdUrl(broadcastId),
+  return customFetch<getBroadcastResponse>(getGetBroadcastUrl(broadcastId),
   {
       credentials: 'include',
     ...options,
@@ -5062,69 +5178,69 @@ export const getBroadcastById = async (broadcastId: string, options?: Parameters
 
 
 
-export const getGetBroadcastByIdQueryKey = (broadcastId: string,) => {
+export const getGetBroadcastQueryKey = (broadcastId: string,) => {
     return [
     `/broadcasts/${broadcastId}`
     ] as const;
     }
 
 
-export const getGetBroadcastByIdQueryOptions = <TData = Awaited<ReturnType<typeof getBroadcastById>>, TError = void>(broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetBroadcastQueryOptions = <TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetBroadcastByIdQueryKey(broadcastId);
+  const queryKey =  queryOptions?.queryKey ?? getGetBroadcastQueryKey(broadcastId);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBroadcastById>>> = ({ signal }) => getBroadcastById(broadcastId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBroadcast>>> = ({ signal }) => getBroadcast(broadcastId, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: broadcastId !== null && broadcastId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: broadcastId !== null && broadcastId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetBroadcastByIdQueryResult = NonNullable<Awaited<ReturnType<typeof getBroadcastById>>>
-export type GetBroadcastByIdQueryError = void
+export type GetBroadcastQueryResult = NonNullable<Awaited<ReturnType<typeof getBroadcast>>>
+export type GetBroadcastQueryError = void
 
 
-export function useGetBroadcastById<TData = Awaited<ReturnType<typeof getBroadcastById>>, TError = void>(
- broadcastId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData>> & Pick<
+export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
+ broadcastId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getBroadcastById>>,
+          Awaited<ReturnType<typeof getBroadcast>>,
           TError,
-          Awaited<ReturnType<typeof getBroadcastById>>
+          Awaited<ReturnType<typeof getBroadcast>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBroadcastById<TData = Awaited<ReturnType<typeof getBroadcastById>>, TError = void>(
- broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData>> & Pick<
+export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
+ broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getBroadcastById>>,
+          Awaited<ReturnType<typeof getBroadcast>>,
           TError,
-          Awaited<ReturnType<typeof getBroadcastById>>
+          Awaited<ReturnType<typeof getBroadcast>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBroadcastById<TData = Awaited<ReturnType<typeof getBroadcastById>>, TError = void>(
- broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
+ broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Get a broadcast in the current environment
  */
 
-export function useGetBroadcastById<TData = Awaited<ReturnType<typeof getBroadcastById>>, TError = void>(
- broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcastById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
+ broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetBroadcastByIdQueryOptions(broadcastId,options)
+  const queryOptions = getGetBroadcastQueryOptions(broadcastId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -5136,6 +5252,729 @@ export function useGetBroadcastById<TData = Awaited<ReturnType<typeof getBroadca
 
 
 
+
+export type updateBroadcastResponse200 = {
+  data: BroadcastResponseDto
+  status: 200
+}
+
+export type updateBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type updateBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type updateBroadcastResponseSuccess = (updateBroadcastResponse200) & {
+  headers: Headers;
+};
+export type updateBroadcastResponseError = (updateBroadcastResponse404 | updateBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type updateBroadcastResponse = (updateBroadcastResponseSuccess | updateBroadcastResponseError)
+
+export const getUpdateBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}`
+}
+
+/**
+ * @summary Edit a broadcast draft
+ */
+export const updateBroadcast = async (broadcastId: string,
+    updateBroadcastDto: UpdateBroadcastDto, options?: Parameters<typeof customFetch>[1]): Promise<updateBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<updateBroadcastResponse>(getUpdateBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateBroadcastDto)
+  }
+);}
+
+
+
+
+
+export const getUpdateBroadcastMutationKey = () => ['updateBroadcast'] as const;
+
+export const getUpdateBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBroadcast>>, TError,UpdateBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBroadcast>>, TError,UpdateBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getUpdateBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBroadcast>>, UpdateBroadcastMutationVariables> = (props) => {
+          const {broadcastId,data} = props ?? {};
+
+          return  updateBroadcast(broadcastId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof updateBroadcast>>>
+    export type UpdateBroadcastMutationBody = UpdateBroadcastDto
+    export type UpdateBroadcastMutationError = void
+    export type UpdateBroadcastMutationVariables = {broadcastId: string;data: UpdateBroadcastDto}
+
+    /**
+ * @summary Edit a broadcast draft
+ */
+export const useUpdateBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBroadcast>>, TError,UpdateBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateBroadcast>>,
+        TError,
+        UpdateBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateBroadcastMutationOptions(options), queryClient);
+    }
+
+export type deleteBroadcastResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type deleteBroadcastResponseSuccess = (deleteBroadcastResponse204) & {
+  headers: Headers;
+};
+export type deleteBroadcastResponseError = (deleteBroadcastResponse404 | deleteBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type deleteBroadcastResponse = (deleteBroadcastResponseSuccess | deleteBroadcastResponseError)
+
+export const getDeleteBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}`
+}
+
+/**
+ * @summary Soft delete a draft or finished broadcast
+ */
+export const deleteBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteBroadcastResponse> => {
+
+  return customFetch<deleteBroadcastResponse>(getDeleteBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBroadcastMutationKey = () => ['deleteBroadcast'] as const;
+
+export const getDeleteBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBroadcast>>, TError,DeleteBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBroadcast>>, TError,DeleteBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBroadcast>>, DeleteBroadcastMutationVariables> = (props) => {
+          const {broadcastId} = props ?? {};
+
+          return  deleteBroadcast(broadcastId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBroadcast>>>
+
+    export type DeleteBroadcastMutationError = void
+    export type DeleteBroadcastMutationVariables = {broadcastId: string}
+
+    /**
+ * @summary Soft delete a draft or finished broadcast
+ */
+export const useDeleteBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBroadcast>>, TError,DeleteBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBroadcast>>,
+        TError,
+        DeleteBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteBroadcastMutationOptions(options), queryClient);
+    }
+
+export type previewBroadcastResponse200 = {
+  data: PreviewBroadcastResponseDto
+  status: 200
+}
+
+export type previewBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type previewBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type previewBroadcastResponseSuccess = (previewBroadcastResponse200) & {
+  headers: Headers;
+};
+export type previewBroadcastResponseError = (previewBroadcastResponse404 | previewBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type previewBroadcastResponse = (previewBroadcastResponseSuccess | previewBroadcastResponseError)
+
+export const getPreviewBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/preview`
+}
+
+/**
+ * @summary Count recipients matching the draft audience
+ */
+export const previewBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<previewBroadcastResponse> => {
+
+  return customFetch<previewBroadcastResponse>(getPreviewBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewBroadcastMutationKey = () => ['previewBroadcast'] as const;
+
+export const getPreviewBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getPreviewBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewBroadcast>>, PreviewBroadcastMutationVariables> = (props) => {
+          const {broadcastId} = props ?? {};
+
+          return  previewBroadcast(broadcastId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof previewBroadcast>>>
+
+    export type PreviewBroadcastMutationError = void
+    export type PreviewBroadcastMutationVariables = {broadcastId: string}
+
+    /**
+ * @summary Count recipients matching the draft audience
+ */
+export const usePreviewBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewBroadcast>>,
+        TError,
+        PreviewBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewBroadcastMutationOptions(options), queryClient);
+    }
+
+export type sendBroadcastResponse200 = {
+  data: BroadcastResponseDto
+  status: 200
+}
+
+export type sendBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type sendBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type sendBroadcastResponseSuccess = (sendBroadcastResponse200) & {
+  headers: Headers;
+};
+export type sendBroadcastResponseError = (sendBroadcastResponse404 | sendBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type sendBroadcastResponse = (sendBroadcastResponseSuccess | sendBroadcastResponseError)
+
+export const getSendBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/send`
+}
+
+/**
+ * @summary Lock the draft and queue delivery
+ */
+export const sendBroadcast = async (broadcastId: string,
+    sendBroadcastDto: SendBroadcastDto, options?: Parameters<typeof customFetch>[1]): Promise<sendBroadcastResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<sendBroadcastResponse>(getSendBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sendBroadcastDto)
+  }
+);}
+
+
+
+
+
+export const getSendBroadcastMutationKey = () => ['sendBroadcast'] as const;
+
+export const getSendBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBroadcast>>, TError,SendBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendBroadcast>>, TError,SendBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getSendBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendBroadcast>>, SendBroadcastMutationVariables> = (props) => {
+          const {broadcastId,data} = props ?? {};
+
+          return  sendBroadcast(broadcastId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof sendBroadcast>>>
+    export type SendBroadcastMutationBody = SendBroadcastDto
+    export type SendBroadcastMutationError = void
+    export type SendBroadcastMutationVariables = {broadcastId: string;data: SendBroadcastDto}
+
+    /**
+ * @summary Lock the draft and queue delivery
+ */
+export const useSendBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendBroadcast>>, TError,SendBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendBroadcast>>,
+        TError,
+        SendBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendBroadcastMutationOptions(options), queryClient);
+    }
+
+export type pauseBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type pauseBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type pauseBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type pauseBroadcastResponseSuccess = (pauseBroadcastResponse200) & {
+  headers: Headers;
+};
+export type pauseBroadcastResponseError = (pauseBroadcastResponse404 | pauseBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type pauseBroadcastResponse = (pauseBroadcastResponseSuccess | pauseBroadcastResponseError)
+
+export const getPauseBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/pause`
+}
+
+/**
+ * @summary Pause a broadcast
+ */
+export const pauseBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<pauseBroadcastResponse> => {
+
+  return customFetch<pauseBroadcastResponse>(getPauseBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPauseBroadcastMutationKey = () => ['pauseBroadcast'] as const;
+
+export const getPauseBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getPauseBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseBroadcast>>, PauseBroadcastMutationVariables> = (props) => {
+          const {broadcastId} = props ?? {};
+
+          return  pauseBroadcast(broadcastId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof pauseBroadcast>>>
+
+    export type PauseBroadcastMutationError = void
+    export type PauseBroadcastMutationVariables = {broadcastId: string}
+
+    /**
+ * @summary Pause a broadcast
+ */
+export const usePauseBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseBroadcast>>,
+        TError,
+        PauseBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPauseBroadcastMutationOptions(options), queryClient);
+    }
+
+export type resumeBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type resumeBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type resumeBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type resumeBroadcastResponseSuccess = (resumeBroadcastResponse200) & {
+  headers: Headers;
+};
+export type resumeBroadcastResponseError = (resumeBroadcastResponse404 | resumeBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type resumeBroadcastResponse = (resumeBroadcastResponseSuccess | resumeBroadcastResponseError)
+
+export const getResumeBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/resume`
+}
+
+/**
+ * @summary Resume a broadcast
+ */
+export const resumeBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<resumeBroadcastResponse> => {
+
+  return customFetch<resumeBroadcastResponse>(getResumeBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResumeBroadcastMutationKey = () => ['resumeBroadcast'] as const;
+
+export const getResumeBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getResumeBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeBroadcast>>, ResumeBroadcastMutationVariables> = (props) => {
+          const {broadcastId} = props ?? {};
+
+          return  resumeBroadcast(broadcastId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof resumeBroadcast>>>
+
+    export type ResumeBroadcastMutationError = void
+    export type ResumeBroadcastMutationVariables = {broadcastId: string}
+
+    /**
+ * @summary Resume a broadcast
+ */
+export const useResumeBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resumeBroadcast>>,
+        TError,
+        ResumeBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResumeBroadcastMutationOptions(options), queryClient);
+    }
+
+export type cancelBroadcastResponse200 = {
+  data: BroadcastSummaryDto
+  status: 200
+}
+
+export type cancelBroadcastResponse404 = {
+  data: void
+  status: 404
+}
+
+export type cancelBroadcastResponse409 = {
+  data: void
+  status: 409
+}
+
+export type cancelBroadcastResponseSuccess = (cancelBroadcastResponse200) & {
+  headers: Headers;
+};
+export type cancelBroadcastResponseError = (cancelBroadcastResponse404 | cancelBroadcastResponse409) & {
+  headers: Headers;
+};
+
+export type cancelBroadcastResponse = (cancelBroadcastResponseSuccess | cancelBroadcastResponseError)
+
+export const getCancelBroadcastUrl = (broadcastId: string,) => {
+
+
+
+
+  return `/broadcasts/${broadcastId}/cancel`
+}
+
+/**
+ * @summary Cancel a broadcast
+ */
+export const cancelBroadcast = async (broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelBroadcastResponse> => {
+
+  return customFetch<cancelBroadcastResponse>(getCancelBroadcastUrl(broadcastId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelBroadcastMutationKey = () => ['cancelBroadcast'] as const;
+
+export const getCancelBroadcastMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext> => {
+
+const mutationKey = getCancelBroadcastMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelBroadcast>>, CancelBroadcastMutationVariables> = (props) => {
+          const {broadcastId} = props ?? {};
+
+          return  cancelBroadcast(broadcastId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof cancelBroadcast>>>
+
+    export type CancelBroadcastMutationError = void
+    export type CancelBroadcastMutationVariables = {broadcastId: string}
+
+    /**
+ * @summary Cancel a broadcast
+ */
+export const useCancelBroadcast = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelBroadcast>>,
+        TError,
+        CancelBroadcastMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelBroadcastMutationOptions(options), queryClient);
+    }
 
 export type triggerWorkflowResponse200 = {
   data: TriggerWorkflowResponseDto
@@ -6076,911 +6915,6 @@ export function useListWorkflowRuns<TData = Awaited<ReturnType<typeof listWorkfl
 
 
 
-
-export type previewBroadcastResponse200 = {
-  data: PreviewBroadcastResponseDto
-  status: 200
-}
-
-export type previewBroadcastResponse400 = {
-  data: void
-  status: 400
-}
-
-export type previewBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type previewBroadcastResponseSuccess = (previewBroadcastResponse200) & {
-  headers: Headers;
-};
-export type previewBroadcastResponseError = (previewBroadcastResponse400 | previewBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type previewBroadcastResponse = (previewBroadcastResponseSuccess | previewBroadcastResponseError)
-
-export const getPreviewBroadcastUrl = (workflowId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcast/preview`
-}
-
-/**
- * Resolves the audience query and returns how many subscribers currently match, without creating or sending anything. Intended for confirming a broadcast's blast radius before triggering it.
- * @summary Preview a broadcast's audience size
- */
-export const previewBroadcast = async (workflowId: string,
-    triggerBroadcastDto: TriggerBroadcastDto, options?: Parameters<typeof customFetch>[1]): Promise<previewBroadcastResponse> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<previewBroadcastResponse>(getPreviewBroadcastUrl(workflowId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(triggerBroadcastDto)
-  }
-);}
-
-
-
-
-
-export const getPreviewBroadcastMutationKey = () => ['previewBroadcast'] as const;
-
-export const getPreviewBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getPreviewBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewBroadcast>>, PreviewBroadcastMutationVariables> = (props) => {
-          const {workflowId,data} = props ?? {};
-
-          return  previewBroadcast(workflowId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PreviewBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof previewBroadcast>>>
-    export type PreviewBroadcastMutationBody = TriggerBroadcastDto
-    export type PreviewBroadcastMutationError = void
-    export type PreviewBroadcastMutationVariables = {workflowId: string;data: TriggerBroadcastDto}
-
-    /**
- * @summary Preview a broadcast's audience size
- */
-export const usePreviewBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewBroadcast>>, TError,PreviewBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof previewBroadcast>>,
-        TError,
-        PreviewBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPreviewBroadcastMutationOptions(options), queryClient);
-    }
-
-export type triggerBroadcastResponse200 = {
-  data: TriggerBroadcastResponseDto
-  status: 200
-}
-
-export type triggerBroadcastResponse400 = {
-  data: void
-  status: 400
-}
-
-export type triggerBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type triggerBroadcastResponseSuccess = (triggerBroadcastResponse200) & {
-  headers: Headers;
-};
-export type triggerBroadcastResponseError = (triggerBroadcastResponse400 | triggerBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type triggerBroadcastResponse = (triggerBroadcastResponseSuccess | triggerBroadcastResponseError)
-
-export const getTriggerBroadcastUrl = (workflowId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcast`
-}
-
-/**
- * Fans this workflow out to every subscriber matching the audience query. Resolving the audience and scheduling sends happens asynchronously — poll the returned broadcast (via listBroadcasts/getBroadcast) for progress.
- * @summary Trigger a broadcast
- */
-export const triggerBroadcast = async (workflowId: string,
-    triggerBroadcastDto: TriggerBroadcastDto, options?: Parameters<typeof customFetch>[1]): Promise<triggerBroadcastResponse> => {
-
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return customFetch<triggerBroadcastResponse>(getTriggerBroadcastUrl(workflowId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(triggerBroadcastDto)
-  }
-);}
-
-
-
-
-
-export const getTriggerBroadcastMutationKey = () => ['triggerBroadcast'] as const;
-
-export const getTriggerBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerBroadcast>>, TError,TriggerBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof triggerBroadcast>>, TError,TriggerBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getTriggerBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerBroadcast>>, TriggerBroadcastMutationVariables> = (props) => {
-          const {workflowId,data} = props ?? {};
-
-          return  triggerBroadcast(workflowId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type TriggerBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof triggerBroadcast>>>
-    export type TriggerBroadcastMutationBody = TriggerBroadcastDto
-    export type TriggerBroadcastMutationError = void
-    export type TriggerBroadcastMutationVariables = {workflowId: string;data: TriggerBroadcastDto}
-
-    /**
- * @summary Trigger a broadcast
- */
-export const useTriggerBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerBroadcast>>, TError,TriggerBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof triggerBroadcast>>,
-        TError,
-        TriggerBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getTriggerBroadcastMutationOptions(options), queryClient);
-    }
-
-export type listBroadcastsResponse200 = {
-  data: ListBroadcastsResponseDto
-  status: 200
-}
-
-export type listBroadcastsResponse404 = {
-  data: void
-  status: 404
-}
-
-export type listBroadcastsResponseSuccess = (listBroadcastsResponse200) & {
-  headers: Headers;
-};
-export type listBroadcastsResponseError = (listBroadcastsResponse404) & {
-  headers: Headers;
-};
-
-export type listBroadcastsResponse = (listBroadcastsResponseSuccess | listBroadcastsResponseError)
-
-export const getListBroadcastsUrl = (workflowId: string,
-    params?: ListBroadcastsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/workflows/${workflowId}/broadcasts?${stringifiedParams}` : `/workflows/${workflowId}/broadcasts`
-}
-
-/**
- * Returns a paginated list of broadcasts triggered for this workflow, most recent first
- * @summary List broadcasts for a workflow
- */
-export const listBroadcasts = async (workflowId: string,
-    params?: ListBroadcastsParams, options?: Parameters<typeof customFetch>[1]): Promise<listBroadcastsResponse> => {
-
-  return customFetch<listBroadcastsResponse>(getListBroadcastsUrl(workflowId,params),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListBroadcastsQueryKey = (workflowId: string,
-    params?: ListBroadcastsParams,) => {
-    return [
-    `/workflows/${workflowId}/broadcasts`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getListBroadcastsQueryOptions = <TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = void>(workflowId: string,
-    params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListBroadcastsQueryKey(workflowId,params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBroadcasts>>> = ({ signal }) => listBroadcasts(workflowId,params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: workflowId !== null && workflowId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListBroadcastsQueryResult = NonNullable<Awaited<ReturnType<typeof listBroadcasts>>>
-export type ListBroadcastsQueryError = void
-
-
-export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = void>(
- workflowId: string,
-    params: undefined |  ListBroadcastsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listBroadcasts>>,
-          TError,
-          Awaited<ReturnType<typeof listBroadcasts>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = void>(
- workflowId: string,
-    params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listBroadcasts>>,
-          TError,
-          Awaited<ReturnType<typeof listBroadcasts>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = void>(
- workflowId: string,
-    params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List broadcasts for a workflow
- */
-
-export function useListBroadcasts<TData = Awaited<ReturnType<typeof listBroadcasts>>, TError = void>(
- workflowId: string,
-    params?: ListBroadcastsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBroadcasts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListBroadcastsQueryOptions(workflowId,params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export type getBroadcastResponse200 = {
-  data: BroadcastDetailResponseDto
-  status: 200
-}
-
-export type getBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type getBroadcastResponseSuccess = (getBroadcastResponse200) & {
-  headers: Headers;
-};
-export type getBroadcastResponseError = (getBroadcastResponse404) & {
-  headers: Headers;
-};
-
-export type getBroadcastResponse = (getBroadcastResponseSuccess | getBroadcastResponseError)
-
-export const getGetBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}`
-}
-
-/**
- * Returns a single broadcast with its resolved audience size and derived step-outcome counts (sent/failed/skipped/pending)
- * @summary Get a broadcast
- */
-export const getBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<getBroadcastResponse> => {
-
-  return customFetch<getBroadcastResponse>(getGetBroadcastUrl(workflowId,broadcastId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetBroadcastQueryKey = (workflowId: string,
-    broadcastId: string,) => {
-    return [
-    `/workflows/${workflowId}/broadcasts/${broadcastId}`
-    ] as const;
-    }
-
-
-export const getGetBroadcastQueryOptions = <TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(workflowId: string,
-    broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetBroadcastQueryKey(workflowId,broadcastId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBroadcast>>> = ({ signal }) => getBroadcast(workflowId,broadcastId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: workflowId !== null && workflowId !== undefined && broadcastId !== null && broadcastId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetBroadcastQueryResult = NonNullable<Awaited<ReturnType<typeof getBroadcast>>>
-export type GetBroadcastQueryError = void
-
-
-export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
- workflowId: string,
-    broadcastId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getBroadcast>>,
-          TError,
-          Awaited<ReturnType<typeof getBroadcast>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
- workflowId: string,
-    broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getBroadcast>>,
-          TError,
-          Awaited<ReturnType<typeof getBroadcast>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
- workflowId: string,
-    broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a broadcast
- */
-
-export function useGetBroadcast<TData = Awaited<ReturnType<typeof getBroadcast>>, TError = void>(
- workflowId: string,
-    broadcastId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBroadcast>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetBroadcastQueryOptions(workflowId,broadcastId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export type pauseBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type pauseBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type pauseBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type pauseBroadcastResponseSuccess = (pauseBroadcastResponse200) & {
-  headers: Headers;
-};
-export type pauseBroadcastResponseError = (pauseBroadcastResponse404 | pauseBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type pauseBroadcastResponse = (pauseBroadcastResponseSuccess | pauseBroadcastResponseError)
-
-export const getPauseBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/pause`
-}
-
-/**
- * Holds every send that hasn't gone out yet until the broadcast is resumed. Already-sent emails are unaffected.
- * @summary Pause a broadcast
- */
-export const pauseBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<pauseBroadcastResponse> => {
-
-  return customFetch<pauseBroadcastResponse>(getPauseBroadcastUrl(workflowId,broadcastId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getPauseBroadcastMutationKey = () => ['pauseBroadcast'] as const;
-
-export const getPauseBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getPauseBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseBroadcast>>, PauseBroadcastMutationVariables> = (props) => {
-          const {workflowId,broadcastId} = props ?? {};
-
-          return  pauseBroadcast(workflowId,broadcastId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PauseBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof pauseBroadcast>>>
-
-    export type PauseBroadcastMutationError = void
-    export type PauseBroadcastMutationVariables = {workflowId: string;broadcastId: string}
-
-    /**
- * @summary Pause a broadcast
- */
-export const usePauseBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseBroadcast>>, TError,PauseBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof pauseBroadcast>>,
-        TError,
-        PauseBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPauseBroadcastMutationOptions(options), queryClient);
-    }
-
-export type resumeBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type resumeBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type resumeBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type resumeBroadcastResponseSuccess = (resumeBroadcastResponse200) & {
-  headers: Headers;
-};
-export type resumeBroadcastResponseError = (resumeBroadcastResponse404 | resumeBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type resumeBroadcastResponse = (resumeBroadcastResponseSuccess | resumeBroadcastResponseError)
-
-export const getResumeBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/resume`
-}
-
-/**
- * Lets a paused broadcast carry on sending. The remaining sends keep their original spacing, pushed back by however long it was paused.
- * @summary Resume a paused broadcast
- */
-export const resumeBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<resumeBroadcastResponse> => {
-
-  return customFetch<resumeBroadcastResponse>(getResumeBroadcastUrl(workflowId,broadcastId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getResumeBroadcastMutationKey = () => ['resumeBroadcast'] as const;
-
-export const getResumeBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getResumeBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeBroadcast>>, ResumeBroadcastMutationVariables> = (props) => {
-          const {workflowId,broadcastId} = props ?? {};
-
-          return  resumeBroadcast(workflowId,broadcastId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ResumeBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof resumeBroadcast>>>
-
-    export type ResumeBroadcastMutationError = void
-    export type ResumeBroadcastMutationVariables = {workflowId: string;broadcastId: string}
-
-    /**
- * @summary Resume a paused broadcast
- */
-export const useResumeBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeBroadcast>>, TError,ResumeBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof resumeBroadcast>>,
-        TError,
-        ResumeBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getResumeBroadcastMutationOptions(options), queryClient);
-    }
-
-export type cancelBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type cancelBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type cancelBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type cancelBroadcastResponseSuccess = (cancelBroadcastResponse200) & {
-  headers: Headers;
-};
-export type cancelBroadcastResponseError = (cancelBroadcastResponse404 | cancelBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type cancelBroadcastResponse = (cancelBroadcastResponseSuccess | cancelBroadcastResponseError)
-
-export const getCancelBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/cancel`
-}
-
-/**
- * Permanently stops a broadcast: every send that hasn't gone out yet is cancelled. Already-sent emails are unaffected. Cannot be undone.
- * @summary Cancel a broadcast
- */
-export const cancelBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelBroadcastResponse> => {
-
-  return customFetch<cancelBroadcastResponse>(getCancelBroadcastUrl(workflowId,broadcastId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getCancelBroadcastMutationKey = () => ['cancelBroadcast'] as const;
-
-export const getCancelBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getCancelBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelBroadcast>>, CancelBroadcastMutationVariables> = (props) => {
-          const {workflowId,broadcastId} = props ?? {};
-
-          return  cancelBroadcast(workflowId,broadcastId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CancelBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof cancelBroadcast>>>
-
-    export type CancelBroadcastMutationError = void
-    export type CancelBroadcastMutationVariables = {workflowId: string;broadcastId: string}
-
-    /**
- * @summary Cancel a broadcast
- */
-export const useCancelBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelBroadcast>>, TError,CancelBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof cancelBroadcast>>,
-        TError,
-        CancelBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCancelBroadcastMutationOptions(options), queryClient);
-    }
-
-export type redispatchBroadcastResponse200 = {
-  data: BroadcastSummaryDto
-  status: 200
-}
-
-export type redispatchBroadcastResponse404 = {
-  data: void
-  status: 404
-}
-
-export type redispatchBroadcastResponse409 = {
-  data: void
-  status: 409
-}
-
-export type redispatchBroadcastResponseSuccess = (redispatchBroadcastResponse200) & {
-  headers: Headers;
-};
-export type redispatchBroadcastResponseError = (redispatchBroadcastResponse404 | redispatchBroadcastResponse409) & {
-  headers: Headers;
-};
-
-export type redispatchBroadcastResponse = (redispatchBroadcastResponseSuccess | redispatchBroadcastResponseError)
-
-export const getRedispatchBroadcastUrl = (workflowId: string,
-    broadcastId: string,) => {
-
-
-
-
-  return `/workflows/${workflowId}/broadcasts/${broadcastId}/redispatch`
-}
-
-/**
- * Re-runs setup for every matching subscriber who hasn't been set up yet (for example after setup jobs failed), spread over a fresh send window. Subscribers already set up are skipped, so nobody receives the email twice.
- * @summary Re-dispatch a broadcast
- */
-export const redispatchBroadcast = async (workflowId: string,
-    broadcastId: string, options?: Parameters<typeof customFetch>[1]): Promise<redispatchBroadcastResponse> => {
-
-  return customFetch<redispatchBroadcastResponse>(getRedispatchBroadcastUrl(workflowId,broadcastId),
-  {
-      credentials: 'include',
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getRedispatchBroadcastMutationKey = () => ['redispatchBroadcast'] as const;
-
-export const getRedispatchBroadcastMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redispatchBroadcast>>, TError,RedispatchBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof redispatchBroadcast>>, TError,RedispatchBroadcastMutationVariables, TContext> => {
-
-const mutationKey = getRedispatchBroadcastMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redispatchBroadcast>>, RedispatchBroadcastMutationVariables> = (props) => {
-          const {workflowId,broadcastId} = props ?? {};
-
-          return  redispatchBroadcast(workflowId,broadcastId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RedispatchBroadcastMutationResult = NonNullable<Awaited<ReturnType<typeof redispatchBroadcast>>>
-
-    export type RedispatchBroadcastMutationError = void
-    export type RedispatchBroadcastMutationVariables = {workflowId: string;broadcastId: string}
-
-    /**
- * @summary Re-dispatch a broadcast
- */
-export const useRedispatchBroadcast = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redispatchBroadcast>>, TError,RedispatchBroadcastMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof redispatchBroadcast>>,
-        TError,
-        RedispatchBroadcastMutationVariables,
-        TContext
-      > => {
-      return useMutation(getRedispatchBroadcastMutationOptions(options), queryClient);
-    }
 
 export type recordInboundBounceResponse202 = {
   data: void

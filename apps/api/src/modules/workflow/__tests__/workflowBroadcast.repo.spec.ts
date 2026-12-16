@@ -2,13 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import {
-  createBroadcast,
   getBroadcastBounceBreakdown,
   getBroadcastById,
-  getBroadcastByPublicId,
-  getBroadcastSendState,
   getBroadcastStepCounts,
-  listBroadcastsForWorkflow,
+  getEnvironmentBroadcastByPublicId,
   transitionBroadcastStatus,
 } from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 
@@ -47,6 +44,8 @@ function makeMockDb(
   const from = vi.fn().mockReturnValue({ innerJoin });
 
   const db = {
+    transaction: (work: (tx: dbClient) => unknown) =>
+      work(db as unknown as dbClient),
     query: { workflowBroadcasts: { findFirst, findMany } },
     insert: vi.fn().mockReturnValue(insertChain),
     update: vi.fn().mockReturnValue(updateChain),
@@ -55,37 +54,6 @@ function makeMockDb(
 
   return db as unknown as dbClient;
 }
-
-describe("createBroadcast", () => {
-  it("inserts and returns the broadcast row", async () => {
-    const row = { id: 1, publicId: "bc_abc", workflowId: 5 };
-    const db = makeMockDb({
-      insertChain: makeInsertChain([row]),
-    });
-
-    const result = await createBroadcast(db, {
-      workflowId: 5,
-      environmentId: 10,
-      audienceQuery: { type: "optedIn" },
-      createdBy: 1,
-    });
-
-    expect(result).toEqual(row);
-  });
-
-  it("throws if the insert returns nothing", async () => {
-    const db = makeMockDb({ insertChain: makeInsertChain([]) });
-
-    await expect(
-      createBroadcast(db, {
-        workflowId: 5,
-        environmentId: 10,
-        audienceQuery: { type: "optedIn" },
-        createdBy: 1,
-      }),
-    ).rejects.toThrow("Failed to create broadcast");
-  });
-});
 
 describe("getBroadcastById", () => {
   it("returns the broadcast when found", async () => {
@@ -104,33 +72,20 @@ describe("getBroadcastById", () => {
   });
 });
 
-describe("getBroadcastByPublicId", () => {
+describe("getEnvironmentBroadcastByPublicId", () => {
   it("returns the broadcast scoped to the workflow", async () => {
     const row = { id: 1, workflowId: 5, publicId: "bc_abc" };
     const db = makeMockDb({ findFirst: vi.fn().mockResolvedValue(row) });
 
-    const result = await getBroadcastByPublicId(db, 5, "bc_abc");
+    const result = await getEnvironmentBroadcastByPublicId(db, 5, "bc_abc");
     expect(result).toEqual(row);
   });
 
   it("returns undefined when not found", async () => {
     const db = makeMockDb({ findFirst: vi.fn().mockResolvedValue(undefined) });
 
-    const result = await getBroadcastByPublicId(db, 5, "bc_missing");
+    const result = await getEnvironmentBroadcastByPublicId(db, 5, "bc_missing");
     expect(result).toBeUndefined();
-  });
-});
-
-describe("listBroadcastsForWorkflow", () => {
-  it("returns every broadcast for the workflow", async () => {
-    const rows = [{ id: 1, publicId: "bc_abc" }];
-    const db = makeMockDb({ findMany: vi.fn().mockResolvedValue(rows) });
-
-    const result = await listBroadcastsForWorkflow(db, 5, {
-      limit: 20,
-      offset: 0,
-    });
-    expect(result).toEqual(rows);
   });
 });
 
@@ -204,33 +159,6 @@ describe("getBroadcastBounceBreakdown", () => {
     const result = await getBroadcastBounceBreakdown(db, 1);
 
     expect(result).toEqual({ hard: 0, soft: 0 });
-  });
-});
-
-describe("getBroadcastSendState", () => {
-  function dbReturning(rows: unknown[]) {
-    const where = vi.fn().mockResolvedValue(rows);
-    const join2 = vi.fn().mockReturnValue({ where });
-    const join1 = vi.fn().mockReturnValue({ innerJoin: join2 });
-    const from = vi.fn().mockReturnValue({ innerJoin: join1 });
-    return { select: vi.fn().mockReturnValue({ from }) } as unknown as dbClient;
-  }
-
-  it.each([
-    ["pending", "send"],
-    ["queued", "send"],
-    ["paused", "hold"],
-    ["cancelled", "cancel"],
-    ["failed", "cancel"],
-  ])("maps a %s broadcast to %s", async (status, expected) => {
-    const scheduledAt = new Date(0);
-    expect(
-      await getBroadcastSendState(dbReturning([{ status, scheduledAt }]), 1),
-    ).toEqual({ state: expected, scheduledAt });
-  });
-
-  it("is undefined for a step that isn't part of a broadcast", async () => {
-    expect(await getBroadcastSendState(dbReturning([]), 1)).toBeUndefined();
   });
 });
 

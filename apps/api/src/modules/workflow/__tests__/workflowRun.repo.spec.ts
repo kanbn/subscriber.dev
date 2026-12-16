@@ -413,6 +413,7 @@ describe("listRunsForEnvironment", () => {
       steps: true,
       subscriber: true,
       workflow: true,
+      broadcast: { columns: { publicId: true } },
     });
   });
 });

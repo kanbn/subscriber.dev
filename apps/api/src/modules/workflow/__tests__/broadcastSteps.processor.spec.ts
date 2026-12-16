@@ -2,7 +2,6 @@ import { DelayedError } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
-import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
 
 import type { BillingService } from "../../billing/billing.service.js";
 import { BroadcastStepsProcessor } from "../broadcastSteps.processor.js";
@@ -10,19 +9,17 @@ import {
   handleRunStepJobFailed,
   processRunStepJob,
 } from "../processRunStep.js";
+import { AcceptedEmailError } from "../sendEmailStep.js";
 
 vi.mock("@subscriber.dev/db/client", () => ({
   createDrizzleClient: vi.fn().mockReturnValue({}),
 }));
 
 vi.mock("@subscriber.dev/db/repository/workflowBroadcast.repo", () => ({
-  getBroadcastSendState: vi.fn(),
-}));
-
-vi.mock("@subscriber.dev/db/repository/workflowRun.repo", () => ({
-  getRunStepById: vi.fn(),
-  updateRunStepStatus: vi.fn(),
-  completeRunIfAllStepsTerminal: vi.fn(),
+  beginDelivery: vi.fn(),
+  refreshDelivery: vi.fn(),
+  finishDelivery: vi.fn(),
+  saveAcceptedDelivery: vi.fn(),
 }));
 
 vi.mock("../processRunStep.js", () => ({
@@ -42,9 +39,9 @@ beforeEach(() => {
 
 describe("process", () => {
   it("delegates to processRunStepJob with the run-step id", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastSendState).mockResolvedValue({
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
       state: "send",
-      scheduledAt: new Date(0),
+      token: "owner",
     });
 
     await processor.process({ data: { runStepId: 42 } } as any);
@@ -57,10 +54,35 @@ describe("process", () => {
     );
   });
 
+  it("clears parked after acquiring a claim so a provider retry keeps its backoff", async () => {
+    const job = { data: { runStepId: 42, parked: true }, updateData: vi.fn() };
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValueOnce({
+      state: "send",
+      token: "owner",
+    });
+    await processor.process(job as never);
+    expect(job.updateData).toHaveBeenCalledWith({
+      runStepId: 42,
+      parked: false,
+    });
+    expect(processRunStepJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not deliver when cancellation wins the race", async () => {
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
+      state: "send",
+      token: "owner",
+    });
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValueOnce({
+      state: "stop",
+    });
+    await processor.process({ data: { runStepId: 42 } } as any);
+    expect(processRunStepJob).not.toHaveBeenCalled();
+  });
+
   it("re-delays the job without sending while the broadcast is paused", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastSendState).mockResolvedValue({
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
       state: "hold",
-      scheduledAt: new Date(0),
     });
     const job = {
       data: { runStepId: 42 },
@@ -86,39 +108,69 @@ describe("process", () => {
     expect(processRunStepJob).not.toHaveBeenCalled();
   });
 
-  it("cancels a still-pending step without sending once the broadcast is cancelled", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastSendState).mockResolvedValue({
-      state: "cancel",
-      scheduledAt: new Date(0),
+  it("delays overlapping attempts without releasing another worker's claim", async () => {
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
+      state: "busy",
     });
-    vi.mocked(workflowRunRepo.getRunStepById).mockResolvedValue({
-      id: 42,
-      runId: 7,
-      status: "pending",
-    } as any);
-
-    await processor.process({ data: { runStepId: 42 } } as any);
-
-    expect(workflowRunRepo.updateRunStepStatus).toHaveBeenCalledWith(
+    const job = { data: { runStepId: 42 }, moveToDelayed: vi.fn() } as any;
+    await expect(processor.process(job)).rejects.toBeInstanceOf(DelayedError);
+    expect(processRunStepJob).not.toHaveBeenCalled();
+    expect(workflowBroadcastRepo.finishDelivery).not.toHaveBeenCalled();
+  });
+  it("retries only persistence after the provider accepted the email", async () => {
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
+      state: "send",
+      token: "owner",
+    });
+    vi.mocked(processRunStepJob).mockRejectedValueOnce(
+      new AcceptedEmailError("msg-id", new Error("db unavailable")),
+    );
+    const job = {
+      data: { runStepId: 42 },
+      updateData: vi.fn(),
+      moveToDelayed: vi.fn(),
+    };
+    await expect(processor.process(job as never)).rejects.toBeInstanceOf(
+      DelayedError,
+    );
+    const saved = job.updateData.mock.calls[0]?.[0];
+    expect(saved.accepted).toMatchObject({
+      token: "owner",
+      providerMessageId: "msg-id",
+    });
+    expect(workflowBroadcastRepo.finishDelivery).not.toHaveBeenCalled();
+    await processor.process({ ...job, data: saved } as never);
+    expect(workflowBroadcastRepo.saveAcceptedDelivery).toHaveBeenCalledWith(
       {},
       42,
-      "cancelled",
-      "Broadcast cancelled",
+      saved.accepted,
     );
-    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+    expect(processRunStepJob).toHaveBeenCalledTimes(1);
+  });
+  it("releases its own claim after a provider error", async () => {
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
+      state: "send",
+      token: "owner",
+    });
+    vi.mocked(processRunStepJob).mockRejectedValueOnce(
+      new Error("provider offline"),
+    );
+    await expect(
+      processor.process({ data: { runStepId: 42 } } as any),
+    ).rejects.toThrow("provider offline");
+    expect(workflowBroadcastRepo.finishDelivery).toHaveBeenCalledWith(
       {},
-      7,
-      "cancelled",
+      42,
+      "owner",
     );
-    expect(processRunStepJob).not.toHaveBeenCalled();
   });
 });
 
 describe("process before the scheduled time", () => {
   it("waits until the stored schedule instead of sending early", async () => {
     const scheduledAt = new Date(Date.now() + 60 * 60 * 1000);
-    vi.mocked(workflowBroadcastRepo.getBroadcastSendState).mockResolvedValue({
-      state: "send",
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
+      state: "scheduled",
       scheduledAt,
     });
     const job = { data: { runStepId: 42 }, moveToDelayed: vi.fn() } as any;
@@ -135,9 +187,9 @@ describe("process before the scheduled time", () => {
   });
 
   it("sends when it's due, allowing for small clock differences", async () => {
-    vi.mocked(workflowBroadcastRepo.getBroadcastSendState).mockResolvedValue({
+    vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValue({
       state: "send",
-      scheduledAt: new Date(Date.now() + 500),
+      token: "owner",
     });
 
     await processor.process({ data: { runStepId: 42 } } as any);

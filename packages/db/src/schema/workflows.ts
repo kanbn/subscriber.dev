@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -57,6 +58,7 @@ export type BounceType = (typeof bounceTypes)[number];
 export const bounceTypeEnum = pgEnum("bounceType", bounceTypes);
 
 export const workflowBroadcastStatuses = [
+  "draft",
   "pending",
   "queued",
   "failed",
@@ -227,9 +229,19 @@ export const workflowBroadcasts = pgTable(
       .notNull()
       .$type<Record<string, unknown>>(),
     status: workflowBroadcastStatusEnum("status").notNull().default("pending"),
+    updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+    deletedAt: timestamp("deletedAt"),
+    deletedBy: bigint("deletedBy", { mode: "number" }).references(
+      () => users.id,
+      { onDelete: "set null" },
+    ),
+    revision: integer("revision").notNull().default(0),
+    idempotencyKey: text("idempotencyKey"),
     matchedCount: integer("matchedCount"),
+    setupFailedCount: integer("setupFailedCount").default(0).notNull(),
     sendOverMs: integer("sendOverMs"),
     pausedAt: timestamp("pausedAt"),
+    resumeToken: text("resumeToken"),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
     createdBy: bigint("createdBy", { mode: "number" }).references(
       () => users.id,
@@ -237,10 +249,37 @@ export const workflowBroadcasts = pgTable(
     ),
   },
   (table) => [
+    unique("broadcasts_environment_idempotency").on(
+      table.environmentId,
+      table.idempotencyKey,
+    ),
     index("workflow_broadcasts_workflowId_idx").on(table.workflowId),
     index("workflow_broadcasts_environmentId_idx").on(table.environmentId),
     index("workflow_broadcasts_publicId_idx").on(table.publicId),
   ],
+);
+
+// Separate from the broadcast row so per-recipient jobs never load the entire audience.
+export const broadcastDispatches = pgTable("broadcast_dispatches", {
+  broadcastId: bigint("broadcastId", { mode: "number" })
+    .primaryKey()
+    .references(() => workflowBroadcasts.id, { onDelete: "cascade" }),
+  subscriberIds: jsonb("subscriberIds").notNull().$type<number[]>(),
+  enqueuedAt: timestamp("enqueuedAt"),
+});
+
+// A recipient can disappear before a run exists, so this audit record must
+// survive subscriber deletion. The key makes terminal failure accounting idempotent.
+export const broadcastSetupFailures = pgTable(
+  "broadcast_setup_failures",
+  {
+    broadcastId: bigint("broadcastId", { mode: "number" })
+      .notNull()
+      .references(() => workflowBroadcasts.id, { onDelete: "cascade" }),
+    subscriberId: bigint("subscriberId", { mode: "number" }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.broadcastId, table.subscriberId] })],
 );
 
 export const workflowBroadcastsRelations = relations(
@@ -346,6 +385,8 @@ export const workflowRunSteps = pgTable(
       .notNull()
       .$type<Record<string, unknown>>(),
     scheduledAt: timestamp("scheduledAt").notNull(),
+    deliveryToken: text("deliveryToken"),
+    deliveryStartedAt: timestamp("deliveryStartedAt"),
     sentAt: timestamp("sentAt"),
     status: workflowRunStepStatusEnum("status").notNull().default("pending"),
     bullJobId: varchar("bullJobId", { length: 255 }),
