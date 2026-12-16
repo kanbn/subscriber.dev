@@ -24,6 +24,7 @@
     "typecheck": "tsc --noEmit --emitDeclarationOnly false"
   },
   "dependencies": {
+    "cheerio": "^1.2.0",
     "juice": "^12.2.0",
     "nodemailer": "^10.0.16",
     "react": "catalog:react19",

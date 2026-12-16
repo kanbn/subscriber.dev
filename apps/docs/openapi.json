@@ -2016,6 +2016,130 @@
         ]
       }
     },
+    "/broadcasts/preview": {
+      "post": {
+        "operationId": "previewBroadcastAudience",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBroadcastAudienceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewBroadcastResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "broadcasts:read"
+            ]
+          }
+        ],
+        "summary": "Count subscribers matching an audience without saving a broadcast",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
+    "/broadcasts/preview/recipients": {
+      "post": {
+        "operationId": "listBroadcastRecipients",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListBroadcastRecipientsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastRecipientsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "List subscribers matching a broadcast audience before sending",
+        "tags": [
+          "Broadcasts"
+        ]
+      }
+    },
     "/broadcasts/{broadcastId}/preview": {
       "post": {
         "operationId": "previewBroadcast",
@@ -2035,7 +2159,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PreviewBroadcastResponse"
+                  "$ref": "#/components/schemas/PreviewDraftResponse"
                 }
               }
             }
@@ -2091,7 +2215,7 @@
             ]
           }
         ],
-        "summary": "Count recipients matching the draft audience",
+        "summary": "Preview the draft audience and any required plan change",
         "tags": [
           "Broadcasts"
         ]
@@ -5848,12 +5972,10 @@
           },
           "subject": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 500
           },
           "body": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "layout": {
             "type": "string",
@@ -5988,6 +6110,16 @@
               }
             ]
           },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "name": {
             "type": "string"
           },
@@ -6073,6 +6205,8 @@
           "hardBounceCount",
           "softBounceCount",
           "successRate",
+          "revision",
+          "updatedAt",
           "name",
           "audience",
           "subject",
@@ -6093,12 +6227,10 @@
           },
           "subject": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 500
           },
           "body": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           },
           "layout": {
             "type": "string",
@@ -6155,8 +6287,26 @@
                 "type": "null"
               }
             ]
+          },
+          "expectedRevision": {
+            "description": "Reject changes if the draft revision no longer matches.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
+        "additionalProperties": false
+      },
+      "PreviewBroadcastAudienceRequest": {
+        "type": "object",
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/AudienceCondition"
+          }
+        },
+        "required": [
+          "audience"
+        ],
         "additionalProperties": false
       },
       "PreviewBroadcastResponse": {
@@ -6170,9 +6320,233 @@
           "matchedCount"
         ]
       },
+      "ListBroadcastRecipientsRequest": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceCondition"
+          },
+          "q": {
+            "description": "Search matching subscribers by name or email",
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "additionalProperties": false
+      },
+      "BroadcastRecipientsResponse": {
+        "type": "object",
+        "properties": {
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "firstName",
+                "lastName",
+                "email"
+              ]
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipients",
+          "hasMore"
+        ]
+      },
+      "PreviewDraftResponse": {
+        "type": "object",
+        "properties": {
+          "matchedCount": {
+            "type": "number"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "planChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "upgrade",
+                      "confirm"
+                    ]
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "plan": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "price": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
+                  }
+                },
+                "required": [
+                  "action",
+                  "limit",
+                  "plan",
+                  "price",
+                  "interval"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remainingSends": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "matchedCount",
+          "revision",
+          "planChange",
+          "remainingSends"
+        ]
+      },
       "SendBroadcastRequest": {
         "type": "object",
         "properties": {
+          "expectedRevision": {
+            "description": "Reject changes if the draft revision no longer matches.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expectedMatchedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expectedPlanChange": {
+            "description": "Reject a send if the plan change differs from the preview.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "upgrade",
+                      "confirm"
+                    ]
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "plan": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "price": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "interval": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
+                  }
+                },
+                "required": [
+                  "action",
+                  "limit",
+                  "plan",
+                  "price",
+                  "interval"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allowOverPlan": {
             "description": "Confirm sending above the current subscriber limit, which may increase your monthly bill.",
             "type": "boolean"

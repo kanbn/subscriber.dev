@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { z } from "zod";
 import { InjectQueue } from "@nestjs/bullmq";
 import {
@@ -21,10 +22,12 @@ import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
+import { hasEmailBody } from "@subscriber.dev/shared/utils";
 
 import type { AudienceCondition } from "./audienceQuery.js";
 import type {
   CreateBroadcastDto,
+  SendBroadcastDto,
   UpdateBroadcastDto,
 } from "./dto/broadcast.dto.js";
 import type { WorkflowStepSchema } from "./dto/create-workflow.dto.js";
@@ -37,7 +40,11 @@ import { isUniqueViolation } from "../../common/isUniqueViolation.js";
 import { BillingService } from "../billing/billing.service.js";
 import { isTriggerEvent } from "../inbound/inboundSource.js";
 import { INBOUND_SOURCES } from "../inbound/sources/index.js";
-import { resolveAudienceSubscriberIds } from "./audienceQuery.js";
+import {
+  buildAudienceCondition,
+  countAudienceSubscribers,
+  resolveAudienceSubscriberIds,
+} from "./audienceQuery.js";
 import {
   createRunForSubscriber,
   queueRunSteps,
@@ -275,6 +282,8 @@ export class WorkflowService {
     const row = await this.campaignRow(db, environmentId, id);
     return {
       ...(await this.broadcastDetail(db, row.broadcast)),
+      revision: row.broadcast.revision,
+      updatedAt: row.broadcast.updatedAt.toISOString(),
       ...this.campaignFields(row),
     };
   }
@@ -301,14 +310,22 @@ export class WorkflowService {
     db: dbClient,
     environmentId: number,
     audience: AudienceCondition,
-    allowOverPlan = false,
+    expected: SendBroadcastDto = {},
   ) {
     const ids = await resolveAudienceSubscriberIds(db, environmentId, audience);
+    if (
+      expected.expectedMatchedCount !== undefined &&
+      ids.length !== expected.expectedMatchedCount
+    )
+      throw new ConflictException(
+        "The audience count changed. Review the broadcast again.",
+      );
     await this.billing.checkBroadcast(
       db,
       environmentId,
       ids.length,
-      allowOverPlan,
+      expected.allowOverPlan ?? false,
+      expected.expectedPlanChange,
     );
     return ids;
   }
@@ -319,28 +336,60 @@ export class WorkflowService {
     userId: number | null,
     input: CreateBroadcastDto,
   ) {
+    if (input.send) this.requireSendableContent(input);
     const ids = input.send
-      ? await this.recipients(
-          db,
-          environmentId,
-          input.audience,
-          input.allowOverPlan,
-        )
+      ? await this.recipients(db, environmentId, input.audience, {
+          allowOverPlan: input.allowOverPlan,
+        })
       : undefined;
-    const row = await workflowBroadcastRepo
-      .createCampaign(
+    const content = this.campaignContent(input);
+    let row;
+    try {
+      row = await workflowBroadcastRepo.createCampaign(
         db,
         environmentId,
         userId,
-        this.campaignContent(input),
+        content,
         ids,
         input.idempotencyKey,
-      )
-      .catch((error: unknown) => {
-        if (input.idempotencyKey && isUniqueViolation(error))
-          throw new ConflictException("Broadcast idempotency key already used");
-        throw error;
-      });
+      );
+    } catch (error) {
+      if (!input.idempotencyKey || !isUniqueViolation(error)) throw error;
+      // Only an exact retry of the original draft can replay a lost response.
+      if (!input.send) {
+        const initial = await workflowBroadcastRepo.findInitialDraft(
+          db,
+          environmentId,
+          userId,
+          input.idempotencyKey,
+        );
+        if (initial) {
+          const draft = await this.getCampaign(
+            db,
+            environmentId,
+            initial.publicId,
+          );
+          if (
+            draft.status === "draft" &&
+            draft.revision === 1 &&
+            draft.name === input.name &&
+            draft.subject === input.subject &&
+            draft.body === input.body &&
+            draft.layout === (input.layout ?? "default") &&
+            draft.previewText === (input.previewText ?? null) &&
+            draft.fromName === (input.fromName ?? null) &&
+            draft.replyTo === (input.replyTo ?? null) &&
+            draft.sendOverHours ===
+              (content.sendOverMs === null
+                ? null
+                : content.sendOverMs / HOUR_MS) &&
+            isDeepStrictEqual(draft.audience, input.audience)
+          )
+            return draft;
+        }
+      }
+      throw new ConflictException("Broadcast idempotency key already used");
+    }
     if (ids) await this.dispatchCampaign(db, row.id);
     return this.getCampaign(db, environmentId, row.publicId);
   }
@@ -353,8 +402,13 @@ export class WorkflowService {
     patch: UpdateBroadcastDto,
   ) {
     const row = await this.draft(db, environmentId, id);
+    if (
+      patch.expectedRevision !== undefined &&
+      patch.expectedRevision !== row.broadcast.revision
+    )
+      throw new ConflictException("Draft changed. Reload before editing.");
     const merged = { ...this.campaignFields(row), ...patch };
-    if (!merged.subject || !merged.body)
+    if (merged.subject === null || merged.body === null)
       throw new BadRequestException("Subject and body are required");
     const content = this.campaignContent({
       ...merged,
@@ -378,31 +432,94 @@ export class WorkflowService {
       ))
     )
       throw new ConflictException("Draft changed. Reload before editing.");
-    return this.getCampaign(db, environmentId, id);
+    const saved = await this.getCampaign(db, environmentId, id);
+    if (
+      saved.revision !== row.broadcast.revision + 1 ||
+      saved.status !== "draft"
+    )
+      throw new ConflictException("Draft changed. Reload before editing.");
+    return saved;
+  }
+
+  async previewBroadcastAudience(
+    db: dbClient,
+    environmentId: number,
+    audience: AudienceCondition,
+  ) {
+    return {
+      matchedCount: await countAudienceSubscribers(db, environmentId, audience),
+    };
+  }
+
+  async listBroadcastRecipients(
+    db: dbClient,
+    environmentId: number,
+    audience: AudienceCondition,
+    limit: number,
+    offset: number,
+    q?: string,
+  ) {
+    const rows = await subscriberRepo.listAudienceRecipients(
+      db,
+      environmentId,
+      buildAudienceCondition(db, environmentId, audience),
+      limit + 1,
+      offset,
+      q,
+    );
+    return { recipients: rows.slice(0, limit), hasMore: rows.length > limit };
+  }
+
+  private requireSendableContent({
+    subject,
+    body,
+  }: {
+    subject: string | null;
+    body: string | null;
+  }) {
+    if (!subject?.trim() || !hasEmailBody(body))
+      throw new BadRequestException(
+        "Subject and body are required to send a broadcast",
+      );
   }
 
   async previewCampaign(db: dbClient, environmentId: number, id: string) {
     const { broadcast } = await this.draft(db, environmentId, id);
-    const ids = await resolveAudienceSubscriberIds(
+    const { matchedCount } = await this.previewBroadcastAudience(
       db,
       environmentId,
       broadcast.audienceQuery as AudienceCondition,
     );
-    return { matchedCount: ids.length };
+    return {
+      matchedCount,
+      revision: broadcast.revision,
+      ...(await this.billing.broadcastPreflight(
+        db,
+        environmentId,
+        matchedCount,
+      )),
+    };
   }
 
   async sendCampaign(
     db: dbClient,
     environmentId: number,
     id: string,
-    allowOverPlan = false,
+    expected: SendBroadcastDto = {},
   ) {
-    const { broadcast } = await this.draft(db, environmentId, id);
+    const row = await this.draft(db, environmentId, id);
+    if (
+      expected.expectedRevision !== undefined &&
+      expected.expectedRevision !== row.broadcast.revision
+    )
+      throw new ConflictException("Draft changed. Reload before sending.");
+    this.requireSendableContent(this.campaignFields(row));
+    const { broadcast } = row;
     const ids = await this.recipients(
       db,
       environmentId,
       broadcast.audienceQuery as AudienceCondition,
-      allowOverPlan,
+      expected,
     );
     if (!(await workflowBroadcastRepo.sendDraft(db, broadcast, ids)))
       throw new ConflictException("Draft changed. Reload before sending.");

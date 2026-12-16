@@ -436,6 +436,8 @@ export type BroadcastResponse = {
     hardBounceCount: number;
     softBounceCount: number;
     successRate: number | null;
+    revision: number;
+    updatedAt: string;
     name: string;
     audience: AudienceCondition;
     subject: string | null;
@@ -456,13 +458,70 @@ export type UpdateBroadcastRequest = {
     replyTo?: string | null;
     audience?: AudienceCondition;
     sendOverHours?: number | null;
+    /**
+     * Reject changes if the draft revision no longer matches.
+     */
+    expectedRevision?: number;
+};
+
+export type PreviewBroadcastAudienceRequest = {
+    audience: AudienceCondition;
 };
 
 export type PreviewBroadcastResponse = {
     matchedCount: number;
 };
 
+export type ListBroadcastRecipientsRequest = {
+    limit?: number;
+    offset?: number;
+    audience: AudienceCondition;
+    /**
+     * Search matching subscribers by name or email
+     */
+    q?: string;
+};
+
+export type BroadcastRecipientsResponse = {
+    recipients: Array<{
+        publicId: string;
+        name: string | null;
+        firstName: string | null;
+        lastName: string | null;
+        email: string | null;
+    }>;
+    hasMore: boolean;
+};
+
+export type PreviewDraftResponse = {
+    matchedCount: number;
+    revision: number;
+    planChange: {
+        action: 'upgrade' | 'confirm';
+        limit: number;
+        plan: string | null;
+        price: number | null;
+        interval: 'month' | 'year';
+    } | null;
+    remainingSends: number | null;
+};
+
 export type SendBroadcastRequest = {
+    /**
+     * Reject changes if the draft revision no longer matches.
+     */
+    expectedRevision?: number;
+    expectedMatchedCount?: number;
+    /**
+     * Reject a send if the plan change differs from the preview.
+     */
+    expectedPlanChange?: {
+        action: 'upgrade' | 'confirm';
+        limit: number;
+        plan: string | null;
+        price: number | null;
+        interval: 'month' | 'year';
+    } | null;
     /**
      * Confirm sending above the current subscriber limit, which may increase your monthly bill.
      */
@@ -1902,6 +1961,10 @@ export type PatchBroadcastsByBroadcastIdData = {
         replyTo?: string | null;
         audience?: AudienceCondition;
         sendOverHours?: number | null;
+        /**
+         * Reject changes if the draft revision no longer matches.
+         */
+        expectedRevision?: number;
     };
     path: {
         broadcastId: string;
@@ -1937,6 +2000,68 @@ export type PatchBroadcastsByBroadcastIdResponses = {
 
 export type PatchBroadcastsByBroadcastIdResponse = PatchBroadcastsByBroadcastIdResponses[keyof PatchBroadcastsByBroadcastIdResponses];
 
+export type PostBroadcastsPreviewData = {
+    body: {
+        audience: AudienceCondition;
+    };
+    path?: never;
+    query?: never;
+    url: '/broadcasts/preview';
+};
+
+export type PostBroadcastsPreviewErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsPreviewError = PostBroadcastsPreviewErrors[keyof PostBroadcastsPreviewErrors];
+
+export type PostBroadcastsPreviewResponses = {
+    200: PreviewBroadcastResponse;
+};
+
+export type PostBroadcastsPreviewResponse = PostBroadcastsPreviewResponses[keyof PostBroadcastsPreviewResponses];
+
+export type PostBroadcastsPreviewRecipientsData = {
+    body: {
+        limit?: number;
+        offset?: number;
+        audience: AudienceCondition;
+        /**
+         * Search matching subscribers by name or email
+         */
+        q?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/broadcasts/preview/recipients';
+};
+
+export type PostBroadcastsPreviewRecipientsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostBroadcastsPreviewRecipientsError = PostBroadcastsPreviewRecipientsErrors[keyof PostBroadcastsPreviewRecipientsErrors];
+
+export type PostBroadcastsPreviewRecipientsResponses = {
+    200: BroadcastRecipientsResponse;
+};
+
+export type PostBroadcastsPreviewRecipientsResponse = PostBroadcastsPreviewRecipientsResponses[keyof PostBroadcastsPreviewRecipientsResponses];
+
 export type PostBroadcastsByBroadcastIdPreviewData = {
     body?: never;
     path: {
@@ -1968,13 +2093,28 @@ export type PostBroadcastsByBroadcastIdPreviewErrors = {
 export type PostBroadcastsByBroadcastIdPreviewError = PostBroadcastsByBroadcastIdPreviewErrors[keyof PostBroadcastsByBroadcastIdPreviewErrors];
 
 export type PostBroadcastsByBroadcastIdPreviewResponses = {
-    200: PreviewBroadcastResponse;
+    200: PreviewDraftResponse;
 };
 
 export type PostBroadcastsByBroadcastIdPreviewResponse = PostBroadcastsByBroadcastIdPreviewResponses[keyof PostBroadcastsByBroadcastIdPreviewResponses];
 
 export type PostBroadcastsByBroadcastIdSendData = {
     body: {
+        /**
+         * Reject changes if the draft revision no longer matches.
+         */
+        expectedRevision?: number;
+        expectedMatchedCount?: number;
+        /**
+         * Reject a send if the plan change differs from the preview.
+         */
+        expectedPlanChange?: {
+            action: 'upgrade' | 'confirm';
+            limit: number;
+            plan: string | null;
+            price: number | null;
+            interval: 'month' | 'year';
+        } | null;
         /**
          * Confirm sending above the current subscriber limit, which may increase your monthly bill.
          */

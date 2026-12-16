@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import type { dbClient } from "@subscriber.dev/db/client";
 import {
   parseLookupKey,
   planByKey,
@@ -9,6 +10,8 @@ import {
 } from "@subscriber.dev/shared";
 
 import {
+  BillingService,
+  broadcastPlanChange,
   ceilingFor,
   isStaleSubscription,
   MOVE_UP_AFTER_MS,
@@ -39,7 +42,9 @@ describe("plans", () => {
       plan: { key: "growth" },
       interval: "month",
     });
-    expect(parseLookupKey("sub_growth_year_v2")).toEqual(parseLookupKey("sub_growth_year"));
+    expect(parseLookupKey("sub_growth_year_v2")).toEqual(
+      parseLookupKey("sub_growth_year"),
+    );
     expect(parseLookupKey("sub_growth_year")).toMatchObject({
       plan: { key: "growth" },
       interval: "year",
@@ -149,5 +154,84 @@ describe("isStaleSubscription", () => {
         { id: "sub_new", status: "active" },
       ),
     ).toBe(false);
+  });
+});
+
+describe("broadcast plan checks", () => {
+  it("blocks a send over the remaining allowance even with plan confirmation", async () => {
+    const service = new BillingService();
+    const db = {} as dbClient;
+    const check = vi
+      .spyOn(service, "broadcastPreflight")
+      .mockResolvedValue({ planChange: null, remainingSends: 2 });
+    await expect(
+      service.checkBroadcast(db, 1, 2, false),
+    ).resolves.toBeUndefined();
+    await expect(service.checkBroadcast(db, 1, 3, true)).rejects.toMatchObject({
+      status: 409,
+    });
+    check.mockResolvedValue({ planChange: null, remainingSends: 0 });
+    await expect(service.checkBroadcast(db, 1, 1, false)).rejects.toMatchObject(
+      { status: 409 },
+    );
+  });
+  it("checks the price again and requires explicit consent before a plan change", async () => {
+    const service = new BillingService();
+    const db = {} as dbClient;
+    const change = broadcastPlanChange(plan("starter"), 6000, "month");
+    const lookup = vi
+      .spyOn(service, "broadcastPreflight")
+      .mockResolvedValue({ planChange: change, remainingSends: null });
+    await expect(
+      service.checkBroadcast(db, 1, 6000, false, change),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      service.checkBroadcast(db, 1, 6000, true, null),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      service.checkBroadcast(db, 1, 6000, true, change),
+    ).resolves.toBeUndefined();
+    lookup.mockResolvedValue({
+      planChange: broadcastPlanChange(plan("starter"), 6000, "year"),
+      remainingSends: null,
+    });
+    await expect(
+      service.checkBroadcast(db, 1, 6000, true, change),
+    ).rejects.toMatchObject({ status: 409 });
+    lookup.mockResolvedValue({
+      planChange: broadcastPlanChange(plan("free"), 6000, "month"),
+      remainingSends: 10000,
+    });
+    await expect(
+      service.checkBroadcast(db, 1, 6000, true),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("distinguishes allowed sends, automatic upgrades and hard limits", () => {
+    expect(broadcastPlanChange(plan("free"), 1000, "month")).toBeNull();
+    expect(broadcastPlanChange(plan("free"), 1001, "month")).toMatchObject({
+      action: "upgrade",
+      plan: "starter",
+      price: 29,
+    });
+    expect(broadcastPlanChange(plan("starter"), 5001, "month")).toEqual({
+      action: "confirm",
+      limit: 5000,
+      plan: "growth",
+      price: 59,
+      interval: "month",
+    });
+    expect(broadcastPlanChange(plan("starter"), 10000, "year")).toMatchObject({
+      action: "confirm",
+      plan: "growth",
+      price: 708,
+    });
+    expect(broadcastPlanChange(plan("starter"), 10001, "month")).toMatchObject({
+      action: "upgrade",
+      plan: "scale",
+    });
+    expect(
+      broadcastPlanChange(plan("business"), 100001, "month"),
+    ).toMatchObject({ action: "upgrade", plan: null, price: null });
   });
 });

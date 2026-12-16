@@ -8,8 +8,11 @@ import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
 import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
 import {
+  appendEmailFooter,
   formatPostalAddress,
+  hasUnsubscribeLink,
   poweredByUrl,
+  prepareBrandedBody,
   renderSubscriberEmail,
 } from "@subscriber.dev/email";
 import {
@@ -190,16 +193,22 @@ export async function renderEmail(
   const interpolatedBody = await renderTemplate(content.body, context, {
     html: true,
   });
-  const bodyHasUnsubscribeToken = /\{\{-?\s*unsubscribeUrl\b/.test(
-    content.body,
-  );
   const address = formatPostalAddress(postalAddress);
+  const fullDocument = isFullHtmlDocument(interpolatedBody);
+  const bodyHtml = poweredBy
+    ? prepareBrandedBody(interpolatedBody)
+    : interpolatedBody;
   const footerUnsubscribeUrl =
-    unsubscribeUrl && !bodyHasUnsubscribeToken ? unsubscribeUrl : undefined;
-  const bareHtml = [
-    interpolatedBody,
+    unsubscribeUrl &&
+    !(
+      content.body.includes("unsubscribeUrl") &&
+      hasUnsubscribeLink(bodyHtml, unsubscribeUrl)
+    )
+      ? unsubscribeUrl
+      : undefined;
+  const footer = [
     footerUnsubscribeUrl
-      ? `<p style="font-size:12px;color:#666;">Don't want these emails? <a href="${footerUnsubscribeUrl}">Unsubscribe</a></p>`
+      ? `<p style="font-size:12px;color:#666;">Don't want these emails? <a href="${escapeHtml(footerUnsubscribeUrl)}">Unsubscribe</a></p>`
       : "",
     address
       ? `<p style="font-size:12px;color:#666;">${escapeHtml(address)}</p>`
@@ -208,11 +217,10 @@ export async function renderEmail(
       ? `<p style="font-size:12px;color:#666;">Powered by <a href="${escapeHtml(poweredByUrl(sender))}">subscriber.dev</a></p>`
       : "",
   ].join("");
-  const useLayout =
-    content.layout !== "none" && !isFullHtmlDocument(interpolatedBody);
+  const useLayout = content.layout !== "none" && !fullDocument;
   const html = useLayout
     ? await renderSubscriberEmail({
-        bodyHtml: interpolatedBody,
+        bodyHtml,
         previewText: content.previewText
           ? await renderTemplate(content.previewText, context)
           : undefined,
@@ -221,9 +229,19 @@ export async function renderEmail(
         poweredBy,
         sender,
       })
-    : bareHtml;
-  const text = convert(bareHtml, { wordwrap: false });
-  return { subject, html, text };
+    : appendEmailFooter(bodyHtml, footer, { fullDocument, poweredBy });
+  const text = [bodyHtml, footer]
+    .map((part) => convert(part, { wordwrap: false }))
+    .filter(Boolean)
+    .join("\n\n");
+  return {
+    subject,
+    html,
+    text:
+      unsubscribeUrl && !text.includes(unsubscribeUrl)
+        ? text + "\n\nUnsubscribe: " + unsubscribeUrl
+        : text,
+  };
 }
 
 export class NoEmailIntegrationError extends Error {

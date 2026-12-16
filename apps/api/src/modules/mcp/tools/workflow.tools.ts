@@ -398,7 +398,7 @@ export class WorkflowTools {
       db,
       environment.id,
       args.broadcastId,
-      args.allowOverPlan,
+      { allowOverPlan: args.allowOverPlan },
     );
     track("broadcast_triggered", {
       via: "mcp",
