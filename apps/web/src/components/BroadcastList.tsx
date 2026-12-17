@@ -13,6 +13,7 @@ import {
 
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 import { useErrorToast } from "~/components/Toast";
+import { EmptyTableRow } from "./EmptyTableRow";
 import { errorMessage } from "./errorMessage";
 import { DeleteListItemDialog, ListRowActions } from "./ListRowActions";
 import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
@@ -199,91 +200,84 @@ function BroadcastResults({
           Creating draft…
         </p>
       )}
-      {!rows || rows.length ? (
-        <table
-          aria-busy={!rows}
-          className="w-full table-fixed text-left text-xs"
-        >
-          <caption className="sr-only">Broadcasts, newest first</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="pb-2 pl-3 font-medium">
-                Broadcast
-              </th>
-              <th
-                scope="col"
-                aria-sort="descending"
-                className="pb-2 pl-4 text-right font-medium"
-              >
-                Date created
-              </th>
-              <th scope="col" className="w-14 pr-3">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {!rows ? (
-              <TableSkeletonRows columns={3} twoLines />
-            ) : (
-              rows.slice(0, pageSize).map((row) => {
-                const draft = row.status === "draft";
-                const canDelete =
-                  draft ||
-                  ["completed", "failed", "cancelled"].includes(row.status);
-                const url = href + "/" + encodeURIComponent(row.publicId);
-                return (
-                  <tr
-                    key={row.publicId}
-                    className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
-                  >
-                    <td className="py-3 pl-3 break-all">
-                      <Link
-                        aria-label={`${draft ? "Edit" : "View"} ${row.name}`}
-                        href={url}
-                        className="cursor-pointer text-left after:absolute after:inset-0"
-                      >
-                        {row.name}
-                      </Link>
-                      <div className="text-muted-foreground">
-                        <span className="capitalize">{row.status}</span>
-                        {row.matchedCount !== null &&
-                          ` · ${row.matchedCount.toLocaleString()} matched`}
-                      </div>
-                    </td>
-                    <td className="py-3 pl-4 text-right">
-                      <time dateTime={row.createdAt}>
-                        {new Date(row.createdAt).toLocaleString(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </time>
-                    </td>
-                    <td className="px-3 text-right">
-                      <ListRowActions
-                        name={row.name}
-                        url={url}
-                        editable={draft}
-                        copying={copying}
-                        onDuplicate={() => void duplicate(row.publicId)}
-                        onDelete={canDelete ? () => onDelete(row) : undefined}
-                      />
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      ) : (
-        <p>
-          {offset
-            ? "No more broadcasts."
-            : search
-              ? "No broadcasts match your search."
-              : "No broadcasts in this environment yet."}
-        </p>
-      )}
+      <table aria-busy={!rows} className="w-full table-fixed text-left text-xs">
+        <caption className="sr-only">Broadcasts, newest first</caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="pb-2 pl-3 font-medium">
+              Broadcast
+            </th>
+            <th
+              scope="col"
+              aria-sort="descending"
+              className="pb-2 pl-4 text-right font-medium"
+            >
+              Date created
+            </th>
+            <th scope="col" className="w-14 pr-3">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {!rows ? (
+            <TableSkeletonRows columns={3} twoLines />
+          ) : !rows.length ? (
+            <EmptyTableRow
+              columns={3}
+              label="broadcasts"
+              searching={Boolean(search)}
+            />
+          ) : (
+            rows.slice(0, pageSize).map((row) => {
+              const draft = row.status === "draft";
+              const canDelete =
+                draft ||
+                ["completed", "failed", "cancelled"].includes(row.status);
+              const url = href + "/" + encodeURIComponent(row.publicId);
+              return (
+                <tr
+                  key={row.publicId}
+                  className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
+                >
+                  <td className="py-3 pl-3 break-all">
+                    <Link
+                      aria-label={`${draft ? "Edit" : "View"} ${row.name}`}
+                      href={url}
+                      className="cursor-pointer text-left after:absolute after:inset-0"
+                    >
+                      {row.name}
+                    </Link>
+                    <div className="text-muted-foreground">
+                      <span className="capitalize">{row.status}</span>
+                      {row.matchedCount !== null &&
+                        ` · ${row.matchedCount.toLocaleString()} matched`}
+                    </div>
+                  </td>
+                  <td className="py-3 pl-4 text-right">
+                    <time dateTime={row.createdAt}>
+                      {new Date(row.createdAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                  <td className="px-3 text-right">
+                    <ListRowActions
+                      name={row.name}
+                      url={url}
+                      editable={draft}
+                      copying={copying}
+                      onDuplicate={() => void duplicate(row.publicId)}
+                      onDelete={canDelete ? () => onDelete(row) : undefined}
+                    />
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
       {(offset > 0 || (rows?.length ?? 0) > pageSize) && (
         <nav aria-label="Broadcast pages" className="mt-4 flex gap-4 text-xs">
           {offset > 0 && (

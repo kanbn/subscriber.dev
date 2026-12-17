@@ -125,6 +125,7 @@ export async function sendEmailStep(
   const headers = await buildListUnsubscribeHeaders(subscriber);
   // Prepare before provider acceptance so encryption failure cannot cause a resend.
   const content = {
+    encryptedRecipient: encrypt(JSON.stringify(subscriber.email)),
     encryptedSubject: encrypt(JSON.stringify(email.subject)),
     encryptedHtml: encrypt(JSON.stringify(email.html)),
   };

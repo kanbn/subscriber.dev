@@ -101,6 +101,7 @@ export async function getSubscriberEmail(
       sentAt: workflowRunSteps.sentAt,
       encryptedSubject: sentEmails.encryptedSubject,
       encryptedHtml: sentEmails.encryptedHtml,
+      encryptedRecipient: sentEmails.encryptedRecipient,
     })
     .from(sentEmails)
     .innerJoin(workflowRunSteps, eq(workflowRunSteps.id, sentEmails.runStepId))

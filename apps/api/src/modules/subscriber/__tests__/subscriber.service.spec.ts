@@ -786,6 +786,7 @@ describe("subscriber activity", () => {
         publicId: "email_1",
         sentAt,
         encryptedSubject: row.encryptedSubject,
+        encryptedRecipient: 'enc:"original@example.com"',
         encryptedHtml: 'enc:"<p>Hi Alex</p>"',
       })
       .mockResolvedValueOnce(undefined);
@@ -795,6 +796,7 @@ describe("subscriber activity", () => {
       publicId: "email_1",
       subject: "Welcome Alex",
       html: "<p>Hi Alex</p>",
+      recipient: "original@example.com",
       sentAt: sentAt.toISOString(),
     });
     expect(activity.getSubscriberEmail).toHaveBeenCalledWith(

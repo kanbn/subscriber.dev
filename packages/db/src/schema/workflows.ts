@@ -419,6 +419,7 @@ export const workflowRunStepsRelations = relations(
       fields: [workflowRunSteps.runId],
       references: [workflowRuns.id],
     }),
+    sentEmail: one(sentEmails),
     step: one(workflowSteps, {
       fields: [workflowRunSteps.stepId],
       references: [workflowSteps.id],
@@ -433,7 +434,15 @@ export const sentEmails = pgTable("sent_emails", {
     .references(() => workflowRunSteps.id, { onDelete: "cascade" }),
   encryptedSubject: text("encryptedSubject").notNull(),
   encryptedHtml: text("encryptedHtml").notNull(),
+  encryptedRecipient: text("encryptedRecipient"),
 });
+export const sentEmailsRelations = relations(sentEmails, ({ one }) => ({
+  runStep: one(workflowRunSteps, {
+    fields: [sentEmails.runStepId],
+    references: [workflowRunSteps.id],
+  }),
+}));
+
 export type SentEmailContent = Omit<
   typeof sentEmails.$inferInsert,
   "runStepId"

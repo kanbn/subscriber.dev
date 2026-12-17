@@ -11,6 +11,7 @@ import { TbInfoCircle, TbX } from "react-icons/tb";
 import type { AudienceCondition } from "@subscriber.dev/api-client/hooks";
 import { listBroadcastRecipients } from "@subscriber.dev/api-client/hooks";
 
+import { EmptyTableRow } from "./EmptyTableRow";
 import { monoStack } from "./Marketing";
 import { TableSkeletonRows } from "./TableSkeletonRows";
 
@@ -186,12 +187,6 @@ function RecipientResults({
               Retry
             </button>
           </p>
-        ) : data && !data.recipients.length ? (
-          <p role="status" className="py-6 text-center text-muted-foreground">
-            {search
-              ? "No matching subscribers found."
-              : "No subscribers on this page."}
-          </p>
         ) : (
           <table
             aria-label="Matching subscribers"
@@ -211,6 +206,12 @@ function RecipientResults({
             <tbody>
               {!data ? (
                 <TableSkeletonRows columns={2} />
+              ) : !data.recipients.length ? (
+                <EmptyTableRow
+                  columns={2}
+                  label="subscribers"
+                  searching={Boolean(search)}
+                />
               ) : (
                 data.recipients.map((row) => {
                   const name =

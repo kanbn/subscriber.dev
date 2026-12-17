@@ -36,6 +36,7 @@ import {
   WorkflowResponseDto,
 } from "./dto/create-workflow.dto.js";
 import {
+  ListEnvironmentRunsQueryDto,
   ListEnvironmentRunsResponseDto,
   ListRunsQueryDto,
   ListRunsResponseDto,
@@ -180,18 +181,32 @@ export class WorkflowController {
     description:
       "Returns a paginated list of trigger runs across every workflow in the environment, most recent first",
   })
+  @ApiQuery({
+    name: "q",
+    required: false,
+    type: String,
+    description: "Search workflow name or key, subscriber or run status",
+  })
   @ApiQuery({ name: "limit", required: false, type: Number })
   @ApiQuery({ name: "offset", required: false, type: Number })
+  @ApiQuery({
+    name: "publicId",
+    required: false,
+    type: String,
+    description: "Filter by exact run public ID",
+  })
   @ApiResponse({ status: 200, type: ListEnvironmentRunsResponseDto })
   @ApiResponse({ status: 404, description: "Environment not found" })
   async listEnvironmentRuns(
     @CurrentEnvironment() environment: EnvironmentForUser,
-    @Query() query: ListRunsQueryDto,
+    @Query() query: ListEnvironmentRunsQueryDto,
   ): Promise<ListEnvironmentRunsResponseDto> {
     const db = createDrizzleClient();
 
     return this.workflowService.listRunsForEnvironment(db, environment.id, {
+      publicId: query.publicId,
       limit: query.limit,
+      q: query.q,
       offset: query.offset,
     });
   }
@@ -316,6 +331,12 @@ export class WorkflowController {
       "Returns a paginated list of trigger runs for this workflow, most recent first",
   })
   @ApiParam({ name: "workflowId", type: "string" })
+  @ApiQuery({
+    name: "q",
+    required: false,
+    type: String,
+    description: "Search workflow name or key, subscriber or run status",
+  })
   @ApiQuery({ name: "limit", required: false, type: Number })
   @ApiQuery({ name: "offset", required: false, type: Number })
   @ApiResponse({ status: 200, type: ListRunsResponseDto })
@@ -329,6 +350,7 @@ export class WorkflowController {
 
     return this.workflowService.listRuns(db, environment.id, workflowId, {
       limit: query.limit,
+      q: query.q,
       offset: query.offset,
     });
   }

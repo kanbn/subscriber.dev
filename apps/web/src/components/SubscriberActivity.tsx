@@ -217,13 +217,20 @@ function previewDocument(html: string) {
   return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><style>body{overflow-wrap:anywhere}img,table{max-width:100%}</style>${template.innerHTML}`;
 }
 
-function EmailDetail({
+export function EmailDetail({
   environment,
   subscriberId,
   user,
   emailId,
   onBack,
-}: Props & { emailId: string; onBack: () => void }) {
+  backLabel = "Back to activity",
+  currentEmail,
+}: Props & {
+  emailId: string;
+  onBack?: () => void;
+  backLabel?: string;
+  currentEmail?: string | null;
+}) {
   const query = useGetSubscriberEmail(
     encodeURIComponent(subscriberId),
     encodeURIComponent(emailId),
@@ -250,14 +257,16 @@ function EmailDetail({
   const email = query.data?.status === 200 ? query.data.data : undefined;
   return (
     <section className="space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
-      >
-        <TbArrowLeft size={14} />
-        Back to activity
-      </button>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+        >
+          <TbArrowLeft size={14} />
+          {backLabel}
+        </button>
+      )}
       {query.isError || (query.data && !email) ? (
         <p role="alert">
           Couldn’t load this email.{" "}
@@ -277,6 +286,13 @@ function EmailDetail({
             <h3 className="font-medium wrap-anywhere">
               {email.subject || "(No subject)"}
             </h3>
+            {email.recipient ? (
+              <p className="mt-1 wrap-anywhere">To {email.recipient}</p>
+            ) : currentEmail ? (
+              <p className="mt-1 wrap-anywhere">
+                Current subscriber email · {currentEmail}
+              </p>
+            ) : null}
             <Timestamp value={email.sentAt} />
           </div>
           <iframe

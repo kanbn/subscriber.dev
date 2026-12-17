@@ -384,7 +384,13 @@ describe("listRunsForWorkflow", () => {
     expect(page.sql).toContain('in (select "id" from "workflow_runs"');
     expect(page.params).toEqual([1, 20, 5]);
     expect(opts.offset).toBeUndefined();
-    expect(opts.with).toEqual({ steps: true, subscriber: true });
+    expect(opts).toHaveProperty("with", {
+      steps: {
+        orderBy: [expect.anything()],
+        with: { sentEmail: { columns: { runStepId: true } } },
+      },
+      subscriber: true,
+    });
   });
 });
 
@@ -406,8 +412,11 @@ describe("listRunsForEnvironment", () => {
     expect(page.sql).toContain('in (select "id" from "workflow_runs"');
     expect(page.params).toEqual([1, 20, 5]);
     expect(opts.offset).toBeUndefined();
-    expect(opts.with).toEqual({
-      steps: true,
+    expect(opts).toHaveProperty("with", {
+      steps: {
+        orderBy: [expect.anything()],
+        with: { sentEmail: { columns: { runStepId: true } } },
+      },
       subscriber: true,
       workflow: true,
       broadcast: { columns: { publicId: true, deletedAt: true } },

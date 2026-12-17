@@ -17,6 +17,29 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search by method, endpoint or status",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeDashboard",
+            "required": false,
+            "in": "query",
+            "description": "Include dashboard requests (default true). Older requests with unknown origin are always included.",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "offset",
             "required": false,
             "in": "query",
@@ -3009,6 +3032,16 @@
         "operationId": "listEnvironmentRuns",
         "parameters": [
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search workflow name or key, subscriber or run status",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -3028,6 +3061,17 @@
               "maximum": 9007199254740991,
               "default": 0,
               "type": "number"
+            }
+          },
+          {
+            "name": "publicId",
+            "required": false,
+            "in": "query",
+            "description": "Filter by exact run public ID",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
             }
           }
         ],
@@ -3396,6 +3440,16 @@
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search workflow name or key, subscriber or run status",
+            "schema": {
+              "maxLength": 255,
               "type": "string"
             }
           },
@@ -4687,6 +4741,13 @@
                 "publicId": {
                   "type": "string"
                 },
+                "dashboard": {
+                  "description": "Null for requests logged before source tracking.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "method": {
                   "type": "string"
                 },
@@ -4706,6 +4767,7 @@
               },
               "required": [
                 "publicId",
+                "dashboard",
                 "method",
                 "endpoint",
                 "status",
@@ -5683,6 +5745,17 @@
           "subject": {
             "type": "string"
           },
+          "recipient": {
+            "anyOf": [
+              {
+                "description": "Address used at send time, if recorded",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "html": {
             "type": "string",
             "description": "Rendered HTML sent to the provider. Treat as untrusted content."
@@ -5696,6 +5769,7 @@
         "required": [
           "publicId",
           "subject",
+          "recipient",
           "html",
           "sentAt"
         ]
@@ -7693,6 +7767,18 @@
                 "editUrl": {
                   "description": "Link to edit this workflow's emails in the web editor. Share it when someone wants to tweak the copy or preview an email.",
                   "type": "string"
+                },
+                "lastTriggeredAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -7707,7 +7793,8 @@
                 "triggers",
                 "exitConditions",
                 "createdAt",
-                "updatedAt"
+                "updatedAt",
+                "lastTriggeredAt"
               ]
             }
           },
@@ -7783,6 +7870,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "deleted": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7799,6 +7889,14 @@
                     "properties": {
                       "stepOrder": {
                         "type": "number"
+                      },
+                      "emailPublicId": {
+                        "description": "Saved email ID for the subscriber email endpoint, when available",
+                        "type": "string"
+                      },
+                      "subject": {
+                        "description": "Email subject template when the run started",
+                        "type": "string"
                       },
                       "type": {
                         "type": "string"
@@ -7878,6 +7976,9 @@
                     },
                     "key": {
                       "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
                     },
                     "name": {
                       "type": "string"
@@ -8434,6 +8535,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "deleted": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -8450,6 +8554,14 @@
                     "properties": {
                       "stepOrder": {
                         "type": "number"
+                      },
+                      "emailPublicId": {
+                        "description": "Saved email ID for the subscriber email endpoint, when available",
+                        "type": "string"
+                      },
+                      "subject": {
+                        "description": "Email subject template when the run started",
+                        "type": "string"
                       },
                       "type": {
                         "type": "string"

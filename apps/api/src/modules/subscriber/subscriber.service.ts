@@ -578,6 +578,7 @@ export class SubscriberService {
       throw new NotFoundException("Email preview unavailable");
     return {
       publicId: email.publicId,
+      recipient: this.readEmailField(email.encryptedRecipient),
       subject,
       html: inlineImages ? await inlineEmailImages(html) : html,
       sentAt: email.sentAt.toISOString(),

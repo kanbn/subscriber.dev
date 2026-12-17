@@ -61,6 +61,10 @@ export class GetSubscriberEmailResponseDto extends createZodDto(
   z.object({
     publicId: z.string(),
     subject: z.string(),
+    recipient: z
+      .string()
+      .nullable()
+      .describe("Address used at send time, if recorded"),
     html: z
       .string()
       .describe(

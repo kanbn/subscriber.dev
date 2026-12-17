@@ -59,6 +59,13 @@ async function bootstrap() {
         void requestLogRepo
           .record(req.db, {
             environmentId: req.environment.id,
+            // Only session requests from the allowed browser origin are dashboard traffic.
+            dashboard: Boolean(
+              req.user &&
+              req.headers.origin &&
+              req.headers.origin ===
+                res.getHeader("access-control-allow-origin"),
+            ),
             method: req.method,
             endpoint,
             status: res.statusCode,

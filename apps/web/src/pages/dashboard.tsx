@@ -95,6 +95,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const editing =
     router.pathname.endsWith("/[workflowId]") ||
     router.pathname.endsWith("/[workflowId]/runs") ||
+    router.pathname.includes("/[workflowId]/runs/[publicId]") ||
     typeof router.query.workflowId === "string";
   const broadcastPage = router.pathname.endsWith("/broadcasts/[broadcastId]");
   const subscriberActivity = router.pathname.endsWith(
@@ -106,6 +107,11 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const subscriberId =
     subscriberPage && typeof router.query.subscriberPublicId === "string"
       ? router.query.subscriberPublicId
+      : undefined;
+  const runId =
+    router.pathname.includes("/activity/runs/[publicId]") &&
+    typeof router.query.publicId === "string"
+      ? router.query.publicId
       : undefined;
   const requestsPage = router.pathname.endsWith("/activity/requests");
   const slug = editing
@@ -336,9 +342,9 @@ function Workspace({ user, email }: { user: string; email: string }) {
       >
         {workspace || contextPending ? (
           <>
-            {((!environment && !contextPending) ||
-              section === "Dashboard" ||
-              section === "Activity") && <DashboardHeader title={section} />}
+            {((!environment && !contextPending) || section === "Dashboard") && (
+              <DashboardHeader title={section} />
+            )}
             {environment || contextPending ? (
               broadcastPage ? (
                 environment && typeof router.query.broadcastId === "string" ? (
@@ -372,9 +378,12 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 />
               ) : section === "Activity" ? (
                 <ActivityLog
-                  key={viewKey}
+                  key={viewKey + (requests ? "/requests" : "/runs")}
                   href={destination("Activity")}
+                  workflowsHref={destination("Workflows")}
+                  subscribersHref={destination("Subscribers")}
                   broadcastsHref={destination("Broadcasts")}
+                  runId={runId}
                   requests={requests}
                   environment={envId}
                   user={user}

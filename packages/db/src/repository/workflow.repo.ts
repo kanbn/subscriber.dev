@@ -112,6 +112,13 @@ export const listWorkflows = async (
           )
         : undefined,
     ),
+    with: {
+      runs: {
+        columns: { triggeredAt: true },
+        orderBy: (runs, { desc }) => [desc(runs.triggeredAt)],
+        limit: 1,
+      },
+    },
     orderBy: [asc(workflows.createdAt), asc(workflows.id)],
     limit: opts.limit,
     offset: opts.offset,

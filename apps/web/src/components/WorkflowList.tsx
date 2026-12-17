@@ -14,9 +14,11 @@ import {
 
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 import { useErrorToast } from "~/components/Toast";
+import { EmptyTableRow } from "./EmptyTableRow";
 import { errorMessage } from "./errorMessage";
 import { DeleteListItemDialog, ListRowActions } from "./ListRowActions";
 import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
+import { StatusPill } from "./StatusPill";
 
 const pageSize = 25;
 interface WorkflowListProps {
@@ -186,91 +188,106 @@ function WorkflowResults({
     result.data?.status === 200 ? result.data.data.workflows : undefined;
   return (
     <>
-      {!rows || rows.length ? (
-        <table
-          aria-busy={!rows}
-          className="w-full table-fixed text-left text-xs"
-        >
-          <caption className="sr-only">Workflows in this environment</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="pb-2 pl-3 font-medium">
-                Workflow
-              </th>
-              <th scope="col" className="w-24 pr-3 pb-2 text-right font-medium">
-                Status
-              </th>
-              <th scope="col" className="w-14 pr-3">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {!rows ? (
-              <TableSkeletonRows columns={3} twoLines />
-            ) : (
-              rows.slice(0, pageSize).map((row) => {
-                const url =
-                  workflowPath({ workspace, environment }) +
-                  "/" +
-                  encodeURIComponent(row.publicId);
-                return (
-                  <tr
-                    key={row.publicId}
-                    className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
-                  >
-                    <td className="py-3 pl-3 break-words">
-                      <Link
-                        href={url}
-                        className="cursor-pointer text-left after:absolute after:inset-0"
-                      >
-                        {row.name}
-                      </Link>
+      <table aria-busy={!rows} className="w-full table-fixed text-left text-xs">
+        <caption className="sr-only">Workflows in this environment</caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="pb-2 pl-3 font-medium">
+              Workflow
+            </th>
+            <th scope="col" className="w-24 pr-3 pb-2 text-right font-medium">
+              Status
+            </th>
+            <th
+              scope="col"
+              className="hidden w-44 pr-3 pb-2 text-right font-medium lg:table-cell"
+            >
+              Last triggered
+            </th>
+            <th scope="col" className="w-14 pr-3">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {!rows ? (
+            <TableSkeletonRows columns={4} twoLines hidePenultimateOnSmall />
+          ) : !rows.length ? (
+            <EmptyTableRow
+              columns={4}
+              label="workflows"
+              searching={Boolean(search)}
+            />
+          ) : (
+            rows.slice(0, pageSize).map((row) => {
+              const lastTriggered = row.lastTriggeredAt ? (
+                <time dateTime={row.lastTriggeredAt}>
+                  {new Date(row.lastTriggeredAt).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              ) : (
+                "Never"
+              );
+              const url =
+                workflowPath({ workspace, environment }) +
+                "/" +
+                encodeURIComponent(row.publicId);
+              return (
+                <tr
+                  key={row.publicId}
+                  className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
+                >
+                  <td className="py-3 pl-3 wrap-anywhere">
+                    <Link
+                      href={url}
+                      className="cursor-pointer text-left after:absolute after:inset-0"
+                    >
+                      {row.name}
+                    </Link>
 
-                      <div className="text-muted-foreground">
-                        {row.steps.length}{" "}
-                        {row.steps.length === 1 ? "step" : "steps"} ·{" "}
-                        {row.triggers.length
-                          ? row.triggers
-                              .map(
-                                (trigger) =>
-                                  [
-                                    trigger.source,
-                                    trigger.label || trigger.event,
-                                  ].join(" · ") +
-                                  (trigger.active ? "" : " (disconnected)"),
-                              )
-                              .join(", ")
-                          : "API trigger"}
-                      </div>
-                    </td>
-                    <td className="py-3 pr-3 text-right capitalize">
-                      {row.status}
-                    </td>
-                    <td className="px-3 text-right">
-                      <ListRowActions
-                        name={row.name}
-                        url={url}
-                        copying={copy.isPending}
-                        onDuplicate={() => duplicate(row.publicId)}
-                        onDelete={() => select(row)}
-                      />
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      ) : (
-        <p>
-          {offset
-            ? "No more workflows."
-            : search
-              ? "No workflows match your search."
-              : "No workflows yet."}
-        </p>
-      )}
+                    <div className="text-muted-foreground">
+                      {row.steps.length}{" "}
+                      {row.steps.length === 1 ? "step" : "steps"} ·{" "}
+                      {row.triggers.length
+                        ? row.triggers
+                            .map(
+                              (trigger) =>
+                                [
+                                  trigger.source,
+                                  trigger.label || trigger.event,
+                                ].join(" · ") +
+                                (trigger.active ? "" : " (disconnected)"),
+                            )
+                            .join(", ")
+                        : "API · " + row.key}
+                    </div>
+                    <div className="text-muted-foreground lg:hidden">
+                      Last triggered · {lastTriggered}
+                    </div>
+                  </td>
+                  <td className="py-3 pr-3 text-right capitalize">
+                    <StatusPill status={row.status} />
+                  </td>
+                  <td className="hidden py-3 pr-3 text-right whitespace-nowrap tabular-nums lg:table-cell">
+                    {lastTriggered}
+                  </td>
+                  <td className="px-3 text-right">
+                    <ListRowActions
+                      name={row.name}
+                      url={url}
+                      copying={copy.isPending}
+                      onDuplicate={() => duplicate(row.publicId)}
+                      onDelete={() => select(row)}
+                    />
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
       {selected && (
         <DeleteListItemDialog
           resource="workflow"
