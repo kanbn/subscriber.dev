@@ -38,21 +38,21 @@ export function EmailComposer({
   onError: (message: string) => void;
   onRendered?: (success: boolean) => void;
 }) {
+  const [unsupportedBody, setUnsupportedBody] = useState<string>();
   const [selectedMode, setMode] = useState<"Edit" | "HTML" | "Preview">(() =>
-    readOnly
-      ? "Preview"
-      : canEditVisually(content.body, content.layout ?? "default")
-        ? "Edit"
-        : "HTML",
+    !readOnly && canEditVisually(content.body, content.layout ?? "default")
+      ? "Edit"
+      : "Preview",
   );
   const [mobile, setMobile] = useState(false);
   const mode =
     selectedMode === "Edit" && content.layout === "none"
-      ? "HTML"
+      ? "Preview"
       : selectedMode;
   const visual =
     mode === "Edit" ||
-    canEditVisually(content.body, content.layout ?? "default");
+    (unsupportedBody !== content.body &&
+      canEditVisually(content.body, content.layout ?? "default"));
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,8 +119,6 @@ export function EmailComposer({
           <textarea
             value={content.body}
             onChange={(e) => {
-              // Layout changes can temporarily force HTML while Edit is selected.
-              setMode("HTML");
               onChange(e.target.value);
             }}
             readOnly={readOnly}
@@ -136,7 +134,10 @@ export function EmailComposer({
               media={emailMedia(environment, onError)}
               onChange={onChange}
               onReady={() => undefined}
-              onUnsupported={() => setMode("HTML")}
+              onUnsupported={() => {
+                setUnsupportedBody(content.body);
+                setMode("Preview");
+              }}
             />
           </div>
         )}
