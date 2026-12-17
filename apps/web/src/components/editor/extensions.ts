@@ -8,6 +8,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Suggestion from "@tiptap/suggestion";
 
 import type { MenuItem, SuggestionListHandle } from "./SuggestionList";
+import { footerStyle, hasFooterStyle } from "./html";
 import { SuggestionList } from "./SuggestionList";
 
 export function liquidLabel(code: string): string {
@@ -16,6 +17,25 @@ export function liquidLabel(code: string): string {
     .replace(/\s*-?[%}]\}$/, "")
     .replace(/\s*\|.*$/, "");
 }
+
+const FooterFormatting = Extension.create({
+  name: "footerFormatting",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          footer: {
+            default: false,
+            keepOnSplit: false,
+            parseHTML: hasFooterStyle,
+            renderHTML: (attrs) => (attrs.footer ? { style: footerStyle } : {}),
+          },
+        },
+      },
+    ];
+  },
+});
 
 export const Liquid = Node.create({
   name: "liquid",
@@ -377,6 +397,7 @@ export function emailExtensions(options: SlashCommandOptions) {
       },
     }),
     EmailImage,
+    FooterFormatting,
     Liquid,
     Placeholder.configure({
       placeholder: ({ node }) =>

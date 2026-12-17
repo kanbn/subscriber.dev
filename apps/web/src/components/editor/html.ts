@@ -47,6 +47,18 @@ function plainTextToHtml(text: string): string {
     .join("");
 }
 
+// Browsers serialize #666 as rgb(102, 102, 102) when Tiptap writes the style.
+export const footerStyle = "font-size:12px;color:#666;";
+
+export function hasFooterStyle(element: Element): boolean {
+  return (
+    element.tagName === "P" &&
+    /^\s*font-size:\s*12px;\s*color:\s*(?:#666|rgb\(102, 102, 102\));?\s*$/i.test(
+      element.getAttribute("style") ?? "",
+    )
+  );
+}
+
 export function canEditVisually(html: string, layout: string): boolean {
   if (layout === "none" || isFullHtmlDocument(html)) return false;
   const body = parse(html);
@@ -56,6 +68,7 @@ export function canEditVisually(html: string, layout: string): boolean {
     if (!allowed) return false;
     if (tag === "a" && !element.getAttribute("href")) return false;
     for (const attribute of Array.from(element.attributes)) {
+      if (attribute.name === "style" && hasFooterStyle(element)) continue;
       if (!allowed.includes(attribute.name)) return false;
       if (
         tag === "a" &&
@@ -106,6 +119,9 @@ export function toEditorHtml(html: string): string {
 
 export function fromEditorHtml(html: string): string {
   const body = parse(html);
+  for (const paragraph of body.querySelectorAll("p[style]")) {
+    if (hasFooterStyle(paragraph)) paragraph.setAttribute("style", footerStyle);
+  }
   for (const chip of Array.from(body.querySelectorAll("span[data-liquid]"))) {
     chip.replaceWith(chip.getAttribute("data-liquid") ?? "");
   }
