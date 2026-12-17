@@ -8,6 +8,11 @@
 import { cliFetch } from './mutator/cli-fetch.js';
 export type ListRequestLogsResponseDtoLogsItem = {
   publicId: string;
+  /**
+     * Null for requests logged before source tracking.
+     * @nullable
+     */
+  dashboard: boolean | null;
   method: string;
   endpoint: string;
   /**
@@ -313,6 +318,7 @@ export interface ListSubscriberActivityResponseDto {
 export interface GetSubscriberEmailResponseDto {
   publicId: string;
   subject: string;
+  recipient: string | null;
   /** Rendered HTML sent to the provider. Treat as untrusted content. */
   html: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -1379,6 +1385,7 @@ export type ListWorkflowsResponseDtoWorkflowsItem = {
   updatedAt: string;
   /** Link to edit this workflow's emails in the web editor. Share it when someone wants to tweak the copy or preview an email. */
   editUrl?: string;
+  lastTriggeredAt: string | null;
 };
 
 export interface ListWorkflowsResponseDto {
@@ -1404,6 +1411,7 @@ export type ListEnvironmentRunsResponseDtoRunsItemSubscriber = {
   name: string | null;
   /** @nullable */
   externalId: string | null;
+  deleted?: boolean;
 };
 
 export type ListEnvironmentRunsResponseDtoRunsItemStepsItemStatus = typeof ListEnvironmentRunsResponseDtoRunsItemStepsItemStatus[keyof typeof ListEnvironmentRunsResponseDtoRunsItemStepsItemStatus];
@@ -1428,6 +1436,10 @@ export const ListEnvironmentRunsResponseDtoRunsItemStepsItemBounceType = {
 
 export type ListEnvironmentRunsResponseDtoRunsItemStepsItem = {
   stepOrder: number;
+  /** Saved email ID for the subscriber email endpoint, when available */
+  emailPublicId?: string;
+  /** Email subject template when the run started */
+  subject?: string;
   type: string;
   status: ListEnvironmentRunsResponseDtoRunsItemStepsItemStatus;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -1446,6 +1458,7 @@ export type ListEnvironmentRunsResponseDtoRunsItemStepsItem = {
 export type ListEnvironmentRunsResponseDtoRunsItemWorkflow = {
   publicId: string;
   key: string;
+  deleted?: boolean;
   name: string;
 };
 
@@ -1746,6 +1759,7 @@ export type ListRunsResponseDtoRunsItemSubscriber = {
   name: string | null;
   /** @nullable */
   externalId: string | null;
+  deleted?: boolean;
 };
 
 export type ListRunsResponseDtoRunsItemStepsItemStatus = typeof ListRunsResponseDtoRunsItemStepsItemStatus[keyof typeof ListRunsResponseDtoRunsItemStepsItemStatus];
@@ -1770,6 +1784,10 @@ export const ListRunsResponseDtoRunsItemStepsItemBounceType = {
 
 export type ListRunsResponseDtoRunsItemStepsItem = {
   stepOrder: number;
+  /** Saved email ID for the subscriber email endpoint, when available */
+  emailPublicId?: string;
+  /** Email subject template when the run started */
+  subject?: string;
   type: string;
   status: ListRunsResponseDtoRunsItemStepsItemStatus;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -2250,6 +2268,15 @@ export type ListRequestLogsParams = {
  */
 limit?: number;
 /**
+ * Search by method, endpoint or status
+ * @maxLength 255
+ */
+q?: string;
+/**
+ * Include dashboard requests (default true). Older requests with unknown origin are always included.
+ */
+includeDashboard?: 'true' | 'false';
+/**
  * @minimum 0
  * @maximum 9007199254740991
  */
@@ -2365,6 +2392,11 @@ export const ListWorkflowsType = {
 
 export type ListEnvironmentRunsParams = {
 /**
+ * Search workflow name or key, subscriber or run status
+ * @maxLength 255
+ */
+q?: string;
+/**
  * @minimum 1
  * @maximum 100
  */
@@ -2374,9 +2406,20 @@ limit?: number;
  * @maximum 9007199254740991
  */
 offset?: number;
+/**
+ * Filter by exact run public ID
+ * @minLength 1
+ * @maxLength 255
+ */
+publicId?: string;
 };
 
 export type ListWorkflowRunsParams = {
+/**
+ * Search workflow name or key, subscriber or run status
+ * @maxLength 255
+ */
+q?: string;
 /**
  * @minimum 1
  * @maximum 100

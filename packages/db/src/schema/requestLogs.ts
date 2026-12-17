@@ -1,6 +1,7 @@
 import {
   bigint,
   bigserial,
+  boolean,
   index,
   integer,
   pgTable,
@@ -23,6 +24,7 @@ export const requestLogs = pgTable(
     environmentId: bigint("environmentId", { mode: "number" })
       .notNull()
       .references(() => environments.id, { onDelete: "cascade" }),
+    dashboard: boolean("dashboard"),
     method: text("method").notNull(),
     endpoint: text("endpoint").notNull(),
     status: integer("status").notNull(),

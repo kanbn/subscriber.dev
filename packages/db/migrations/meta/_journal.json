@@ -274,6 +274,20 @@
       "when": 1797505307496,
       "tag": "20261217110147_AddSubscriberActivityAndSentEmails",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797524578411,
+      "tag": "20261217162258_TrackDashboardRequests",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797542747938,
+      "tag": "20261217212547_RecordSentEmailRecipient",
+      "breakpoints": true
     }
   ]
 }

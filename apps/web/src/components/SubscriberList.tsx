@@ -10,6 +10,7 @@ import { useListSubscribers } from "@subscriber.dev/api-client/hooks";
 
 import type { SubscriberAction } from "./SubscriberDialog";
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
+import { EmptyTableRow } from "./EmptyTableRow";
 import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 import { SubscriberDialog } from "./SubscriberDialog";
@@ -170,120 +171,113 @@ function SubscriberResults({
     result.data?.status === 200 ? result.data.data.subscribers : undefined;
   return (
     <>
-      {!rows || rows.length ? (
-        <table
-          aria-busy={!rows}
-          className="w-full table-fixed text-left text-xs"
-        >
-          <caption className="sr-only">Subscribers, newest first</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="pb-2 pl-3 font-medium">
-                Subscriber
-              </th>
-              <th
-                scope="col"
-                aria-sort="descending"
-                className="pb-2 pl-4 text-right font-medium"
-              >
-                Date added
-              </th>
-              <th scope="col" className="w-14 pr-3">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {!rows ? (
-              <TableSkeletonRows columns={3} twoLines />
-            ) : (
-              rows.slice(0, pageSize).map((row) => {
-                const link = {
-                  href: href + "/" + encodeURIComponent(row.publicId),
-                  prefetch: false,
-                  scroll: false,
-                  onNavigate: () => onOpen(row.publicId),
-                };
-                const name =
-                  row.name ??
-                  [row.firstName, row.lastName].filter(Boolean).join(" ");
-                const contact = row.email ?? row.phone ?? row.externalId;
-                return (
-                  <tr
-                    key={row.publicId}
-                    className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
-                  >
-                    <td className="py-3 pl-3 break-all">
-                      <Link
-                        {...link}
-                        aria-label={`Edit ${[name, contact].find(Boolean) ?? row.publicId}`}
-                        className="cursor-pointer text-left after:absolute after:inset-0"
+      <table aria-busy={!rows} className="w-full table-fixed text-left text-xs">
+        <caption className="sr-only">Subscribers, newest first</caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="pb-2 pl-3 font-medium">
+              Subscriber
+            </th>
+            <th
+              scope="col"
+              aria-sort="descending"
+              className="pb-2 pl-4 text-right font-medium"
+            >
+              Date added
+            </th>
+            <th scope="col" className="w-14 pr-3">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {!rows ? (
+            <TableSkeletonRows columns={3} twoLines />
+          ) : !rows.length ? (
+            <EmptyTableRow
+              columns={3}
+              label="subscribers"
+              searching={Boolean(search)}
+            />
+          ) : (
+            rows.slice(0, pageSize).map((row) => {
+              const link = {
+                href: href + "/" + encodeURIComponent(row.publicId),
+                prefetch: false,
+                scroll: false,
+                onNavigate: () => onOpen(row.publicId),
+              };
+              const name =
+                row.name ??
+                [row.firstName, row.lastName].filter(Boolean).join(" ");
+              const contact = row.email ?? row.phone ?? row.externalId;
+              return (
+                <tr
+                  key={row.publicId}
+                  className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
+                >
+                  <td className="py-3 pl-3 break-all">
+                    <Link
+                      {...link}
+                      aria-label={`Edit ${[name, contact].find(Boolean) ?? row.publicId}`}
+                      className="cursor-pointer text-left after:absolute after:inset-0"
+                    >
+                      {name || (contact ?? row.publicId)}
+                    </Link>
+                    {name && contact && (
+                      <div className="text-muted-foreground">{contact}</div>
+                    )}
+                  </td>
+                  <td className="py-3 pl-4 text-right">
+                    <time dateTime={row.createdAt}>
+                      {new Date(row.createdAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                  <td className="px-3 text-right">
+                    <Menu>
+                      <MenuButton
+                        aria-label={`Actions for ${[contact, name].find(Boolean) ?? row.publicId}`}
+                        className="relative z-10 inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
                       >
-                        {name || (contact ?? row.publicId)}
-                      </Link>
-                      {name && contact && (
-                        <div className="text-muted-foreground">{contact}</div>
-                      )}
-                    </td>
-                    <td className="py-3 pl-4 text-right">
-                      <time dateTime={row.createdAt}>
-                        {new Date(row.createdAt).toLocaleString(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </time>
-                    </td>
-                    <td className="px-3 text-right">
-                      <Menu>
-                        <MenuButton
-                          aria-label={`Actions for ${[contact, name].find(Boolean) ?? row.publicId}`}
-                          className="relative z-10 inline-grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
-                        >
-                          <TbDots size={16} aria-hidden="true" />
-                        </MenuButton>
-                        <MenuItems
-                          anchor="bottom end"
-                          className={twMerge(
-                            menuContentClass,
-                            "w-40 [--anchor-gap:4px]",
-                          )}
-                        >
-                          <MenuItem>
-                            <Link {...link} className={menuItemClass}>
-                              <TbEdit size={14} aria-hidden="true" />
-                              Edit
-                            </Link>
-                          </MenuItem>
-                          <MenuItem>
-                            <button
-                              type="button"
-                              className={menuItemClass}
-                              onClick={() =>
-                                onAction({ kind: "delete", subscriber: row })
-                              }
-                            >
-                              <TbTrash size={14} aria-hidden="true" />
-                              Delete
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </Menu>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      ) : (
-        <p>
-          {offset
-            ? "No more subscribers."
-            : search
-              ? "No subscribers match your search."
-              : "No subscribers in this environment yet."}
-        </p>
-      )}
+                        <TbDots size={16} aria-hidden="true" />
+                      </MenuButton>
+                      <MenuItems
+                        anchor="bottom end"
+                        className={twMerge(
+                          menuContentClass,
+                          "w-40 [--anchor-gap:4px]",
+                        )}
+                      >
+                        <MenuItem>
+                          <Link {...link} className={menuItemClass}>
+                            <TbEdit size={14} aria-hidden="true" />
+                            Edit
+                          </Link>
+                        </MenuItem>
+                        <MenuItem>
+                          <button
+                            type="button"
+                            className={menuItemClass}
+                            onClick={() =>
+                              onAction({ kind: "delete", subscriber: row })
+                            }
+                          >
+                            <TbTrash size={14} aria-hidden="true" />
+                            Delete
+                          </button>
+                        </MenuItem>
+                      </MenuItems>
+                    </Menu>
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
       {(offset > 0 || (rows?.length ?? 0) > pageSize) && (
         <nav aria-label="Subscriber pages" className="mt-4 flex gap-4 text-xs">
           {offset > 0 && (

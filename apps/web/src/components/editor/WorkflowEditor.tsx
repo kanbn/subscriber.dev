@@ -305,7 +305,16 @@ function WorkflowPane({
     }));
   }
   const router = useRouter();
+  const runId =
+    router.pathname.includes("/[workflowId]/runs/[publicId]") &&
+    typeof router.query.publicId === "string"
+      ? router.query.publicId
+      : Array.isArray(router.query.workflowId) &&
+          router.query.workflowId[1] === "runs"
+        ? router.query.workflowId[2]
+        : undefined;
   const runsPage =
+    Boolean(runId) ||
     router.pathname.endsWith("/[workflowId]/runs") ||
     (Array.isArray(router.query.workflowId) &&
       router.query.workflowId[1] === "runs");
@@ -313,7 +322,7 @@ function WorkflowPane({
   const path = router.asPath.split(/[?#]/)[0] ?? "";
   const editorPath = scoped
     ? runsPage
-      ? path.slice(0, -"/runs".length)
+      ? path.replace(/(\/workflows\/[^/]+)\/runs(?:\/.*)?$/, "$1")
       : path
     : "/editor/" +
       encodeURIComponent(environmentId) +
@@ -933,6 +942,14 @@ function WorkflowPane({
             )}
             {runs && (
               <RecentWorkflowRuns
+                runId={runId}
+                runsHref={editorPath + "/runs"}
+                stepQuery={stepQuery}
+                subscribersHref={
+                  scoped
+                    ? backHref.replace(/\/workflows$/, "/subscribers")
+                    : undefined
+                }
                 workflowId={workflow.publicId}
                 environment={environmentId}
                 user={user}

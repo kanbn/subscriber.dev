@@ -1,9 +1,11 @@
 export function TableSkeletonRows({
   columns,
   twoLines = false,
+  hidePenultimateOnSmall = false,
 }: {
   columns: number;
   twoLines?: boolean;
+  hidePenultimateOnSmall?: boolean;
 }) {
   return Array.from({ length: 6 }, (_, row) => (
     <tr
@@ -21,7 +23,13 @@ export function TableSkeletonRows({
         ) : (
           <td
             key={column}
-            className={twoLines ? "py-3 first:pl-3" : "py-3 pr-3 last:pr-0"}
+            className={
+              hidePenultimateOnSmall && column === columns - 2
+                ? "hidden py-3 lg:table-cell"
+                : twoLines
+                  ? "py-3 first:pl-3"
+                  : "px-3 py-3"
+            }
           >
             <div
               className={`h-2.5 rounded bg-border ${column === columns - (twoLines ? 2 : 1) ? "ml-auto" : ""}`}

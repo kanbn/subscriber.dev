@@ -21,6 +21,11 @@ import { EnvironmentAccessGuard } from "../../common/guards/environment-access.g
 class ListRequestLogsQueryDto extends createZodDto(
   z.object({
     limit: z.coerce.number().int().min(1).max(100).default(25),
+    q: z.string().trim().max(255).optional(),
+    includeDashboard: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .optional(),
     offset: z.coerce.number().int().min(0).default(0),
   }),
 ) {}
@@ -29,6 +34,10 @@ class ListRequestLogsResponseDto extends createZodDto(
     logs: z.array(
       z.object({
         publicId: z.string(),
+        dashboard: z
+          .boolean()
+          .nullable()
+          .describe("Null for requests logged before source tracking."),
         method: z.string(),
         endpoint: z.string(),
         status: z.number().int(),
@@ -52,6 +61,19 @@ export class RequestLogsController {
     summary:
       "List completed API requests in the current environment, newest first",
   })
+  @ApiQuery({
+    name: "q",
+    required: false,
+    type: String,
+    description: "Search by method, endpoint or status",
+  })
+  @ApiQuery({
+    name: "includeDashboard",
+    required: false,
+    type: Boolean,
+    description:
+      "Include dashboard requests (default true). Older requests with unknown origin are always included.",
+  })
   @ApiQuery({ name: "limit", required: false, type: Number })
   @ApiQuery({ name: "offset", required: false, type: Number })
   @ApiResponse({ status: 200, type: ListRequestLogsResponseDto })
@@ -64,9 +86,11 @@ export class RequestLogsController {
       env.id,
       query.limit,
       query.offset,
+      query,
     );
     return {
-      ...query,
+      limit: query.limit,
+      offset: query.offset,
       logs: rows.map((row) => ({
         ...row,
         createdAt: row.createdAt.toISOString(),

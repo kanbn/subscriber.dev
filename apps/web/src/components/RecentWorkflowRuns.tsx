@@ -1,106 +1,38 @@
+import Link from "next/link";
+import { useRouter } from "next/router";
 import {
   Disclosure,
   DisclosureButton,
   DisclosurePanel,
 } from "@headlessui/react";
-import { TbChevronDown, TbMail, TbWebhook } from "react-icons/tb";
+import { useRef } from "react";
+import { TbChevronDown } from "react-icons/tb";
 
-import type { ListRunsResponseDtoRunsItemStepsItem } from "@subscriber.dev/api-client/hooks";
 import { useListWorkflowRuns } from "@subscriber.dev/api-client/hooks";
 
-function RunTime({ at }: { at: string }) {
-  return (
-    <time className="text-muted-foreground tabular-nums" dateTime={at}>
-      {new Date(at).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })}
-    </time>
-  );
-}
-
-function StepTimeline({
-  steps,
-}: {
-  steps: ListRunsResponseDtoRunsItemStepsItem[];
-}) {
-  if (!steps.length)
-    return <p className="text-muted-foreground">No steps recorded.</p>;
-  return (
-    <ol aria-label="Step outcomes">
-      {steps.map((step) => {
-        const Icon = step.type === "webhook" ? TbWebhook : TbMail;
-        const timestamp =
-          step.status === "failed" ||
-          step.status === "skipped" ||
-          step.status === "cancelled"
-            ? step.updatedAt
-            : step.sentAt;
-        const issue = step.status === "failed" || step.status === "bounced";
-        return (
-          <li
-            key={step.stepOrder}
-            className="group relative flex min-w-0 gap-3 pb-4 last:pb-0"
-          >
-            <span
-              aria-hidden="true"
-              className="absolute top-6 bottom-0 left-3 w-px -translate-x-1/2 bg-border group-last:hidden"
-            />
-            <span className="grid size-6 shrink-0 place-items-center rounded-full border text-muted-foreground">
-              <Icon size={13} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <span className="flex flex-wrap items-center gap-x-2">
-                  <span className="capitalize">{step.type}</span>
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    ·
-                  </span>
-                  <span
-                    className={
-                      issue
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    {step.bounceType
-                      ? step.bounceType === "hard"
-                        ? "Hard bounce"
-                        : "Soft bounce"
-                      : step.status.charAt(0).toUpperCase() +
-                        step.status.slice(1)}
-                  </span>
-                </span>
-                {timestamp ? (
-                  <RunTime at={timestamp} />
-                ) : step.status === "pending" ? (
-                  <span className="text-muted-foreground">
-                    Scheduled <RunTime at={step.scheduledAt} />
-                  </span>
-                ) : null}
-              </div>
-              {step.errorMessage && (
-                <p className="mt-1 wrap-anywhere text-muted-foreground">
-                  {step.errorMessage}
-                </p>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+import { RoutedRunPanel } from "./RoutedRunPanel";
+import { RunTime, StepTimeline } from "./RunPanel";
+import { StatusPill } from "./StatusPill";
 
 export function RecentWorkflowRuns({
+  runId,
+  runsHref,
+  stepQuery,
   workflowId,
+  subscribersHref,
   environment,
   user,
 }: {
+  runId?: string;
+  runsHref: string;
+  stepQuery: string;
   workflowId: string;
+  subscribersHref?: string;
   environment: string;
   user: string;
 }) {
+  const router = useRouter();
+  const openedFromList = useRef<string | undefined>(undefined);
   const query = useListWorkflowRuns(
     workflowId,
     { limit: 10 },
@@ -155,24 +87,35 @@ export function RecentWorkflowRuns({
         <ul className="-mt-4 divide-y">
           {runs.map((run, index) => (
             <Disclosure as="li" key={run.publicId} defaultOpen={index === 0}>
-              <h3>
-                <DisclosureButton className="group flex w-full cursor-pointer items-center gap-3 rounded py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2">
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-                    <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="font-medium wrap-anywhere">
-                        {[
-                          run.subscriber.email,
-                          run.subscriber.name,
-                          run.subscriber.externalId,
-                        ].find(Boolean) ?? run.subscriber.publicId}
-                      </span>
-                      <span className="rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground capitalize">
-                        {run.status}
-                      </span>
-                    </span>
-                    <span className="text-muted-foreground">
-                      Triggered <RunTime at={run.triggeredAt} />
-                    </span>
+              <h3 className="relative flex items-center gap-3 py-4">
+                <span className="min-w-0 font-medium wrap-anywhere">
+                  {subscribersHref &&
+                  run.subscriber.email &&
+                  !run.subscriber.deleted ? (
+                    <Link
+                      prefetch={false}
+                      href={
+                        subscribersHref +
+                        "/" +
+                        encodeURIComponent(run.subscriber.publicId) +
+                        "/activity"
+                      }
+                      className="relative z-10 underline decoration-border underline-offset-2 hover:decoration-current"
+                    >
+                      {run.subscriber.email}
+                    </Link>
+                  ) : (
+                    ([
+                      run.subscriber.email,
+                      run.subscriber.name,
+                      run.subscriber.externalId,
+                    ].find(Boolean) ?? run.subscriber.publicId)
+                  )}
+                </span>
+                <StatusPill status={run.status} />
+                <DisclosureButton className="group ml-auto flex cursor-pointer items-center gap-3 text-right after:absolute after:inset-0 after:rounded focus-visible:after:outline-2">
+                  <span className="text-muted-foreground">
+                    Triggered <RunTime at={run.triggeredAt} />
                   </span>
                   <TbChevronDown
                     size={15}
@@ -182,12 +125,43 @@ export function RecentWorkflowRuns({
                 </DisclosureButton>
               </h3>
               <DisclosurePanel className="pr-7 pb-5">
-                <StepTimeline steps={run.steps} />
+                <StepTimeline
+                  steps={run.steps}
+                  onOpen={(emailId) => {
+                    openedFromList.current = run.publicId;
+                    void router.push(
+                      runsHref +
+                        "/" +
+                        encodeURIComponent(run.publicId) +
+                        "/emails/" +
+                        encodeURIComponent(emailId) +
+                        stepQuery,
+                      undefined,
+                      { scroll: false },
+                    );
+                  }}
+                />
               </DisclosurePanel>
             </Disclosure>
           ))}
         </ul>
       )}
+      <RoutedRunPanel
+        environment={environment}
+        user={user}
+        workflowId={workflowId}
+        runId={runId}
+        listed={runs?.find((run) => run.publicId === runId)}
+        pending={query.isPending}
+        onClose={() => {
+          if (!runId) return;
+          if (openedFromList.current === runId) router.back();
+          else
+            void router.replace(runsHref + stepQuery, undefined, {
+              scroll: false,
+            });
+        }}
+      />
     </section>
   );
 }

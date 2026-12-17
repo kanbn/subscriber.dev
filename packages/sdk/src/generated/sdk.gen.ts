@@ -52,9 +52,16 @@ export class RequestLogs extends HeyApiClient {
      */
     public list<ThrowOnError extends boolean = true>(parameters?: {
         limit?: number;
+        q?: string;
+        includeDashboard?: 'true' | 'false';
         offset?: number;
     }, options?: Options<never, ThrowOnError>): RequestResult<GetRequestLogsResponses, GetRequestLogsErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'query', key: 'limit' }, { in: 'query', key: 'offset' }] }]);
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'query', key: 'limit' },
+                    { in: 'query', key: 'q' },
+                    { in: 'query', key: 'includeDashboard' },
+                    { in: 'query', key: 'offset' }
+                ] }]);
         return (options?.client ?? this.client).get<GetRequestLogsResponses, GetRequestLogsErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/request-logs',
@@ -850,10 +857,17 @@ export class Workflows extends HeyApiClient {
      * Returns a paginated list of trigger runs across every workflow in the environment, most recent first
      */
     public listEnvironmentRuns<ThrowOnError extends boolean = true>(parameters?: {
+        q?: string;
         limit?: number;
         offset?: number;
+        publicId?: string;
     }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsRunsResponses, GetWorkflowsRunsErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'query', key: 'limit' }, { in: 'query', key: 'offset' }] }]);
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'query', key: 'q' },
+                    { in: 'query', key: 'limit' },
+                    { in: 'query', key: 'offset' },
+                    { in: 'query', key: 'publicId' }
+                ] }]);
         return (options?.client ?? this.client).get<GetWorkflowsRunsResponses, GetWorkflowsRunsErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/workflows/runs',
@@ -1027,11 +1041,13 @@ export class Workflows extends HeyApiClient {
      */
     public listRuns<ThrowOnError extends boolean = true>(parameters: {
         workflowId: string;
+        q?: string;
         limit?: number;
         offset?: number;
     }, options?: Options<never, ThrowOnError>): RequestResult<GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsByWorkflowIdRunsErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
                     { in: 'path', key: 'workflowId' },
+                    { in: 'query', key: 'q' },
                     { in: 'query', key: 'limit' },
                     { in: 'query', key: 'offset' }
                 ] }]);

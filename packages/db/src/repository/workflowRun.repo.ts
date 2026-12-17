@@ -1,9 +1,11 @@
 import type { SQL } from "drizzle-orm";
 import {
   and,
+  asc,
   count,
   desc,
   eq,
+  ilike,
   inArray,
   isNull,
   ne,
@@ -19,11 +21,15 @@ import type {
 import {
   broadcastSetupFailures,
   sentEmails,
+  subscribers,
   workflowBroadcasts,
   workflowRuns,
   workflowRunSteps,
+  workflows,
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
+
+import { literalSubstring } from "./search.js";
 
 export class BroadcastStoppedError extends Error {}
 
@@ -434,21 +440,45 @@ export const completeRunIfAllStepsTerminal = async (
 // Page the run IDs before the relational query aggregates steps for each run.
 const runPage = (
   db: dbClient,
-  scope: SQL,
-  opts: { limit: number; offset: number },
-) =>
-  db
-    .select({ id: workflowRuns.id })
-    .from(workflowRuns)
-    .where(scope)
+  baseScope: SQL,
+  opts: { limit: number; offset: number; q?: string; publicId?: string },
+) => {
+  const scope = opts.publicId
+    ? and(baseScope, eq(workflowRuns.publicId, opts.publicId))
+    : baseScope;
+  const page = db.select({ id: workflowRuns.id }).from(workflowRuns);
+  const pattern = opts.q && literalSubstring(opts.q);
+  const query = pattern
+    ? page
+        .innerJoin(workflows, eq(workflows.id, workflowRuns.workflowId))
+        .innerJoin(subscribers, eq(subscribers.id, workflowRuns.subscriberId))
+        .where(
+          and(
+            scope,
+            or(
+              ...[
+                workflows.name,
+                workflows.key,
+                subscribers.name,
+                subscribers.email,
+                subscribers.externalId,
+                subscribers.publicId,
+              ].map((col) => ilike(col, pattern)),
+              ilike(sql`${workflowRuns.status}::text`, pattern),
+            ),
+          ),
+        )
+    : page.where(scope);
+  return query
     .orderBy(desc(workflowRuns.triggeredAt), desc(workflowRuns.id))
     .limit(opts.limit)
     .offset(opts.offset);
+};
 
 export const listRunsForWorkflow = async (
   db: dbClient,
   workflowId: number,
-  opts: { limit: number; offset: number },
+  opts: { limit: number; offset: number; q?: string },
 ) => {
   return await db.query.workflowRuns.findMany({
     where: inArray(
@@ -456,7 +486,13 @@ export const listRunsForWorkflow = async (
       runPage(db, eq(workflowRuns.workflowId, workflowId), opts),
     ),
     orderBy: [desc(workflowRuns.triggeredAt), desc(workflowRuns.id)],
-    with: { steps: true, subscriber: true },
+    with: {
+      steps: {
+        orderBy: [asc(workflowRunSteps.stepOrder)],
+        with: { sentEmail: { columns: { runStepId: true } } },
+      },
+      subscriber: true,
+    },
   });
 };
 
@@ -511,7 +547,7 @@ export const getWorkflowBounceBreakdown = async (
 export const listRunsForEnvironment = async (
   db: dbClient,
   environmentId: number,
-  opts: { limit: number; offset: number },
+  opts: { limit: number; offset: number; q?: string; publicId?: string },
 ) => {
   return await db.query.workflowRuns.findMany({
     where: inArray(
@@ -520,7 +556,10 @@ export const listRunsForEnvironment = async (
     ),
     orderBy: [desc(workflowRuns.triggeredAt), desc(workflowRuns.id)],
     with: {
-      steps: true,
+      steps: {
+        orderBy: [asc(workflowRunSteps.stepOrder)],
+        with: { sentEmail: { columns: { runStepId: true } } },
+      },
       subscriber: true,
       workflow: true,
       broadcast: { columns: { publicId: true, deletedAt: true } },

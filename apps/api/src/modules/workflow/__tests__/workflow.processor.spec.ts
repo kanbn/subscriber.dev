@@ -198,6 +198,7 @@ describe("process", () => {
       1,
       "msg-1",
       {
+        encryptedRecipient: "encrypted:" + JSON.stringify(to),
         encryptedSubject: "encrypted:" + JSON.stringify(subject),
         encryptedHtml: "encrypted:" + JSON.stringify(html),
       },

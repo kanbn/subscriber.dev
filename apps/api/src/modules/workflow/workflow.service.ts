@@ -156,6 +156,35 @@ const redactWebhookUrl = (url: string) => {
   }
 };
 
+function runStepSummary(
+  s: Awaited<
+    ReturnType<typeof workflowRunRepo.listRunsForWorkflow>
+  >[number]["steps"][number],
+  subscriberAvailable: boolean,
+) {
+  return {
+    ...(subscriberAvailable &&
+    s.type === "email" &&
+    s.sentEmail &&
+    s.sentAt &&
+    (s.status === "sent" || s.status === "bounced")
+      ? { emailPublicId: s.publicId }
+      : {}),
+
+    ...(s.type === "email" && typeof s.configSnapshot.subject === "string"
+      ? { subject: s.configSnapshot.subject }
+      : {}),
+    stepOrder: s.stepOrder,
+    type: s.type,
+    status: s.status,
+    scheduledAt: s.scheduledAt.toISOString(),
+    sentAt: s.sentAt?.toISOString() ?? null,
+    updatedAt: s.updatedAt.toISOString(),
+    errorMessage: s.errorMessage,
+    bounceType: s.bounceType,
+  };
+}
+
 // A redacted suffix alone is ambiguous for endpoints such as /a/hook and /b/hook.
 // Disambiguate within this definition without exposing any more of the secret.
 function webhookAliases(steps: WorkflowStepRow[]) {
@@ -1009,15 +1038,16 @@ export class WorkflowService {
     ]);
     const workflowSteps = groupByWorkflow(steps);
     const workflowTriggers = groupByWorkflow(triggers);
-    const workflows = rows.map((workflow) =>
-      this.toWorkflowDto(
+    const workflows = rows.map((workflow) => ({
+      lastTriggeredAt: workflow.runs[0]?.triggeredAt.toISOString() ?? null,
+      ...this.toWorkflowDto(
         workflow,
         workflowSteps.get(workflow.id) ?? [],
         workflowTriggers.get(workflow.id) ?? [],
         connectedSources,
         environment.publicId,
       ),
-    );
+    }));
 
     return { workflows, limit: opts.limit, offset: opts.offset };
   }
@@ -1287,7 +1317,7 @@ export class WorkflowService {
     db: dbClient,
     environmentId: number,
     workflowPublicId: string,
-    opts: { limit: number; offset: number },
+    opts: { limit: number; offset: number; q?: string },
   ) {
     const workflow = await workflowRepo.getWorkflowByPublicId(
       db,
@@ -1309,21 +1339,15 @@ export class WorkflowService {
         triggeredAt: run.triggeredAt.toISOString(),
         completedAt: run.completedAt?.toISOString() ?? null,
         subscriber: {
+          ...(run.subscriber.deletedAt ? { deleted: true } : {}),
           publicId: run.subscriber.publicId,
           email: run.subscriber.email,
           name: run.subscriber.name,
           externalId: run.subscriber.externalId,
         },
-        steps: run.steps.map((s) => ({
-          stepOrder: s.stepOrder,
-          type: s.type,
-          status: s.status,
-          scheduledAt: s.scheduledAt.toISOString(),
-          sentAt: s.sentAt?.toISOString() ?? null,
-          updatedAt: s.updatedAt.toISOString(),
-          errorMessage: s.errorMessage,
-          bounceType: s.bounceType,
-        })),
+        steps: run.steps.map((step) =>
+          runStepSummary(step, !run.subscriber.deletedAt),
+        ),
       })),
       limit: opts.limit,
       offset: opts.offset,
@@ -1333,7 +1357,7 @@ export class WorkflowService {
   async listRunsForEnvironment(
     db: dbClient,
     environmentId: number,
-    opts: { limit: number; offset: number },
+    opts: { limit: number; offset: number; q?: string; publicId?: string },
   ) {
     const runs = await workflowRunRepo.listRunsForEnvironment(
       db,
@@ -1358,26 +1382,21 @@ export class WorkflowService {
           : {
               workflow: {
                 publicId: run.workflow.publicId,
+                ...(run.workflow.deletedAt ? { deleted: true } : {}),
                 key: run.workflow.key,
                 name: run.workflow.name,
               },
             }),
         subscriber: {
+          ...(run.subscriber.deletedAt ? { deleted: true } : {}),
           publicId: run.subscriber.publicId,
           email: run.subscriber.email,
           name: run.subscriber.name,
           externalId: run.subscriber.externalId,
         },
-        steps: run.steps.map((s) => ({
-          stepOrder: s.stepOrder,
-          type: s.type,
-          status: s.status,
-          scheduledAt: s.scheduledAt.toISOString(),
-          sentAt: s.sentAt?.toISOString() ?? null,
-          updatedAt: s.updatedAt.toISOString(),
-          errorMessage: s.errorMessage,
-          bounceType: s.bounceType,
-        })),
+        steps: run.steps.map((step) =>
+          runStepSummary(step, !run.subscriber.deletedAt),
+        ),
       })),
       limit: opts.limit,
       offset: opts.offset,

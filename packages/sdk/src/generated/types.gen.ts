@@ -7,6 +7,10 @@ export type ClientOptions = {
 export type ListRequestLogsResponse = {
     logs: Array<{
         publicId: string;
+        /**
+         * Null for requests logged before source tracking.
+         */
+        dashboard: boolean | null;
         method: string;
         endpoint: string;
         status: number;
@@ -260,6 +264,7 @@ export type ListSubscriberActivityResponse = {
 export type GetSubscriberEmailResponse = {
     publicId: string;
     subject: string;
+    recipient: string | null;
     /**
      * Rendered HTML sent to the provider. Treat as untrusted content.
      */
@@ -863,6 +868,7 @@ export type ListWorkflowsResponse = {
          * Link to edit this workflow's emails in the web editor. Share it when someone wants to tweak the copy or preview an email.
          */
         editUrl?: string;
+        lastTriggeredAt: string | null;
     }>;
     limit: number;
     offset: number;
@@ -879,9 +885,18 @@ export type ListEnvironmentRunsResponse = {
             email: string | null;
             name: string | null;
             externalId: string | null;
+            deleted?: boolean;
         };
         steps: Array<{
             stepOrder: number;
+            /**
+             * Saved email ID for the subscriber email endpoint, when available
+             */
+            emailPublicId?: string;
+            /**
+             * Email subject template when the run started
+             */
+            subject?: string;
             type: string;
             status: 'pending' | 'sent' | 'skipped' | 'failed' | 'cancelled' | 'bounced';
             scheduledAt: string;
@@ -896,6 +911,7 @@ export type ListEnvironmentRunsResponse = {
         workflow?: {
             publicId: string;
             key: string;
+            deleted?: boolean;
             name: string;
         };
         broadcast?: {
@@ -1103,9 +1119,18 @@ export type ListRunsResponse = {
             email: string | null;
             name: string | null;
             externalId: string | null;
+            deleted?: boolean;
         };
         steps: Array<{
             stepOrder: number;
+            /**
+             * Saved email ID for the subscriber email endpoint, when available
+             */
+            emailPublicId?: string;
+            /**
+             * Email subject template when the run started
+             */
+            subject?: string;
             type: string;
             status: 'pending' | 'sent' | 'skipped' | 'failed' | 'cancelled' | 'bounced';
             scheduledAt: string;
@@ -1411,6 +1436,14 @@ export type GetRequestLogsData = {
     path?: never;
     query?: {
         limit?: number;
+        /**
+         * Search by method, endpoint or status
+         */
+        q?: string;
+        /**
+         * Include dashboard requests (default true). Older requests with unknown origin are always included.
+         */
+        includeDashboard?: 'true' | 'false';
         offset?: number;
     };
     url: '/request-logs';
@@ -2620,8 +2653,16 @@ export type GetWorkflowsRunsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Search workflow name or key, subscriber or run status
+         */
+        q?: string;
         limit?: number;
         offset?: number;
+        /**
+         * Filter by exact run public ID
+         */
+        publicId?: string;
     };
     url: '/workflows/runs';
 };
@@ -2880,6 +2921,10 @@ export type GetWorkflowsByWorkflowIdRunsData = {
         workflowId: string;
     };
     query?: {
+        /**
+         * Search workflow name or key, subscriber or run status
+         */
+        q?: string;
         limit?: number;
         offset?: number;
     };

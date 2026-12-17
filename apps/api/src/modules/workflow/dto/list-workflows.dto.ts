@@ -11,7 +11,9 @@ export const ListWorkflowsQuerySchema = z.object({
 });
 
 export const ListWorkflowsResponseSchema = z.object({
-  workflows: z.array(WorkflowSchema),
+  workflows: z.array(
+    WorkflowSchema.extend({ lastTriggeredAt: z.iso.datetime().nullable() }),
+  ),
   limit: z.number(),
   offset: z.number(),
 });

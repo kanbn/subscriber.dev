@@ -299,6 +299,7 @@ describe("listWorkflows", () => {
       [2, 1].map((id) => ({
         id,
         publicId: String(id),
+        runs: id === 2 ? [{ triggeredAt: new Date(0) }] : [],
         createdAt: new Date(),
         updatedAt: new Date(),
       })) as any,
@@ -325,6 +326,10 @@ describe("listWorkflows", () => {
     expect(
       workflowRepo.listTriggersForWorkflows,
     ).toHaveBeenCalledExactlyOnceWith(mockDb, [2, 1]);
+    expect(page.workflows.map((w) => w.lastTriggeredAt)).toEqual([
+      new Date(0).toISOString(),
+      null,
+    ]);
     expect(page.workflows).toMatchObject([
       { publicId: "2", steps: [], triggers: [{ event: "invoice.paid" }] },
       { publicId: "1", steps: [{ publicId: "step" }], triggers: [] },
@@ -1396,6 +1401,9 @@ describe("listRuns", () => {
           {
             stepOrder: 0,
             type: "email",
+            publicId: "saved_email",
+            sentEmail: { runStepId: 12 },
+            configSnapshot: { subject: "Hello {{ subscriber.name }}" },
             status: "sent",
             scheduledAt: new Date("2026-01-01T00:00:00Z"),
             sentAt: new Date("2026-01-01T00:00:01Z"),
@@ -1429,6 +1437,8 @@ describe("listRuns", () => {
     expect(result.runs[0]?.steps).toMatchObject([
       {
         type: "email",
+        emailPublicId: "saved_email",
+        subject: "Hello {{ subscriber.name }}",
         status: "sent",
         sentAt: "2026-01-01T00:00:01.000Z",
         updatedAt: "2026-01-01T00:00:02.000Z",
@@ -1478,6 +1488,7 @@ describe("listRunsForEnvironment", () => {
           {
             stepOrder: 0,
             type: "email",
+            configSnapshot: { subject: "Hello" },
             status: "sent",
             scheduledAt: new Date("2026-01-01T00:00:00Z"),
             sentAt: new Date("2026-01-01T00:00:01Z"),
@@ -1513,9 +1524,11 @@ describe("listRunsForEnvironment", () => {
       name: null,
       externalId: null,
     });
+    expect(result.runs[0]?.steps[0]).not.toHaveProperty("emailPublicId");
     expect(result.runs[0]?.steps).toMatchObject([
       {
         type: "email",
+        subject: "Hello",
         status: "sent",
         sentAt: "2026-01-01T00:00:01.000Z",
         updatedAt: "2026-01-01T00:00:02.000Z",
