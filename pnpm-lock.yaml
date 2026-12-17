@@ -305,6 +305,9 @@ importers:
       nestjs-zod:
         specifier: ^5.5.0
         version: 5.5.0(patch_hash=f8dbf4b3b793414a987436418b4bd99e89d5c3fc9150c17ee606260ac32f568f)(@nestjs/common@11.2.7(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/swagger@11.4.7(@nestjs/common@11.2.7(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@11.2.7)(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2))(rxjs@7.8.2)(zod@4.6.5)
+      parse5:
+        specifier: ^7.3.0
+        version: 7.3.0
       posthog-node:
         specifier: ^5.59.0
         version: 5.59.0(@opentelemetry/api@1.10.0)(rxjs@7.8.2)

@@ -32,6 +32,9 @@ function makeMockDb(
   const from = vi.fn().mockReturnValue({ where: selectWhere });
 
   const db = {
+    transaction: vi.fn((cb: (tx: dbClient) => unknown) =>
+      cb(db as unknown as dbClient),
+    ),
     query: { subscriberTags: { findMany } },
     insert: vi.fn().mockReturnValue({ values }),
     delete: vi.fn().mockReturnValue({ where: deleteWhere }),
@@ -85,22 +88,28 @@ describe("addTag", () => {
 
 describe("removeTag", () => {
   it("returns the deleted row", async () => {
-    const row = { id: 1, subscriberId: 100, tag: "vip" };
-    const { db } = makeMockDb({
+    const row = { id: 1, subscriberId: 100, tag: "vip", createdAt: new Date() };
+    const { db, values } = makeMockDb({
       deleteReturning: vi.fn().mockResolvedValue([row]),
     });
 
     const result = await removeTag(db, 100, "vip");
     expect(result).toEqual(row);
+    expect(values).toHaveBeenCalledWith({
+      subscriberId: 100,
+      tag: "vip",
+      addedAt: row.createdAt,
+    });
   });
 
   it("returns undefined when the tag wasn't present", async () => {
-    const { db } = makeMockDb({
+    const { db, values } = makeMockDb({
       deleteReturning: vi.fn().mockResolvedValue([]),
     });
 
     const result = await removeTag(db, 100, "vip");
     expect(result).toBeUndefined();
+    expect(values).not.toHaveBeenCalled();
   });
 });
 

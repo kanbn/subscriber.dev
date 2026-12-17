@@ -7,6 +7,8 @@ export const ENVIRONMENT_KEY_SCOPES = {
   "subscribers:read": "List and get subscribers and tags",
   "subscribers:write":
     "Create, update and delete subscribers, their tags and preferences",
+  "subscribers:activity": "Read subscriber activity and email subjects",
+  "emails:read": "Read rendered copies of sent emails",
   "emails:test": "Preview emails and send test emails",
   "integrations:read": "List email providers and other integrations",
   "integrations:write": "Connect, change and remove integrations",

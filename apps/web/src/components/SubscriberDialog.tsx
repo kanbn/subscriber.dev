@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { TbX } from "react-icons/tb";
 
@@ -14,9 +15,12 @@ import {
 
 import { useErrorToast } from "~/components/Toast";
 import { errorMessage } from "./errorMessage";
+import { SubscriberActivity } from "./SubscriberActivity";
 
 export type SubscriberAction =
-  { kind: "add" } | { kind: "edit" | "delete"; subscriber: Subscriber };
+  | { kind: "pending"; failed: boolean; retry: () => void }
+  | { kind: "add" }
+  | { kind: "edit" | "delete"; subscriber: Subscriber };
 const fields = [
   ["email", "Email"],
   ["name", "Display name"],
@@ -28,11 +32,17 @@ const fields = [
 
 export function SubscriberDialog({
   action,
+  activity,
+  subscribersHref,
+  user,
   environment,
   onClose,
   onSaved,
 }: {
   action: SubscriberAction;
+  activity: boolean;
+  subscribersHref: string;
+  user: string;
   environment: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -41,14 +51,16 @@ export function SubscriberDialog({
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const showError = useErrorToast();
-  const subscriber = action.kind === "add" ? undefined : action.subscriber;
+  const subscriber = "subscriber" in action ? action.subscriber : undefined;
   const sidePanel = action.kind !== "delete";
   const title =
-    action.kind === "add"
-      ? "Add subscriber"
-      : action.kind === "edit"
-        ? "Edit subscriber"
-        : "Delete subscriber";
+    action.kind === "pending"
+      ? "Subscriber"
+      : action.kind === "add"
+        ? "Add subscriber"
+        : action.kind === "edit"
+          ? (action.subscriber.name?.trim() ?? "Subscriber")
+          : "Delete subscriber";
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -78,7 +90,7 @@ export function SubscriberDialog({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || closing) return;
+    if (busy || closing || activity || action.kind === "pending") return;
     const form = new FormData(event.currentTarget);
     const request = { headers: { "x-environment-id": environment } };
     setBusy(true);
@@ -140,7 +152,10 @@ export function SubscriberDialog({
         }
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 id="subscriber-dialog-title" className="text-sm font-semibold">
+          <h2
+            id="subscriber-dialog-title"
+            className="min-w-0 text-sm font-semibold wrap-anywhere"
+          >
             {title}
           </h2>
           {sidePanel && (
@@ -149,13 +164,82 @@ export function SubscriberDialog({
               aria-label="Close subscriber panel"
               disabled={busy || closing}
               onClick={close}
-              className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
+              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-border/60 hover:text-foreground"
             >
               <TbX size={12} aria-hidden="true" />
             </button>
           )}
         </div>
-        {action.kind === "delete" ? (
+        {action.kind === "edit" && (
+          <>
+            <p className="-mt-3 wrap-anywhere text-muted-foreground">
+              {action.subscriber.email ??
+                action.subscriber.externalId ??
+                action.subscriber.publicId}
+            </p>
+            <nav aria-label="Subscriber views" className="flex gap-5 border-b">
+              {["Details", "Activity"].map((label) => {
+                const active = activity === (label === "Activity");
+                return (
+                  <Link
+                    key={label}
+                    href={
+                      subscribersHref +
+                      "/" +
+                      encodeURIComponent(action.subscriber.publicId) +
+                      (label === "Activity" ? "/activity" : "")
+                    }
+                    replace
+                    scroll={false}
+                    aria-disabled={busy || closing}
+                    aria-current={active ? "page" : undefined}
+                    onNavigate={(event) => {
+                      if (busy || closing || active) event.preventDefault();
+                    }}
+                    className={`-mb-px border-b-2 pb-2 ${active ? "border-current font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+            {activity && (
+              <SubscriberActivity
+                environmentHref={subscribersHref.slice(
+                  0,
+                  -"/subscribers".length,
+                )}
+                user={user}
+                environment={environment}
+                subscriberId={action.subscriber.publicId}
+              />
+            )}
+          </>
+        )}
+        {action.kind === "pending" ? (
+          action.failed ? (
+            <p role="alert">
+              Couldn’t load this subscriber.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={action.retry}
+              >
+                Retry
+              </button>
+            </p>
+          ) : (
+            <div
+              role="status"
+              aria-label="Loading subscriber"
+              className="grid gap-4 motion-safe:animate-pulse"
+            >
+              {fields.map(([key]) => (
+                <div key={key} className="h-9 rounded-md bg-border" />
+              ))}
+            </div>
+          )
+        ) : action.kind === "delete" ? (
           <p>
             Delete{" "}
             {[
@@ -166,7 +250,10 @@ export function SubscriberDialog({
             from this environment?
           </p>
         ) : (
-          <fieldset disabled={busy || closing} className="grid gap-3">
+          <fieldset
+            disabled={busy || closing || activity}
+            className={activity ? "hidden" : "grid gap-3"}
+          >
             {fields.map(([key, label]) => (
               <label key={key} className="grid gap-1">
                 {label}
@@ -184,7 +271,7 @@ export function SubscriberDialog({
           </fieldset>
         )}
         <div
-          className={`flex justify-end gap-2 ${sidePanel ? "mt-auto border-t pt-4" : ""}`}
+          className={`${activity || action.kind === "pending" ? "hidden" : "flex"} justify-end gap-2 ${sidePanel ? "mt-auto border-t pt-4" : ""}`}
         >
           <button
             type="button"

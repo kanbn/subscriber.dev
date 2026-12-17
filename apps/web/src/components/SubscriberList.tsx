@@ -1,6 +1,8 @@
+import Link from "next/link";
+import { useRouter } from "next/router";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { TbDots, TbEdit, TbTrash } from "react-icons/tb";
 import { twMerge } from "tailwind-merge";
 
@@ -15,6 +17,9 @@ import { SubscriberDialog } from "./SubscriberDialog";
 const pageSize = 25;
 
 export function SubscriberList({
+  href,
+  subscriberId,
+  activity,
   environment,
   user,
   workspace,
@@ -22,10 +27,53 @@ export function SubscriberList({
   environment: string;
   user: string;
   workspace: string;
+  href: string;
+  subscriberId?: string;
+  activity: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [action, setAction] = useState<SubscriberAction | null>(null);
+  const [localAction, setAction] = useState<SubscriberAction | null>(null);
   const cache = useQueryClient();
+  const router = useRouter();
+  const openedFromList = useRef<string | null>(null);
+  // Public IDs are customer-defined and can collide with collection paths like /tags.
+  const detail = useListSubscribers(
+    { publicId: subscriberId, limit: 1 },
+    {
+      request: { headers: { "x-environment-id": environment } },
+      query: {
+        enabled: Boolean(environment && subscriberId),
+        queryKey: ["dashboard", user, environment, "subscriber", subscriberId],
+        retry: false,
+        gcTime: 0,
+        refetchOnWindowFocus: false,
+      },
+    },
+  );
+  const selected =
+    detail.data?.status === 200
+      ? detail.data.data.subscribers.find(
+          (row) => row.publicId === subscriberId,
+        )
+      : undefined;
+  const action: SubscriberAction | null = subscriberId
+    ? selected
+      ? { kind: "edit", subscriber: selected }
+      : {
+          kind: "pending",
+          failed: detail.isError || detail.isSuccess,
+          retry: () => void detail.refetch(),
+        }
+    : localAction;
+  function close() {
+    if (!subscriberId) {
+      setAction(null);
+      return;
+    }
+    // A shared link may have an unrelated page behind it in browser history.
+    if (openedFromList.current === subscriberId) router.back();
+    else void router.replace(href, undefined, { scroll: false });
+  }
   return (
     <>
       <ListSearchHeader title="Subscribers" setSearch={setSearch}>
@@ -41,14 +89,22 @@ export function SubscriberList({
         key={search}
         environment={environment}
         user={user}
+        href={href}
+        onOpen={(id) => {
+          openedFromList.current = id;
+        }}
         onAction={setAction}
         search={search}
       />
       {action && (
         <SubscriberDialog
+          key={subscriberId ?? action.kind}
           action={action}
+          activity={activity}
+          subscribersHref={href}
+          user={user}
           environment={environment}
-          onClose={() => setAction(null)}
+          onClose={close}
           onSaved={async () => {
             await Promise.all(
               [
@@ -69,6 +125,8 @@ export function SubscriberList({
 }
 
 function SubscriberResults({
+  href,
+  onOpen,
   environment,
   user,
   search,
@@ -77,6 +135,8 @@ function SubscriberResults({
   environment: string;
   user: string;
   search: string;
+  href: string;
+  onOpen: (id: string) => void;
   onAction: (action: SubscriberAction) => void;
 }) {
   const [offset, setOffset] = useState(0);
@@ -138,6 +198,12 @@ function SubscriberResults({
               <TableSkeletonRows columns={3} twoLines />
             ) : (
               rows.slice(0, pageSize).map((row) => {
+                const link = {
+                  href: href + "/" + encodeURIComponent(row.publicId),
+                  prefetch: false,
+                  scroll: false,
+                  onNavigate: () => onOpen(row.publicId),
+                };
                 const name =
                   row.name ??
                   [row.firstName, row.lastName].filter(Boolean).join(" ");
@@ -148,16 +214,13 @@ function SubscriberResults({
                     className="relative border-t transition-colors focus-within:bg-border/40 hover:bg-border/40"
                   >
                     <td className="py-3 pl-3 break-all">
-                      <button
-                        type="button"
+                      <Link
+                        {...link}
                         aria-label={`Edit ${[name, contact].find(Boolean) ?? row.publicId}`}
-                        onClick={() =>
-                          onAction({ kind: "edit", subscriber: row })
-                        }
                         className="cursor-pointer text-left after:absolute after:inset-0"
                       >
                         {name || (contact ?? row.publicId)}
-                      </button>
+                      </Link>
                       {name && contact && (
                         <div className="text-muted-foreground">{contact}</div>
                       )}
@@ -185,24 +248,24 @@ function SubscriberResults({
                             "w-40 [--anchor-gap:4px]",
                           )}
                         >
-                          {(["edit", "delete"] as const).map((kind) => (
-                            <MenuItem key={kind}>
-                              <button
-                                type="button"
-                                className={menuItemClass}
-                                onClick={() =>
-                                  onAction({ kind, subscriber: row })
-                                }
-                              >
-                                {kind === "edit" ? (
-                                  <TbEdit size={14} aria-hidden="true" />
-                                ) : (
-                                  <TbTrash size={14} aria-hidden="true" />
-                                )}
-                                {kind === "edit" ? "Edit" : "Delete"}
-                              </button>
-                            </MenuItem>
-                          ))}
+                          <MenuItem>
+                            <Link {...link} className={menuItemClass}>
+                              <TbEdit size={14} aria-hidden="true" />
+                              Edit
+                            </Link>
+                          </MenuItem>
+                          <MenuItem>
+                            <button
+                              type="button"
+                              className={menuItemClass}
+                              onClick={() =>
+                                onAction({ kind: "delete", subscriber: row })
+                              }
+                            >
+                              <TbTrash size={14} aria-hidden="true" />
+                              Delete
+                            </button>
+                          </MenuItem>
                         </MenuItems>
                       </Menu>
                     </td>

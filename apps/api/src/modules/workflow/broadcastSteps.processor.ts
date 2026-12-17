@@ -94,6 +94,7 @@ export class BroadcastStepsProcessor extends WorkerHost {
         accepted: {
           token: claim.token,
           providerMessageId: error.providerMessageId,
+          content: error.content,
           sentAt: new Date().toISOString(),
         },
       });

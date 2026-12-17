@@ -556,6 +556,17 @@
             }
           },
           {
+            "name": "publicId",
+            "required": false,
+            "in": "query",
+            "description": "Filter to the subscriber with this exact public ID",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
             "name": "email",
             "required": false,
             "in": "query",
@@ -708,6 +719,138 @@
           }
         ],
         "summary": "List distinct tags",
+        "tags": [
+          "Subscribers"
+        ]
+      }
+    },
+    "/subscribers/{subscriberId}/activity": {
+      "get": {
+        "description": "Email sends and bounces, workflow runs, preference changes and tag changes, newest first. Sent means the provider accepted the email.",
+        "operationId": "listSubscriberActivity",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSubscriberActivityResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscriber not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "subscribers:activity"
+            ]
+          }
+        ],
+        "summary": "List subscriber activity",
+        "tags": [
+          "Subscribers"
+        ]
+      }
+    },
+    "/subscribers/{subscriberId}/emails/{emailId}": {
+      "get": {
+        "operationId": "getSubscriberEmail",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "emailId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inlineImages",
+            "required": false,
+            "in": "query",
+            "description": "Fetch eligible external images through the API and embed them as data URLs. Defaults to false. Image hosts can observe these requests.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetSubscriberEmailResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscriber or email not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "emails:read"
+            ]
+          }
+        ],
+        "summary": "Get the rendered email submitted to the provider",
         "tags": [
           "Subscribers"
         ]
@@ -3600,6 +3743,154 @@
           "tags"
         ]
       },
+      "ListSubscriberActivityResponseDto": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "email_sent",
+                    "email_bounced",
+                    "workflow_started",
+                    "workflow_completed",
+                    "workflow_cancelled",
+                    "email_enabled",
+                    "email_disabled",
+                    "tag_added",
+                    "tag_removed"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "emailPublicId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasPreview": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "workflow",
+                            "broadcast"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "publicId": {
+                          "description": "Public ID of the source, or null when unavailable or deleted.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "name",
+                        "publicId"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bounceType": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "hard",
+                        "soft"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "occurredAt",
+                "emailPublicId",
+                "subject",
+                "hasPreview",
+                "source",
+                "tag",
+                "bounceType"
+              ]
+            }
+          },
+          "limit": {
+            "type": "number"
+          },
+          "offset": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "activity",
+          "limit",
+          "offset"
+        ]
+      },
+      "GetSubscriberEmailResponseDto": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string",
+            "description": "Rendered HTML sent to the provider. Treat as untrusted content."
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "publicId",
+          "subject",
+          "html",
+          "sentAt"
+        ]
+      },
       "GetSubscriberResponseDto": {
         "type": "object",
         "properties": {
@@ -6135,6 +6426,9 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "deleted": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7396,6 +7690,8 @@
                 "broadcasts:write",
                 "subscribers:read",
                 "subscribers:write",
+                "subscribers:activity",
+                "emails:read",
                 "emails:test",
                 "integrations:read",
                 "integrations:write",
@@ -7437,6 +7733,8 @@
                 "broadcasts:write",
                 "subscribers:read",
                 "subscribers:write",
+                "subscribers:activity",
+                "emails:read",
                 "emails:test",
                 "integrations:read",
                 "integrations:write",
@@ -7510,6 +7808,8 @@
                       "broadcasts:write",
                       "subscribers:read",
                       "subscribers:write",
+                      "subscribers:activity",
+                      "emails:read",
                       "emails:test",
                       "integrations:read",
                       "integrations:write",
@@ -7578,6 +7878,8 @@
                 "broadcasts:write",
                 "subscribers:read",
                 "subscribers:write",
+                "subscribers:activity",
+                "emails:read",
                 "emails:test",
                 "integrations:read",
                 "integrations:write",

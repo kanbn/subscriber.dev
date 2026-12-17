@@ -58,7 +58,13 @@ export const WorkflowRunWorkflowSummarySchema = z.object({
 
 export const EnvironmentRunSummarySchema = WorkflowRunSummarySchema.extend({
   workflow: WorkflowRunWorkflowSummarySchema.optional(),
-  broadcast: z.object({ publicId: z.string(), name: z.string() }).optional(),
+  broadcast: z
+    .object({
+      publicId: z.string(),
+      name: z.string(),
+      deleted: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const ListEnvironmentRunsResponseSchema = z.object({

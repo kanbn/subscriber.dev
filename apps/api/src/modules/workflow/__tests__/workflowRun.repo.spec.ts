@@ -47,7 +47,7 @@ function makeMockDb(
   const groupBy = vi.fn().mockImplementation(() => groupByResult());
   const selectWhere = vi.fn().mockReturnValue({ groupBy });
   const innerJoin = vi.fn().mockReturnValue({ where: selectWhere });
-  const from = vi.fn().mockReturnValue({ innerJoin });
+  const from = vi.fn().mockReturnValue({ innerJoin, where: selectWhere });
 
   const db = {
     query: {
@@ -171,36 +171,33 @@ describe("updateRunStepStatus", () => {
 // ---------------------------------------------------------------------------
 
 describe("cancelPendingForSubscriber", () => {
-  it("still closes out active runs even with an empty run-step id list", async () => {
+  it("keeps receipt recovery jobs even when cancellation races a claim", async () => {
     const updateChain = makeUpdateChain([]);
+    updateChain.returning
+      .mockResolvedValueOnce([
+        { runId: 10, deliveryToken: "owner", bullJobId: "accepted" },
+        { runId: 10, deliveryToken: null, bullJobId: "pending" },
+      ])
+      .mockResolvedValueOnce([{ id: 10 }]);
     const db = makeMockDb({ updateChain });
-    await cancelPendingForSubscriber(db, 100, [], "opted out");
-    expect(updateChain.set).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: "cancelled",
-        completedAt: expect.any(Date),
-      }),
-    );
-  });
-
-  it("marks the given run-steps cancelled and closes out the subscriber's active runs", async () => {
-    const updateChain = makeUpdateChain([]);
-    const db = makeMockDb({ updateChain });
-    await cancelPendingForSubscriber(db, 100, [1, 2], "opted out");
-
+    await expect(
+      cancelPendingForSubscriber(db, 100, "opted out"),
+    ).resolves.toEqual({ count: 1, jobIds: ["pending"] });
     expect(updateChain.set).toHaveBeenCalledWith(
       expect.objectContaining({
         status: "cancelled",
         errorMessage: "opted out",
       }),
     );
-    expect(updateChain.set).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: "cancelled",
-        completedAt: expect.any(Date),
-      }),
-    );
-    expect(db.update).toHaveBeenCalledTimes(2);
+    expect(updateChain.set).toHaveBeenCalledTimes(2);
+  });
+  it("does not cancel runs when no pending steps were found", async () => {
+    const updateChain = makeUpdateChain([]);
+    const db = makeMockDb({ updateChain });
+    await expect(
+      cancelPendingForSubscriber(db, 100, "opted out"),
+    ).resolves.toEqual({ count: 0, jobIds: [] });
+    expect(updateChain.set).toHaveBeenCalledOnce();
   });
 });
 
@@ -413,7 +410,7 @@ describe("listRunsForEnvironment", () => {
       steps: true,
       subscriber: true,
       workflow: true,
-      broadcast: { columns: { publicId: true } },
+      broadcast: { columns: { publicId: true, deletedAt: true } },
     });
   });
 });

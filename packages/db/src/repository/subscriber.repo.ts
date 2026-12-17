@@ -333,6 +333,7 @@ export const listSubscribers = async (
   opts: {
     limit: number;
     offset: number;
+    publicId?: string;
     email?: string;
     externalId?: string;
     emailOptedIn?: boolean;
@@ -343,6 +344,7 @@ export const listSubscribers = async (
     where: and(
       eq(subscribers.environmentId, environmentId),
       isNull(subscribers.deletedAt),
+      opts.publicId ? eq(subscribers.publicId, opts.publicId) : undefined,
       opts.email ? eq(subscribers.email, opts.email) : undefined,
       opts.externalId ? eq(subscribers.externalId, opts.externalId) : undefined,
       opts.emailOptedIn !== undefined

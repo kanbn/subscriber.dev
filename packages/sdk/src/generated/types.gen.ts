@@ -235,6 +235,38 @@ export type ListTagsResponse = {
     tags: Array<string>;
 };
 
+export type ListSubscriberActivityResponse = {
+    activity: Array<{
+        type: 'email_sent' | 'email_bounced' | 'workflow_started' | 'workflow_completed' | 'workflow_cancelled' | 'email_enabled' | 'email_disabled' | 'tag_added' | 'tag_removed';
+        occurredAt: string;
+        emailPublicId: string | null;
+        subject: string | null;
+        hasPreview: boolean;
+        source: {
+            type: 'workflow' | 'broadcast';
+            name: string;
+            /**
+             * Public ID of the source, or null when unavailable or deleted.
+             */
+            publicId: string | null;
+        } | null;
+        tag: string | null;
+        bounceType: 'hard' | 'soft' | null;
+    }>;
+    limit: number;
+    offset: number;
+};
+
+export type GetSubscriberEmailResponse = {
+    publicId: string;
+    subject: string;
+    /**
+     * Rendered HTML sent to the provider. Treat as untrusted content.
+     */
+    html: string;
+    sentAt: string;
+};
+
 export type GetSubscriberResponse = {
     subscriber: {
         publicId: string;
@@ -869,6 +901,7 @@ export type ListEnvironmentRunsResponse = {
         broadcast?: {
             publicId: string;
             name: string;
+            deleted?: boolean;
         };
     }>;
     limit: number;
@@ -1294,7 +1327,7 @@ export type CreateEnvironmentKeyRequest = {
     /**
      * Pick scopes yourself instead of access.
      */
-    scopes?: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
+    scopes?: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'subscribers:activity' | 'emails:read' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
 };
 
 export type CreatedEnvironmentKey = {
@@ -1304,7 +1337,7 @@ export type CreatedEnvironmentKey = {
      * The first characters of the key, to recognise it
      */
     start: string;
-    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
+    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'subscribers:activity' | 'emails:read' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
     lastUsedAt: string | null;
     createdAt: string;
     /**
@@ -1321,7 +1354,7 @@ export type ListEnvironmentKeysResponse = {
          * The first characters of the key, to recognise it
          */
         start: string;
-        scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
+        scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'subscribers:activity' | 'emails:read' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
         lastUsedAt: string | null;
         createdAt: string;
     }>;
@@ -1331,7 +1364,7 @@ export type CurrentEnvironmentKey = {
     publicId: string;
     name: string;
     start: string;
-    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
+    scopes: Array<'workflows:trigger' | 'workflows:read' | 'workflows:write' | 'broadcasts:read' | 'broadcasts:write' | 'subscribers:read' | 'subscribers:write' | 'subscribers:activity' | 'emails:read' | 'emails:test' | 'integrations:read' | 'integrations:write' | 'uploads:write' | 'events:read' | 'logs:read' | 'analytics:read' | 'billing:read'>;
     workspaceId: string;
     environment: {
         publicId: string;
@@ -1436,6 +1469,10 @@ export type GetSubscribersData = {
     query?: {
         limit?: number;
         offset?: number;
+        /**
+         * Filter to the subscriber with this exact public ID
+         */
+        publicId?: string;
         /**
          * Filter to the subscriber with this exact email address
          */
@@ -1562,6 +1599,79 @@ export type GetSubscribersTagsResponses = {
 };
 
 export type GetSubscribersTagsResponse = GetSubscribersTagsResponses[keyof GetSubscribersTagsResponses];
+
+export type GetSubscribersBySubscriberIdActivityData = {
+    body?: never;
+    path: {
+        subscriberId: string;
+    };
+    query?: {
+        limit?: number;
+        offset?: number;
+    };
+    url: '/subscribers/{subscriberId}/activity';
+};
+
+export type GetSubscribersBySubscriberIdActivityErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Subscriber not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetSubscribersBySubscriberIdActivityError = GetSubscribersBySubscriberIdActivityErrors[keyof GetSubscribersBySubscriberIdActivityErrors];
+
+export type GetSubscribersBySubscriberIdActivityResponses = {
+    200: ListSubscriberActivityResponse;
+};
+
+export type GetSubscribersBySubscriberIdActivityResponse = GetSubscribersBySubscriberIdActivityResponses[keyof GetSubscribersBySubscriberIdActivityResponses];
+
+export type GetSubscribersBySubscriberIdEmailsByEmailIdData = {
+    body?: never;
+    path: {
+        subscriberId: string;
+        emailId: string;
+    };
+    query?: {
+        /**
+         * Fetch eligible external images through the API and embed them as data URLs. Defaults to false. Image hosts can observe these requests.
+         */
+        inlineImages?: 'true' | 'false';
+    };
+    url: '/subscribers/{subscriberId}/emails/{emailId}';
+};
+
+export type GetSubscribersBySubscriberIdEmailsByEmailIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Subscriber or email not found
+     */
+    404: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetSubscribersBySubscriberIdEmailsByEmailIdError = GetSubscribersBySubscriberIdEmailsByEmailIdErrors[keyof GetSubscribersBySubscriberIdEmailsByEmailIdErrors];
+
+export type GetSubscribersBySubscriberIdEmailsByEmailIdResponses = {
+    200: GetSubscriberEmailResponse;
+};
+
+export type GetSubscribersBySubscriberIdEmailsByEmailIdResponse = GetSubscribersBySubscriberIdEmailsByEmailIdResponses[keyof GetSubscribersBySubscriberIdEmailsByEmailIdResponses];
 
 export type DeleteSubscribersBySubscriberIdData = {
     body?: never;

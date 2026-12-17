@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import * as repo from "@subscriber.dev/db/repository/subscriber.repo";
+import * as activity from "@subscriber.dev/db/repository/subscriberActivity.repo";
 import * as tagRepo from "@subscriber.dev/db/repository/subscriberTag.repo";
 import * as sharedUtils from "@subscriber.dev/shared/utils";
 
@@ -22,6 +23,14 @@ vi.mock("@subscriber.dev/db/repository/subscriber.repo", () => ({
   softDeleteSubscriber: vi.fn(),
   createSubscriberPreferences: vi.fn(),
   getLatestPreferences: vi.fn(),
+}));
+
+vi.mock("../../../common/encryption.js", () => ({
+  decrypt: (blob: string) => blob.slice(4),
+}));
+vi.mock("@subscriber.dev/db/repository/subscriberActivity.repo", () => ({
+  listSubscriberActivity: vi.fn(),
+  getSubscriberEmail: vi.fn(),
 }));
 
 vi.mock("@subscriber.dev/db/repository/subscriberTag.repo", () => ({
@@ -190,6 +199,13 @@ describe("listSubscribers", () => {
       limit: 5,
       offset: 15,
     });
+  });
+
+  it("forwards the exact public ID even when it matches a collection route", async () => {
+    vi.mocked(repo.listSubscribers).mockResolvedValue([]);
+    const query = { limit: 1, offset: 0, publicId: "tags" };
+    await service.listSubscribers(mockDb, 10, query);
+    expect(repo.listSubscribers).toHaveBeenCalledWith(mockDb, 10, query);
   });
 
   it("forwards the search query to the repo", async () => {
@@ -699,5 +715,106 @@ describe("listTags", () => {
     const result = await service.listTags(mockDb, 10);
 
     expect(result).toEqual({ tags: ["beta", "vip"] });
+  });
+});
+
+describe("subscriber activity", () => {
+  const sentAt = new Date("2026-01-02T00:00:00Z");
+  const row = {
+    type: "email_sent" as const,
+    occurredAtMs: sentAt.getTime(),
+    emailPublicId: "email_1",
+    encryptedSubject: 'enc:"Welcome Alex"',
+    bounceType: null,
+    sourcePublicId: "wf_1",
+    sourceName: "Welcome",
+    broadcast: false,
+    tag: null,
+  };
+  beforeEach(() => {
+    vi.mocked(repo.getSubscriberByPublicId).mockResolvedValue({
+      ...mockSubscriber,
+      createdVia: "api",
+    });
+  });
+  it("scopes the timeline and only offers previews for saved copies", async () => {
+    vi.mocked(activity.listSubscriberActivity).mockResolvedValue([
+      row,
+      {
+        ...row,
+        broadcast: true,
+        sourcePublicId: "broadcast_1",
+        encryptedSubject: null,
+      },
+      { ...row, encryptedSubject: "invalid" },
+    ]);
+    const result = await service.listSubscriberActivity(mockDb, 10, "sub_abc", {
+      limit: 10,
+      offset: 5,
+    });
+    expect(activity.listSubscriberActivity).toHaveBeenCalledWith(
+      mockDb,
+      10,
+      1,
+      10,
+      5,
+    );
+    expect(result.activity[0]).toEqual({
+      type: "email_sent",
+      occurredAt: sentAt.toISOString(),
+      emailPublicId: "email_1",
+      subject: "Welcome Alex",
+      hasPreview: true,
+      source: { type: "workflow", name: "Welcome", publicId: "wf_1" },
+      tag: null,
+      bounceType: null,
+    });
+    expect(result.activity[1]?.source).toEqual({
+      type: "broadcast",
+      name: "Welcome",
+      publicId: "broadcast_1",
+    });
+    expect(
+      result.activity
+        .slice(1)
+        .every((x) => !x.hasPreview && x.subject === null),
+    ).toBe(true);
+  });
+  it("returns only the saved rendered content belonging to this subscriber", async () => {
+    vi.mocked(activity.getSubscriberEmail)
+      .mockResolvedValueOnce({
+        publicId: "email_1",
+        sentAt,
+        encryptedSubject: row.encryptedSubject,
+        encryptedHtml: 'enc:"<p>Hi Alex</p>"',
+      })
+      .mockResolvedValueOnce(undefined);
+    expect(
+      await service.getSubscriberEmail(mockDb, 10, "sub_abc", "email_1"),
+    ).toEqual({
+      publicId: "email_1",
+      subject: "Welcome Alex",
+      html: "<p>Hi Alex</p>",
+      sentAt: sentAt.toISOString(),
+    });
+    expect(activity.getSubscriberEmail).toHaveBeenCalledWith(
+      mockDb,
+      10,
+      1,
+      "email_1",
+    );
+    await expect(
+      service.getSubscriberEmail(mockDb, 10, "sub_abc", "other"),
+    ).rejects.toThrow(NotFoundException);
+  });
+  it("rejects deleted or inaccessible subscribers before reading messages", async () => {
+    vi.mocked(repo.getSubscriberByPublicId).mockResolvedValueOnce(undefined);
+    await expect(
+      service.listSubscriberActivity(mockDb, 42, "missing", {
+        offset: 0,
+        limit: 20,
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(activity.listSubscriberActivity).not.toHaveBeenCalled();
   });
 });

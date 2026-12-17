@@ -274,7 +274,6 @@ function WorkflowPane({
   user: string;
   userEmail: string;
 }) {
-  const [runs, setRuns] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saved, setSaved] = useState(initial);
   // The mounted editor keeps its own step IDs. Compare server snapshots on recovery.
@@ -306,6 +305,21 @@ function WorkflowPane({
     }));
   }
   const router = useRouter();
+  const runsPage =
+    router.pathname.endsWith("/[workflowId]/runs") ||
+    (Array.isArray(router.query.workflowId) &&
+      router.query.workflowId[1] === "runs");
+  const runs = !isDraft && runsPage;
+  const path = router.asPath.split(/[?#]/)[0] ?? "";
+  const editorPath = scoped
+    ? runsPage
+      ? path.slice(0, -"/runs".length)
+      : path
+    : "/editor/" +
+      encodeURIComponent(environmentId) +
+      "/" +
+      encodeURIComponent(workflow.publicId);
+  const stepQuery = stepOrder === null ? "" : "?step=" + String(stepOrder);
   const showError = useErrorToast();
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -470,7 +484,6 @@ function WorkflowPane({
               !URL.canParse(item.url),
         );
       if (invalid) {
-        setRuns(false);
         showError(
           "Step " +
             (invalid.stepOrder + 1) +
@@ -479,10 +492,7 @@ function WorkflowPane({
               : " needs an HTTPS URL and a payload."),
         );
         void router.replace(
-          {
-            pathname: router.pathname,
-            query: { ...router.query, step: String(invalid.stepOrder) },
-          },
+          { pathname: editorPath, query: { step: String(invalid.stepOrder) } },
           undefined,
           { shallow: true, scroll: false },
         );
@@ -644,6 +654,7 @@ function WorkflowPane({
       queryClient,
       user,
       environmentId,
+      editorPath,
       router,
     ],
   );
@@ -694,14 +705,10 @@ function WorkflowPane({
     return !dirty || window.confirm("Discard unsaved email changes?");
   }
   function selectStep(order: number) {
-    setRuns(false);
     setNotice(null);
-    if (order !== step?.stepOrder) {
+    if (runsPage || order !== step?.stepOrder) {
       void router.replace(
-        {
-          pathname: router.pathname,
-          query: { ...router.query, step: String(order) },
-        },
+        { pathname: editorPath, query: { step: String(order) } },
         undefined,
         { shallow: true, scroll: false },
       );
@@ -731,9 +738,7 @@ function WorkflowPane({
     setWorkflow({ ...workflow, steps });
     selectStep(Math.max(0, order - 1));
   }
-  const backHref = scoped
-    ? (router.asPath.split("?")[0]?.replace(/\/[^/]+$/, "") ?? "/dashboard")
-    : "/";
+  const backHref = scoped ? editorPath.replace(/\/[^/]+$/, "") : "/";
 
   const input = "w-full rounded-md border bg-background px-3 py-2";
   return (
@@ -876,15 +881,16 @@ function WorkflowPane({
             {!isDraft && (
               <nav aria-label="Workflow views" className="flex gap-5 border-b">
                 {["Editor", "Recent runs"].map((label, index) => (
-                  <button
+                  <Link
                     key={label}
-                    type="button"
-                    aria-pressed={runs === (index === 1)}
-                    className="-mb-px border-b-2 border-transparent pb-3 text-muted-foreground hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
-                    onClick={() => setRuns(index === 1)}
+                    href={editorPath + (index === 1 ? "/runs" : "") + stepQuery}
+                    replace
+                    scroll={false}
+                    aria-current={runs === (index === 1) ? "page" : undefined}
+                    className="-mb-px border-b-2 border-transparent pb-3 text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
                   >
                     {label}
-                  </button>
+                  </Link>
                 ))}
               </nav>
             )}

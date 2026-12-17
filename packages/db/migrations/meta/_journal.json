@@ -267,6 +267,13 @@
       "when": 1797456895284,
       "tag": "20261216213455_AddWorkflowDrafts",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797505307496,
+      "tag": "20261217110147_AddSubscriberActivityAndSentEmails",
+      "breakpoints": true
     }
   ]
 }
