@@ -161,3 +161,24 @@ export const subscriberTagsRelations = relations(subscriberTags, ({ one }) => ({
     references: [environments.id],
   }),
 }));
+
+// The active membership remains in subscriber_tags until it is removed.
+export const removedSubscriberTags = pgTable(
+  "removed_subscriber_tags",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    publicId: text("publicId")
+      .notNull()
+      .unique()
+      .$defaultFn(() => generateUID()),
+    subscriberId: bigint("subscriberId", { mode: "number" })
+      .notNull()
+      .references(() => subscribers.id, { onDelete: "cascade" }),
+    tag: varchar("tag", { length: 100 }).notNull(),
+    addedAt: timestamp("addedAt").notNull(),
+    removedAt: timestamp("removedAt").notNull().defaultNow(),
+  },
+  (table) => [
+    index("removed_subscriber_tags_subscriberId_idx").on(table.subscriberId),
+  ],
+);

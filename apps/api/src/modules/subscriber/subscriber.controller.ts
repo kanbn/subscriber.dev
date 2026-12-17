@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   NotFoundException,
@@ -45,6 +46,12 @@ import {
   ListSubscribersResponseDto,
 } from "./dto/list-subscribers.dto.js";
 import {
+  GetSubscriberEmailQueryDto,
+  GetSubscriberEmailResponseDto,
+  ListSubscriberActivityQueryDto,
+  ListSubscriberActivityResponseDto,
+} from "./dto/subscriber-activity.dto.js";
+import {
   AddTagDto,
   ListTagsResponseDto,
   TagResponseDto,
@@ -77,6 +84,12 @@ export class SubscriberController {
   })
   @ApiQuery({ name: "limit", required: false, type: Number })
   @ApiQuery({ name: "offset", required: false, type: Number })
+  @ApiQuery({
+    name: "publicId",
+    required: false,
+    type: String,
+    description: "Filter to the subscriber with this exact public ID",
+  })
   @ApiQuery({
     name: "email",
     required: false,
@@ -114,6 +127,7 @@ export class SubscriberController {
     return this.subscriberService.listSubscribers(db, environment.id, {
       limit: query.limit,
       offset: query.offset,
+      publicId: query.publicId,
       email: query.email,
       externalId: query.externalId,
       emailOptedIn: query.emailOptedIn,
@@ -138,6 +152,57 @@ export class SubscriberController {
     const db = createDrizzleClient();
 
     return this.subscriberService.listTags(db, environment.id);
+  }
+
+  @Get(":subscriberId/activity")
+  @Header("Cache-Control", "private, no-store")
+  @RequiresScope("subscribers:activity")
+  @ApiOperation({
+    operationId: "listSubscriberActivity",
+    summary: "List subscriber activity",
+    description:
+      "Email sends and bounces, workflow runs, preference changes and tag changes, newest first. Sent means the provider accepted the email.",
+  })
+  @ApiParam({ name: "subscriberId", type: "string" })
+  @ApiResponse({ status: 200, type: ListSubscriberActivityResponseDto })
+  @ApiResponse({ status: 404, description: "Subscriber not found" })
+  async listSubscriberActivity(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("subscriberId") subscriberId: string,
+    @Query() query: ListSubscriberActivityQueryDto,
+  ): Promise<ListSubscriberActivityResponseDto> {
+    return this.subscriberService.listSubscriberActivity(
+      createDrizzleClient(),
+      environment.id,
+      subscriberId,
+      query,
+    );
+  }
+
+  @Get(":subscriberId/emails/:emailId")
+  @Header("Cache-Control", "private, no-store")
+  @RequiresScope("emails:read")
+  @ApiOperation({
+    operationId: "getSubscriberEmail",
+    summary: "Get the rendered email submitted to the provider",
+  })
+  @ApiParam({ name: "subscriberId", type: "string" })
+  @ApiParam({ name: "emailId", type: "string" })
+  @ApiResponse({ status: 200, type: GetSubscriberEmailResponseDto })
+  @ApiResponse({ status: 404, description: "Subscriber or email not found" })
+  async getSubscriberEmail(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("subscriberId") subscriberId: string,
+    @Param("emailId") emailId: string,
+    @Query() query: GetSubscriberEmailQueryDto,
+  ): Promise<GetSubscriberEmailResponseDto> {
+    return this.subscriberService.getSubscriberEmail(
+      createDrizzleClient(),
+      environment.id,
+      subscriberId,
+      emailId,
+      query.inlineImages === "true",
+    );
   }
 
   @Get(":subscriberId")

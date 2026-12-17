@@ -1,10 +1,23 @@
+import type { SentEmailContent } from "@subscriber.dev/db/schema";
+
 export const WORKFLOW_QUEUE_NAME = "workflows";
 export const WORKFLOW_STEP_JOB_NAME = "send-step";
 
 export interface WorkflowStepJobData {
   runStepId: number;
   parked?: boolean;
-  accepted?: { token: string; providerMessageId?: string; sentAt: string };
+  workflowReceipt?: {
+    token?: string;
+    content: SentEmailContent;
+    providerMessageId?: string;
+    sentAt: string;
+  };
+  accepted?: {
+    content?: SentEmailContent;
+    token: string;
+    providerMessageId?: string;
+    sentAt: string;
+  };
 }
 
 export const BROADCAST_DISPATCH_QUEUE_NAME = "broadcast-dispatch";

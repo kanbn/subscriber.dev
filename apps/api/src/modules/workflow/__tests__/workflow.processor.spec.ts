@@ -1,3 +1,5 @@
+import type { Job } from "bullmq";
+import { DelayedError } from "bullmq";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
@@ -12,6 +14,7 @@ import {
 } from "@subscriber.dev/shared/utils";
 
 import type { BillingService } from "../../billing/billing.service.js";
+import type { WorkflowStepJobData } from "../workflow.constants.js";
 import { decrypt } from "../../../common/encryption.js";
 import { track } from "../../../posthog.js";
 import { fetchPublic } from "../publicFetch.js";
@@ -38,6 +41,10 @@ vi.mock("@subscriber.dev/db/repository/workflowRun.repo", () => ({
   getRunById: vi.fn(),
   getRunStepByBullJobId: vi.fn(),
   updateRunStepStatus: vi.fn(),
+  recordSentEmail: vi.fn(),
+  claimWorkflowEmail: vi.fn(),
+  releaseWorkflowEmail: vi.fn(),
+  expireWorkflowEmail: vi.fn(),
   completeRunIfAllStepsTerminal: vi.fn(),
 }));
 
@@ -67,6 +74,7 @@ vi.mock("../../../posthog.js", () => ({ track: vi.fn() }));
 
 vi.mock("../../../common/encryption.js", () => ({
   decrypt: vi.fn(),
+  encrypt: (value: string) => "encrypted:" + value,
 }));
 
 vi.mock("@subscriber.dev/email", async (importOriginal) => ({
@@ -103,6 +111,7 @@ let processor: WorkflowProcessor;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(workflowRunRepo.claimWorkflowEmail).mockResolvedValue("claim");
   vi.stubEnv("SMTP_ALLOW_PRIVATE_HOSTS", "true");
   processor = new WorkflowProcessor({
     skipSendReason: () => Promise.resolve(null),
@@ -153,7 +162,7 @@ function makeJob(runStepId = 1) {
     id: "job-1",
     attemptsMade: 1,
     opts: { attempts: 3 },
-  } as any;
+  } as Job<WorkflowStepJobData>;
 }
 
 describe("process", () => {
@@ -184,12 +193,16 @@ describe("process", () => {
     expect(to).toBe("alice@example.com");
     expect(subject).toBe("Hi Alice");
     expect(html).toContain("Welcome Alice!");
-    expect(workflowRunRepo.updateRunStepStatus).toHaveBeenCalledWith(
+    expect(workflowRunRepo.recordSentEmail).toHaveBeenCalledWith(
       expect.anything(),
       1,
-      "sent",
-      undefined,
       "msg-1",
+      {
+        encryptedSubject: "encrypted:" + JSON.stringify(subject),
+        encryptedHtml: "encrypted:" + JSON.stringify(html),
+      },
+      expect.any(Date),
+      "claim",
     );
     expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
       expect.anything(),
@@ -198,15 +211,119 @@ describe("process", () => {
   });
 
   it("preserves provider acceptance if saving the sent status fails", async () => {
-    vi.mocked(workflowRunRepo.updateRunStepStatus).mockRejectedValueOnce(
+    vi.mocked(workflowRunRepo.recordSentEmail).mockRejectedValueOnce(
       new Error("offline"),
     );
-    await expect(processor.process(makeJob())).rejects.toMatchObject({
-      providerMessageId: "msg-1",
-    });
+    const job = {
+      data: { runStepId: 1 } as WorkflowStepJobData,
+      updateData: vi.fn((data: WorkflowStepJobData) => {
+        job.data = data;
+      }),
+      moveToDelayed: vi.fn(),
+    };
+    await expect(processor.process(job as never)).rejects.toBeInstanceOf(
+      DelayedError,
+    );
+    expect(job.data.workflowReceipt?.providerMessageId).toBe("msg-1");
+    await processor.process(job as never);
+    expect(workflowRunRepo.recordSentEmail).toHaveBeenLastCalledWith(
+      expect.anything(),
+      1,
+      "msg-1",
+      job.data.workflowReceipt?.content,
+      expect.any(Date),
+      "claim",
+    );
+    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
+    );
     expect(sendRawEmail).toHaveBeenCalledTimes(1);
   });
 
+  it("does not contact the provider after losing the claim to another worker or cancellation", async () => {
+    vi.mocked(workflowRunRepo.claimWorkflowEmail).mockResolvedValueOnce(null);
+    await processor.process(makeJob());
+    expect(sendRawEmail).not.toHaveBeenCalled();
+  });
+  it("retries the database directly when Redis cannot save a receipt", async () => {
+    vi.mocked(workflowRunRepo.recordSentEmail).mockRejectedValueOnce(
+      new Error("db offline"),
+    );
+    const job = Object.assign(makeJob(), {
+      updateData: vi.fn().mockRejectedValue(new Error("redis offline")),
+    });
+    await processor.process(job);
+    expect(workflowRunRepo.recordSentEmail).toHaveBeenCalledTimes(2);
+    expect(sendRawEmail).toHaveBeenCalledOnce();
+  });
+
+  it("finishes a run on retry after its sent email was committed", async () => {
+    vi.mocked(workflowRunRepo.getRunStepById).mockResolvedValueOnce({
+      ...mockRunStep,
+      status: "sent",
+      sentAt: new Date(),
+    } as unknown as NonNullable<
+      Awaited<ReturnType<typeof workflowRunRepo.getRunStepById>>
+    >);
+    await processor.process(makeJob());
+    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
+    );
+    expect(sendRawEmail).not.toHaveBeenCalled();
+  });
+
+  it("holds a claim when both persistence and Redis fail, then expires it without resending", async () => {
+    vi.mocked(workflowRunRepo.recordSentEmail)
+      .mockRejectedValueOnce(new Error("db offline"))
+      .mockRejectedValueOnce(new Error("db still offline"));
+    const job = {
+      data: { runStepId: 1 },
+      updateData: vi.fn().mockRejectedValue(new Error("redis offline")),
+      moveToDelayed: vi.fn(),
+    };
+    await expect(processor.process(job as never)).rejects.toThrow(
+      "db still offline",
+    );
+    expect(workflowRunRepo.releaseWorkflowEmail).not.toHaveBeenCalled();
+    vi.mocked(workflowRunRepo.getRunStepById).mockResolvedValue({
+      ...mockRunStep,
+      deliveryToken: "claim",
+    } as unknown as NonNullable<
+      Awaited<ReturnType<typeof workflowRunRepo.getRunStepById>>
+    >);
+    vi.mocked(workflowRunRepo.expireWorkflowEmail)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    await expect(processor.process(job as never)).rejects.toBeInstanceOf(
+      DelayedError,
+    );
+    await processor.process(job as never);
+    expect(sendRawEmail).toHaveBeenCalledTimes(1);
+    expect(workflowRunRepo.completeRunIfAllStepsTerminal).toHaveBeenCalledWith(
+      expect.anything(),
+      5,
+    );
+  });
+  it("releases the claim after the provider rejects the message", async () => {
+    vi.mocked(sendRawEmail).mockRejectedValueOnce(new Error("rejected"));
+    await expect(processor.process(makeJob())).rejects.toThrow("rejected");
+    expect(workflowRunRepo.releaseWorkflowEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      "claim",
+    );
+  });
+  it("uses the broadcast worker's claim for a broadcast", async () => {
+    vi.mocked(workflowRunRepo.getRunById).mockResolvedValueOnce({
+      ...mockRun,
+      broadcastId: 3,
+    } as NonNullable<Awaited<ReturnType<typeof workflowRunRepo.getRunById>>>);
+    await processor.process(makeJob());
+    expect(workflowRunRepo.claimWorkflowEmail).not.toHaveBeenCalled();
+    expect(sendRawEmail).toHaveBeenCalledOnce();
+  });
   it("tracks first_email_sent only for the environment's first send", async () => {
     await processor.process(makeJob());
     expect(track).not.toHaveBeenCalled();
@@ -364,12 +481,13 @@ describe("process", () => {
     const [secondConfig] = vi.mocked(sendRawEmail).mock.calls[1]!;
     expect((firstConfig as any).host).toBe("primary.example.com");
     expect((secondConfig as any).host).toBe("fallback.example.com");
-    expect(workflowRunRepo.updateRunStepStatus).toHaveBeenCalledWith(
+    expect(workflowRunRepo.recordSentEmail).toHaveBeenCalledWith(
       expect.anything(),
       1,
-      "sent",
-      undefined,
       "msg-fallback",
+      expect.any(Object),
+      expect.any(Date),
+      "claim",
     );
   });
 
@@ -792,7 +910,7 @@ describe("onFailed", () => {
     } as any);
 
     await processor.onFailed(
-      { ...makeJob(), attemptsMade: 3, opts: { attempts: 3 } },
+      Object.assign(makeJob(), { attemptsMade: 3 }),
       new Error("boom"),
     );
 
@@ -815,17 +933,14 @@ describe("onFailed", () => {
 
     await expect(
       processor.onFailed(
-        { ...makeJob(), attemptsMade: 3, opts: { attempts: 3 } },
+        Object.assign(makeJob(), { attemptsMade: 3 }),
         new Error("boom"),
       ),
     ).resolves.toBeUndefined();
   });
 
   it("does nothing while attempts remain", async () => {
-    await processor.onFailed(
-      { ...makeJob(), attemptsMade: 1, opts: { attempts: 3 } },
-      new Error("boom"),
-    );
+    await processor.onFailed(makeJob(), new Error("boom"));
 
     expect(workflowRunRepo.getRunStepByBullJobId).not.toHaveBeenCalled();
   });

@@ -94,15 +94,25 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const scoped = router.pathname !== "/dashboard";
   const editing =
     router.pathname.endsWith("/[workflowId]") ||
+    router.pathname.endsWith("/[workflowId]/runs") ||
     typeof router.query.workflowId === "string";
   const broadcastPage = router.pathname.endsWith("/broadcasts/[broadcastId]");
-  const slug = broadcastPage
-    ? "broadcasts"
-    : editing
-      ? "workflows"
-      : scoped
-        ? router.pathname.split("/").pop()
-        : router.query.view;
+  const subscriberActivity = router.pathname.endsWith(
+    "/subscribers/[subscriberPublicId]/activity",
+  );
+  const subscriberPage =
+    subscriberActivity ||
+    router.pathname.endsWith("/subscribers/[subscriberPublicId]");
+  const subscriberId =
+    subscriberPage && typeof router.query.subscriberPublicId === "string"
+      ? router.query.subscriberPublicId
+      : undefined;
+  const requestsPage = router.pathname.endsWith("/activity/requests");
+  const slug = editing
+    ? "workflows"
+    : scoped
+      ? router.pathname.split("/[environmentPublicId]/")[1]?.split("/")[0]
+      : router.query.view;
   const section =
     menu.find(
       (item) =>
@@ -161,15 +171,34 @@ function Workspace({ user, email }: { user: string; email: string }) {
     if (name !== "Dashboard") query.set("view", name.toLowerCase());
     return query.size ? `/dashboard?${query}` : "/dashboard";
   }
-  const requests =
-    section === "Activity" &&
-    (slug === "logs" || router.query.tab === "requests");
+  // Resolve existing bookmarks to the canonical nested routes.
+  const legacyRequests =
+    section === "Activity" && router.query.tab === "requests";
+  const legacyActivity = subscriberId && router.query.tab === "activity";
+  const requests = requestsPage || slug === "logs" || legacyRequests;
   const sectionUrl =
-    destination(section) + (requests && environment ? "?tab=requests" : "");
+    destination(section) +
+    (requests
+      ? "/requests"
+      : legacyActivity
+        ? "/" + encodeURIComponent(subscriberId) + "/activity"
+        : "");
   useEffect(() => {
-    if (router.isReady && (!scoped || slug === "logs") && environment)
+    if (
+      router.isReady &&
+      environment &&
+      (!scoped || slug === "logs" || legacyRequests || legacyActivity)
+    )
       void router.replace(sectionUrl);
-  }, [router, scoped, slug, environment, sectionUrl]);
+  }, [
+    router,
+    scoped,
+    slug,
+    environment,
+    sectionUrl,
+    legacyRequests,
+    legacyActivity,
+  ]);
   return (
     <DashboardLayout
       navigation={(closeSideNav) => (
@@ -333,6 +362,9 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 )
               ) : section === "Subscribers" ? (
                 <SubscriberList
+                  href={destination("Subscribers")}
+                  subscriberId={subscriberId}
+                  activity={subscriberActivity}
                   key={viewKey}
                   workspace={workspaceId}
                   environment={envId}
@@ -342,6 +374,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 <ActivityLog
                   key={viewKey}
                   href={destination("Activity")}
+                  broadcastsHref={destination("Broadcasts")}
                   requests={requests}
                   environment={envId}
                   user={user}

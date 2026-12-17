@@ -1,7 +1,10 @@
 import { convert } from "html-to-text";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import type { WorkflowChannels } from "@subscriber.dev/db/schema";
+import type {
+  SentEmailContent,
+  WorkflowChannels,
+} from "@subscriber.dev/db/schema";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
 import * as setupRepo from "@subscriber.dev/db/repository/setup.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
@@ -21,7 +24,7 @@ import {
 } from "@subscriber.dev/shared/utils";
 
 import type { EmailLayout } from "./dto/create-workflow.dto.js";
-import { decrypt } from "../../common/encryption.js";
+import { decrypt, encrypt } from "../../common/encryption.js";
 import { track } from "../../posthog.js";
 import { INTEGRATION_PROVIDERS } from "../integrations/providers/index.js";
 import { renderTemplate } from "./workflow.template.js";
@@ -61,6 +64,8 @@ export class AcceptedEmailError extends Error {
   constructor(
     readonly providerMessageId: string | undefined,
     cause: unknown,
+    readonly content?: SentEmailContent,
+    readonly workflowToken?: string,
   ) {
     super("Provider accepted email but its status could not be saved", {
       cause,
@@ -75,6 +80,7 @@ export async function sendEmailStep(
   baseContext: Record<string, unknown>,
   workflow?: { channels: WorkflowChannels | null } | null,
   poweredBy = false,
+  broadcast = false,
 ): Promise<void> {
   const preferences = await subscriberRepo.getLatestPreferences(
     db,
@@ -117,30 +123,48 @@ export async function sendEmailStep(
     )),
   });
   const headers = await buildListUnsubscribeHeaders(subscriber);
+  // Prepare before provider acceptance so encryption failure cannot cause a resend.
+  const content = {
+    encryptedSubject: encrypt(JSON.stringify(email.subject)),
+    encryptedHtml: encrypt(JSON.stringify(email.html)),
+  };
 
   try {
     const first = !(await setupRepo.hasSentEmail(db, subscriber.environmentId));
-    const providerMessageId = await sendWithIntegrations(
-      db,
-      subscriber.environmentId,
-      {
-        to: subscriber.email,
-        ...email,
-        headers,
-        fromName: workflow?.channels?.email?.fromName,
-        replyTo: workflow?.channels?.email?.replyTo,
-      },
-    );
+    // Broadcast workers already own a claim from beginDelivery.
+    const token = broadcast
+      ? undefined
+      : await workflowRunRepo.claimWorkflowEmail(db, runStep.id);
+    if (token === null) return;
+    let providerMessageId: string | undefined;
     try {
-      await workflowRunRepo.updateRunStepStatus(
+      providerMessageId = await sendWithIntegrations(
         db,
-        runStep.id,
-        "sent",
-        undefined,
-        providerMessageId,
+        subscriber.environmentId,
+        {
+          to: subscriber.email,
+          ...email,
+          headers,
+          fromName: workflow?.channels?.email?.fromName,
+          replyTo: workflow?.channels?.email?.replyTo,
+        },
       );
     } catch (error) {
-      throw new AcceptedEmailError(providerMessageId, error);
+      if (token)
+        await workflowRunRepo.releaseWorkflowEmail(db, runStep.id, token);
+      throw error;
+    }
+    try {
+      await workflowRunRepo.recordSentEmail(
+        db,
+        runStep.id,
+        providerMessageId,
+        content,
+        new Date(),
+        token,
+      );
+    } catch (error) {
+      throw new AcceptedEmailError(providerMessageId, error, content, token);
     }
     if (first) {
       const owner = await workspaceRepo.getOwnerForEnvironment(

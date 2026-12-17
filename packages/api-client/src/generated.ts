@@ -267,6 +267,77 @@ export interface ListTagsResponseDto {
   tags: string[];
 }
 
+export type ListSubscriberActivityResponseDtoActivityItemType = typeof ListSubscriberActivityResponseDtoActivityItemType[keyof typeof ListSubscriberActivityResponseDtoActivityItemType];
+
+
+export const ListSubscriberActivityResponseDtoActivityItemType = {
+  email_sent: 'email_sent',
+  email_bounced: 'email_bounced',
+  workflow_started: 'workflow_started',
+  workflow_completed: 'workflow_completed',
+  workflow_cancelled: 'workflow_cancelled',
+  email_enabled: 'email_enabled',
+  email_disabled: 'email_disabled',
+  tag_added: 'tag_added',
+  tag_removed: 'tag_removed',
+} as const;
+
+export type ListSubscriberActivityResponseDtoActivityItemSourceType = typeof ListSubscriberActivityResponseDtoActivityItemSourceType[keyof typeof ListSubscriberActivityResponseDtoActivityItemSourceType];
+
+
+export const ListSubscriberActivityResponseDtoActivityItemSourceType = {
+  workflow: 'workflow',
+  broadcast: 'broadcast',
+} as const;
+
+export type ListSubscriberActivityResponseDtoActivityItemSource = {
+  type: ListSubscriberActivityResponseDtoActivityItemSourceType;
+  name: string;
+  /**
+     * Public ID of the source, or null when unavailable or deleted.
+     * @nullable
+     */
+  publicId: string | null;
+} | null;
+
+export type ListSubscriberActivityResponseDtoActivityItemBounceType = typeof ListSubscriberActivityResponseDtoActivityItemBounceType[keyof typeof ListSubscriberActivityResponseDtoActivityItemBounceType] | null;
+
+
+export const ListSubscriberActivityResponseDtoActivityItemBounceType = {
+  hard: 'hard',
+  soft: 'soft',
+} as const;
+
+export type ListSubscriberActivityResponseDtoActivityItem = {
+  type: ListSubscriberActivityResponseDtoActivityItemType;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  occurredAt: string;
+  /** @nullable */
+  emailPublicId: string | null;
+  /** @nullable */
+  subject: string | null;
+  hasPreview: boolean;
+  source: ListSubscriberActivityResponseDtoActivityItemSource;
+  /** @nullable */
+  tag: string | null;
+  bounceType: ListSubscriberActivityResponseDtoActivityItemBounceType;
+};
+
+export interface ListSubscriberActivityResponseDto {
+  activity: ListSubscriberActivityResponseDtoActivityItem[];
+  limit: number;
+  offset: number;
+}
+
+export interface GetSubscriberEmailResponseDto {
+  publicId: string;
+  subject: string;
+  /** Rendered HTML sent to the provider. Treat as untrusted content. */
+  html: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  sentAt: string;
+}
+
 export type GetSubscriberResponseDtoSubscriberAttributes = {[key: string]: unknown} | null;
 
 export type GetSubscriberResponseDtoSubscriber = {
@@ -1400,6 +1471,7 @@ export type ListEnvironmentRunsResponseDtoRunsItemWorkflow = {
 export type ListEnvironmentRunsResponseDtoRunsItemBroadcast = {
   publicId: string;
   name: string;
+  deleted?: boolean;
 };
 
 export type ListEnvironmentRunsResponseDtoRunsItem = {
@@ -2051,6 +2123,8 @@ export const CreateEnvironmentKeyDtoScopesItem = {
   'broadcasts:write': 'broadcasts:write',
   'subscribers:read': 'subscribers:read',
   'subscribers:write': 'subscribers:write',
+  'subscribers:activity': 'subscribers:activity',
+  'emails:read': 'emails:read',
   'emails:test': 'emails:test',
   'integrations:read': 'integrations:read',
   'integrations:write': 'integrations:write',
@@ -2087,6 +2161,8 @@ export const CreatedEnvironmentKeyDtoScopesItem = {
   'broadcasts:write': 'broadcasts:write',
   'subscribers:read': 'subscribers:read',
   'subscribers:write': 'subscribers:write',
+  'subscribers:activity': 'subscribers:activity',
+  'emails:read': 'emails:read',
   'emails:test': 'emails:test',
   'integrations:read': 'integrations:read',
   'integrations:write': 'integrations:write',
@@ -2121,6 +2197,8 @@ export const ListEnvironmentKeysResponseDtoKeysItemScopesItem = {
   'broadcasts:write': 'broadcasts:write',
   'subscribers:read': 'subscribers:read',
   'subscribers:write': 'subscribers:write',
+  'subscribers:activity': 'subscribers:activity',
+  'emails:read': 'emails:read',
   'emails:test': 'emails:test',
   'integrations:read': 'integrations:read',
   'integrations:write': 'integrations:write',
@@ -2157,6 +2235,8 @@ export const CurrentEnvironmentKeyDtoScopesItem = {
   'broadcasts:write': 'broadcasts:write',
   'subscribers:read': 'subscribers:read',
   'subscribers:write': 'subscribers:write',
+  'subscribers:activity': 'subscribers:activity',
+  'emails:read': 'emails:read',
   'emails:test': 'emails:test',
   'integrations:read': 'integrations:read',
   'integrations:write': 'integrations:write',
@@ -2207,6 +2287,12 @@ limit?: number;
  */
 offset?: number;
 /**
+ * Filter to the subscriber with this exact public ID
+ * @minLength 1
+ * @maxLength 255
+ */
+publicId?: string;
+/**
  * Filter to the subscriber with this exact email address
  * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
  */
@@ -2225,6 +2311,34 @@ q?: string;
  */
 emailOptedIn?: 'true' | 'false';
 };
+
+export type ListSubscriberActivityParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 9007199254740991
+ */
+offset?: number;
+};
+
+export type GetSubscriberEmailParams = {
+/**
+ * Fetch eligible external images through the API and embed them as data URLs. Defaults to false. Image hosts can observe these requests.
+ */
+inlineImages?: GetSubscriberEmailInlineImages;
+};
+
+export type GetSubscriberEmailInlineImages = typeof GetSubscriberEmailInlineImages[keyof typeof GetSubscriberEmailInlineImages];
+
+
+export const GetSubscriberEmailInlineImages = {
+  true: 'true',
+  false: 'false',
+} as const;
 
 export type ListBroadcastsParams = {
 /**
@@ -4190,6 +4304,287 @@ export function useListTags<TData = Awaited<ReturnType<typeof listTags>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListTagsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listSubscriberActivityResponse200 = {
+  data: ListSubscriberActivityResponseDto
+  status: 200
+}
+
+export type listSubscriberActivityResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listSubscriberActivityResponseSuccess = (listSubscriberActivityResponse200) & {
+  headers: Headers;
+};
+export type listSubscriberActivityResponseError = (listSubscriberActivityResponse404) & {
+  headers: Headers;
+};
+
+export type listSubscriberActivityResponse = (listSubscriberActivityResponseSuccess | listSubscriberActivityResponseError)
+
+export const getListSubscriberActivityUrl = (subscriberId: string,
+    params?: ListSubscriberActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/subscribers/${subscriberId}/activity?${stringifiedParams}` : `/subscribers/${subscriberId}/activity`
+}
+
+/**
+ * Email sends and bounces, workflow runs, preference changes and tag changes, newest first. Sent means the provider accepted the email.
+ * @summary List subscriber activity
+ */
+export const listSubscriberActivity = async (subscriberId: string,
+    params?: ListSubscriberActivityParams, options?: Parameters<typeof customFetch>[1]): Promise<listSubscriberActivityResponse> => {
+
+  return customFetch<listSubscriberActivityResponse>(getListSubscriberActivityUrl(subscriberId,params),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSubscriberActivityQueryKey = (subscriberId: string,
+    params?: ListSubscriberActivityParams,) => {
+    return [
+    `/subscribers/${subscriberId}/activity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSubscriberActivityQueryOptions = <TData = Awaited<ReturnType<typeof listSubscriberActivity>>, TError = void>(subscriberId: string,
+    params?: ListSubscriberActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSubscriberActivityQueryKey(subscriberId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSubscriberActivity>>> = ({ signal }) => listSubscriberActivity(subscriberId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: subscriberId !== null && subscriberId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSubscriberActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listSubscriberActivity>>>
+export type ListSubscriberActivityQueryError = void
+
+
+export function useListSubscriberActivity<TData = Awaited<ReturnType<typeof listSubscriberActivity>>, TError = void>(
+ subscriberId: string,
+    params: undefined |  ListSubscriberActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSubscriberActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listSubscriberActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSubscriberActivity<TData = Awaited<ReturnType<typeof listSubscriberActivity>>, TError = void>(
+ subscriberId: string,
+    params?: ListSubscriberActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSubscriberActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listSubscriberActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSubscriberActivity<TData = Awaited<ReturnType<typeof listSubscriberActivity>>, TError = void>(
+ subscriberId: string,
+    params?: ListSubscriberActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List subscriber activity
+ */
+
+export function useListSubscriberActivity<TData = Awaited<ReturnType<typeof listSubscriberActivity>>, TError = void>(
+ subscriberId: string,
+    params?: ListSubscriberActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSubscriberActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSubscriberActivityQueryOptions(subscriberId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getSubscriberEmailResponse200 = {
+  data: GetSubscriberEmailResponseDto
+  status: 200
+}
+
+export type getSubscriberEmailResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getSubscriberEmailResponseSuccess = (getSubscriberEmailResponse200) & {
+  headers: Headers;
+};
+export type getSubscriberEmailResponseError = (getSubscriberEmailResponse404) & {
+  headers: Headers;
+};
+
+export type getSubscriberEmailResponse = (getSubscriberEmailResponseSuccess | getSubscriberEmailResponseError)
+
+export const getGetSubscriberEmailUrl = (subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/subscribers/${subscriberId}/emails/${emailId}?${stringifiedParams}` : `/subscribers/${subscriberId}/emails/${emailId}`
+}
+
+/**
+ * @summary Get the rendered email submitted to the provider
+ */
+export const getSubscriberEmail = async (subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams, options?: Parameters<typeof customFetch>[1]): Promise<getSubscriberEmailResponse> => {
+
+  return customFetch<getSubscriberEmailResponse>(getGetSubscriberEmailUrl(subscriberId,emailId,params),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSubscriberEmailQueryKey = (subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams,) => {
+    return [
+    `/subscribers/${subscriberId}/emails/${emailId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSubscriberEmailQueryOptions = <TData = Awaited<ReturnType<typeof getSubscriberEmail>>, TError = void>(subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSubscriberEmailQueryKey(subscriberId,emailId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubscriberEmail>>> = ({ signal }) => getSubscriberEmail(subscriberId,emailId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: subscriberId !== null && subscriberId !== undefined && emailId !== null && emailId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSubscriberEmailQueryResult = NonNullable<Awaited<ReturnType<typeof getSubscriberEmail>>>
+export type GetSubscriberEmailQueryError = void
+
+
+export function useGetSubscriberEmail<TData = Awaited<ReturnType<typeof getSubscriberEmail>>, TError = void>(
+ subscriberId: string,
+    emailId: string,
+    params: undefined |  GetSubscriberEmailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubscriberEmail>>,
+          TError,
+          Awaited<ReturnType<typeof getSubscriberEmail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubscriberEmail<TData = Awaited<ReturnType<typeof getSubscriberEmail>>, TError = void>(
+ subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubscriberEmail>>,
+          TError,
+          Awaited<ReturnType<typeof getSubscriberEmail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubscriberEmail<TData = Awaited<ReturnType<typeof getSubscriberEmail>>, TError = void>(
+ subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the rendered email submitted to the provider
+ */
+
+export function useGetSubscriberEmail<TData = Awaited<ReturnType<typeof getSubscriberEmail>>, TError = void>(
+ subscriberId: string,
+    emailId: string,
+    params?: GetSubscriberEmailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberEmail>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSubscriberEmailQueryOptions(subscriberId,emailId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

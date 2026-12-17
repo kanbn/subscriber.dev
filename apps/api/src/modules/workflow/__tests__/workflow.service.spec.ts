@@ -55,7 +55,6 @@ vi.mock("@subscriber.dev/db/repository/workflowRun.repo", () => ({
   getRunByIdempotencyKey: vi.fn(),
   listUnqueuedPendingSteps: vi.fn(),
   setRunStepBullJobId: vi.fn(),
-  listPendingRunStepsForSubscriber: vi.fn(),
   cancelPendingForSubscriber: vi.fn(),
   listRunsForWorkflow: vi.fn(),
   listRunsForEnvironment: vi.fn(),
@@ -671,76 +670,41 @@ describe("triggerWorkflow with an idempotency key", () => {
 // ---------------------------------------------------------------------------
 
 describe("cancelPendingRunsForSubscriber", () => {
-  it("no-ops when there are no pending run-steps", async () => {
-    vi.mocked(
-      workflowRunRepo.listPendingRunStepsForSubscriber,
-    ).mockResolvedValue([]);
-
-    await service.cancelPendingRunsForSubscriber(mockDb, 100, "opted out");
-
-    expect(mockQueue.remove).not.toHaveBeenCalled();
-    expect(workflowRunRepo.cancelPendingForSubscriber).not.toHaveBeenCalled();
-  });
-
-  it("removes each BullMQ job then cancels the run-steps and runs in one call", async () => {
-    vi.mocked(
-      workflowRunRepo.listPendingRunStepsForSubscriber,
-    ).mockResolvedValue([
-      { id: 1, bullJobId: "run-step-1" },
-      { id: 2, bullJobId: "run-step-2" },
-    ] as any);
-
-    await service.cancelPendingRunsForSubscriber(mockDb, 100, "opted out");
-
-    expect(mockQueue.remove).toHaveBeenCalledWith("run-step-1");
-    expect(mockQueue.remove).toHaveBeenCalledWith("run-step-2");
-    expect(workflowRunRepo.cancelPendingForSubscriber).toHaveBeenCalledWith(
-      mockDb,
-      100,
-      [1, 2],
-      "opted out",
-      undefined,
+  it("leaves claimed jobs alone when there is nothing safe to remove", async () => {
+    vi.mocked(workflowRunRepo.cancelPendingForSubscriber).mockResolvedValueOnce(
+      { count: 1, jobIds: [] },
     );
-  });
-
-  it("ignores errors removing an already-processed BullMQ job", async () => {
-    vi.mocked(
-      workflowRunRepo.listPendingRunStepsForSubscriber,
-    ).mockResolvedValue([{ id: 1, bullJobId: "run-step-1" }] as any);
-    mockQueue.remove.mockRejectedValueOnce(new Error("not found"));
-
     await expect(
       service.cancelPendingRunsForSubscriber(mockDb, 100, "opted out"),
-    ).resolves.not.toThrow();
-    expect(workflowRunRepo.cancelPendingForSubscriber).toHaveBeenCalledWith(
-      mockDb,
-      100,
-      [1],
-      "opted out",
-      undefined,
-    );
+    ).resolves.toBe(1);
+    expect(mockQueue.remove).not.toHaveBeenCalled();
   });
-
-  it("can cancel just one workflow's runs, returning how many it cancelled", async () => {
+  it("removes only jobs returned by the database and tolerates already removed jobs", async () => {
+    vi.mocked(workflowRunRepo.cancelPendingForSubscriber).mockResolvedValueOnce(
+      { count: 1, jobIds: ["run-step-1", "run-step-2"] },
+    );
+    mockQueue.remove.mockRejectedValueOnce(new Error("not found"));
     const scope = { workflowId: 7, keepIdempotencyKey: "inbound:1:7" };
-    vi.mocked(
-      workflowRunRepo.listPendingRunStepsForSubscriber,
-    ).mockResolvedValue([{ id: 1, bullJobId: "run-step-1" }] as any);
-    vi.mocked(workflowRunRepo.cancelPendingForSubscriber).mockResolvedValue(1);
-
     await expect(
       service.cancelPendingRunsForSubscriber(mockDb, 100, "exited", scope),
     ).resolves.toBe(1);
-    expect(
-      workflowRunRepo.listPendingRunStepsForSubscriber,
-    ).toHaveBeenCalledWith(mockDb, 100, scope);
     expect(workflowRunRepo.cancelPendingForSubscriber).toHaveBeenCalledWith(
       mockDb,
       100,
-      [1],
       "exited",
       scope,
     );
+    expect(mockQueue.remove).toHaveBeenCalledWith("run-step-1");
+    expect(mockQueue.remove).toHaveBeenCalledWith("run-step-2");
+  });
+  it("keeps jobs when database cancellation fails", async () => {
+    vi.mocked(workflowRunRepo.cancelPendingForSubscriber).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    await expect(
+      service.cancelPendingRunsForSubscriber(mockDb, 100, "exited"),
+    ).rejects.toThrow("offline");
+    expect(mockQueue.remove).not.toHaveBeenCalled();
   });
 });
 

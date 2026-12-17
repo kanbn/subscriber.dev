@@ -1,7 +1,10 @@
 import { and, eq } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import { subscriberTags } from "@subscriber.dev/db/schema";
+import {
+  removedSubscriberTags,
+  subscriberTags,
+} from "@subscriber.dev/db/schema";
 
 export const addTag = async (
   db: dbClient,
@@ -33,17 +36,25 @@ export const removeTag = async (
   subscriberId: number,
   tag: string,
 ) => {
-  const [result] = await db
-    .delete(subscriberTags)
-    .where(
-      and(
-        eq(subscriberTags.subscriberId, subscriberId),
-        eq(subscriberTags.tag, tag),
-      ),
-    )
-    .returning();
+  return db.transaction(async (tx) => {
+    const [result] = await tx
+      .delete(subscriberTags)
+      .where(
+        and(
+          eq(subscriberTags.subscriberId, subscriberId),
+          eq(subscriberTags.tag, tag),
+        ),
+      )
+      .returning();
 
-  return result;
+    if (result)
+      await tx.insert(removedSubscriberTags).values({
+        subscriberId: result.subscriberId,
+        tag: result.tag,
+        addedAt: result.createdAt,
+      });
+    return result;
+  });
 };
 
 export const listTagsForSubscriber = async (

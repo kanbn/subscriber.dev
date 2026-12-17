@@ -7,13 +7,16 @@ import {
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
+import * as activityRepo from "@subscriber.dev/db/repository/subscriberActivity.repo";
 import * as subscriberTagRepo from "@subscriber.dev/db/repository/subscriberTag.repo";
 import {
   createEmailUnsubscribeLink,
   verifyEmailUnsubscribeToken,
 } from "@subscriber.dev/shared/utils";
 
+import { decrypt } from "../../common/encryption.js";
 import { WorkflowService } from "../workflow/workflow.service.js";
+import { inlineEmailImages } from "./inlineEmailImages.js";
 
 interface CreateSubscriberData {
   environmentId: number;
@@ -491,6 +494,95 @@ export class SubscriberService {
     };
   }
 
+  private async activitySubscriber(
+    db: dbClient,
+    environmentId: number,
+    publicId: string,
+  ) {
+    const subscriber = await subscriberRepo.getSubscriberByPublicId(
+      db,
+      environmentId,
+      publicId,
+    );
+    if (!subscriber) throw new NotFoundException("Subscriber not found");
+    return subscriber.id;
+  }
+  private readEmailField(blob: string | null) {
+    if (!blob) return null;
+    try {
+      const value: unknown = JSON.parse(decrypt(blob));
+      return typeof value === "string" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  async listSubscriberActivity(
+    db: dbClient,
+    environmentId: number,
+    publicId: string,
+    { limit, offset }: { limit: number; offset: number },
+  ) {
+    const id = await this.activitySubscriber(db, environmentId, publicId);
+    const rows = await activityRepo.listSubscriberActivity(
+      db,
+      environmentId,
+      id,
+      limit,
+      offset,
+    );
+    return {
+      limit,
+      offset,
+      activity: rows.map((row) => {
+        const subject = this.readEmailField(row.encryptedSubject);
+        return {
+          type: row.type,
+          occurredAt: new Date(row.occurredAtMs).toISOString(),
+          emailPublicId: row.emailPublicId,
+          subject,
+          hasPreview: subject !== null,
+          source:
+            row.sourceName === null
+              ? null
+              : {
+                  publicId: row.sourcePublicId,
+                  name: row.sourceName,
+                  type: row.broadcast
+                    ? ("broadcast" as const)
+                    : ("workflow" as const),
+                },
+          tag: row.tag,
+          bounceType: row.bounceType,
+        };
+      }),
+    };
+  }
+  async getSubscriberEmail(
+    db: dbClient,
+    environmentId: number,
+    publicId: string,
+    emailPublicId: string,
+    inlineImages = false,
+  ) {
+    const id = await this.activitySubscriber(db, environmentId, publicId);
+    const email = await activityRepo.getSubscriberEmail(
+      db,
+      environmentId,
+      id,
+      emailPublicId,
+    );
+    if (!email?.sentAt) throw new NotFoundException("Email not found");
+    const subject = this.readEmailField(email.encryptedSubject),
+      html = this.readEmailField(email.encryptedHtml);
+    if (subject === null || html === null)
+      throw new NotFoundException("Email preview unavailable");
+    return {
+      publicId: email.publicId,
+      subject,
+      html: inlineImages ? await inlineEmailImages(html) : html,
+      sentAt: email.sentAt.toISOString(),
+    };
+  }
   async getSubscriber(
     db: dbClient,
     environmentId: number,
@@ -589,6 +681,7 @@ export class SubscriberService {
     opts: {
       limit: number;
       offset: number;
+      publicId?: string;
       email?: string;
       externalId?: string;
       emailOptedIn?: boolean;

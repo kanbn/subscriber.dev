@@ -425,3 +425,16 @@ export const workflowRunStepsRelations = relations(
     }),
   }),
 );
+
+// Separate from run steps so polling activity never retrieves email bodies.
+export const sentEmails = pgTable("sent_emails", {
+  runStepId: bigint("runStepId", { mode: "number" })
+    .primaryKey()
+    .references(() => workflowRunSteps.id, { onDelete: "cascade" }),
+  encryptedSubject: text("encryptedSubject").notNull(),
+  encryptedHtml: text("encryptedHtml").notNull(),
+});
+export type SentEmailContent = Omit<
+  typeof sentEmails.$inferInsert,
+  "runStepId"
+>;

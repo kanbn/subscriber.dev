@@ -9,6 +9,8 @@ import { fetchPublic } from "./publicFetch.js";
 import { sendEmailStep } from "./sendEmailStep.js";
 import { renderTemplate } from "./workflow.template.js";
 
+export class WorkflowDeliveryInProgress extends Error {}
+
 export type SkipSendReason = (
   environmentId: number,
   subscriberId: number,
@@ -21,7 +23,13 @@ export async function processRunStepJob(
   showsPoweredBy?: (environmentId: number) => Promise<boolean>,
 ): Promise<void> {
   const runStep = await workflowRunRepo.getRunStepById(db, runStepId);
-  if (!runStep || runStep.status !== "pending") return;
+  if (!runStep) return;
+  if (runStep.status !== "pending") {
+    // A prior attempt can commit the email before run completion fails.
+    if (runStep.type === "email" && runStep.sentAt)
+      await workflowRunRepo.completeRunIfAllStepsTerminal(db, runStep.runId);
+    return;
+  }
 
   const run = await workflowRunRepo.getRunById(db, runStep.runId);
   if (!run) {
@@ -31,6 +39,23 @@ export async function processRunStepJob(
       "failed",
       "Parent run not found",
     );
+    return;
+  }
+
+  if (
+    run.broadcastId == null &&
+    runStep.type === "email" &&
+    runStep.deliveryToken
+  ) {
+    if (
+      !(await workflowRunRepo.expireWorkflowEmail(
+        db,
+        runStep.id,
+        runStep.deliveryToken,
+      ))
+    )
+      throw new WorkflowDeliveryInProgress();
+    await workflowRunRepo.completeRunIfAllStepsTerminal(db, run.id);
     return;
   }
 
@@ -80,6 +105,7 @@ export async function processRunStepJob(
       baseContext,
       run.workflow,
       await showsPoweredBy?.(run.environmentId),
+      run.broadcastId != null,
     );
   } else if (runStep.type === "webhook") {
     const config = runStep.configSnapshot as { url: string; body: string };

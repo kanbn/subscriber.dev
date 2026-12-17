@@ -123,7 +123,10 @@ describe("process", () => {
       token: "owner",
     });
     vi.mocked(processRunStepJob).mockRejectedValueOnce(
-      new AcceptedEmailError("msg-id", new Error("db unavailable")),
+      new AcceptedEmailError("msg-id", new Error("db unavailable"), {
+        encryptedSubject: "subject",
+        encryptedHtml: "html",
+      }),
     );
     const job = {
       data: { runStepId: 42 },
@@ -137,6 +140,7 @@ describe("process", () => {
     expect(saved.accepted).toMatchObject({
       token: "owner",
       providerMessageId: "msg-id",
+      content: { encryptedSubject: "subject", encryptedHtml: "html" },
     });
     expect(workflowBroadcastRepo.finishDelivery).not.toHaveBeenCalled();
     await processor.process({ ...job, data: saved } as never);

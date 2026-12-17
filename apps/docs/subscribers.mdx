@@ -20,6 +20,18 @@ Subscribers belong to an environment, so production and staging each have their 
 
 You need at least one of `email`, `externalId` or `publicId` to find a subscriber again. Anywhere that takes a subscriber, such as triggering a workflow, accepts any of the three.
 
+## Subscriber activity
+
+Open a subscriber and select **Activity** to see email sends and bounces, workflow runs, email preference changes and tag changes, newest first. **Email sent** means the provider accepted the message. A later bounce appears separately.
+
+**Email disabled** records a preference change, including automatic suppression after a hard bounce. It does not establish who made the change.
+
+Select the broadcast name to open the broadcast, even when the email has no saved preview. Select an email with a preview to see the subject and HTML submitted to the provider, including personalization and layout. The preview opens ordinary web links in a new tab and disables recognized account actions such as unsubscribe links. The API fetches supported images on your behalf. A unique image URL can still register an open. Older sends without a saved copy still appear in the timeline. Tag removals are recorded from the introduction of Activity onward.
+
+Use `GET /subscribers/{subscriberId}/activity` with `limit` and `offset`. API keys need `subscribers:activity` to read events and subjects. Use `source.publicId` to open the original broadcast or workflow when available. When `hasPreview` is true, pass `emailPublicId` to `GET /subscribers/{subscriberId}/emails/{emailId}` with the `emails:read` scope. By default the endpoint returns the original HTML. Pass `inlineImages=true` to embed eligible images as data URLs. Treat the returned HTML as untrusted and keep personalized links private.
+
+Use `GET /subscribers?publicId=...` for an exact public ID lookup, including IDs such as `tags` that overlap collection routes.
+
 ## Add and update subscribers
 
 Or ask [your agent](/mcp): "Add jane@acme.com, first name Jane, plan pro."

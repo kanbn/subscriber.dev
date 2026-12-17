@@ -11,13 +11,21 @@ import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 const pageSize = 20;
 const pollingIntervalMs = 5_000;
 
-type ActivityProps = { environment: string; user: string };
+interface ActivityProps {
+  environment: string;
+  user: string;
+}
 
 export function ActivityLog({
   href,
   requests,
+  broadcastsHref,
   ...props
-}: ActivityProps & { href: string; requests: boolean }) {
+}: ActivityProps & {
+  href: string;
+  requests: boolean;
+  broadcastsHref: string;
+}) {
   return (
     <>
       <nav
@@ -29,7 +37,7 @@ export function ActivityLog({
           return (
             <Link
               key={label}
-              href={label === "Requests" ? href + "?tab=requests" : href}
+              href={label === "Requests" ? href + "/requests" : href}
               aria-current={active ? "page" : undefined}
               className={`border-b-2 pb-2 ${active ? "border-current font-medium" : "border-transparent text-muted-foreground"}`}
             >
@@ -38,12 +46,20 @@ export function ActivityLog({
           );
         })}
       </nav>
-      {requests ? <Requests {...props} /> : <WorkflowActivity {...props} />}
+      {requests ? (
+        <Requests {...props} />
+      ) : (
+        <WorkflowActivity {...props} broadcastsHref={broadcastsHref} />
+      )}
     </>
   );
 }
 
-function WorkflowActivity({ environment, user }: ActivityProps) {
+function WorkflowActivity({
+  environment,
+  user,
+  broadcastsHref,
+}: ActivityProps & { broadcastsHref: string }) {
   const [offset, setOffset] = useState(0);
   const query = useListEnvironmentRuns(
     { limit: pageSize + 1, offset },
@@ -91,15 +107,30 @@ function WorkflowActivity({ environment, user }: ActivityProps) {
                 runs.slice(0, pageSize).map((run) => (
                   <tr key={run.publicId} className="border-t">
                     <td className="py-3 pr-3">
-                      {run.broadcast
-                        ? `Broadcast · ${run.broadcast.name}`
-                        : run.workflow?.name}
+                      {run.broadcast && !run.broadcast.deleted ? (
+                        <Link
+                          href={
+                            broadcastsHref +
+                            "/" +
+                            encodeURIComponent(run.broadcast.publicId)
+                          }
+                          prefetch={false}
+                          className="underline decoration-border underline-offset-2 hover:decoration-current"
+                        >
+                          Broadcast · {run.broadcast.name}
+                        </Link>
+                      ) : run.broadcast ? (
+                        `Broadcast · ${run.broadcast.name} (deleted)`
+                      ) : (
+                        run.workflow?.name
+                      )}
                     </td>
                     <td className="py-3 pr-3">
-                      {run.subscriber.email ||
-                        run.subscriber.name ||
-                        run.subscriber.externalId ||
-                        run.subscriber.publicId}
+                      {[
+                        run.subscriber.email,
+                        run.subscriber.name,
+                        run.subscriber.externalId,
+                      ].find(Boolean) ?? run.subscriber.publicId}
                     </td>
                     <td className="py-3 pr-3 capitalize">{run.status}</td>
                     <td className="py-3 pr-3 text-right tabular-nums">

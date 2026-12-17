@@ -1351,6 +1351,7 @@ export class WorkflowService {
           ? {
               broadcast: {
                 publicId: run.broadcast.publicId,
+                ...(run.broadcast.deletedAt ? { deleted: true } : {}),
                 name: run.workflow.name,
               },
             }
@@ -1389,26 +1390,16 @@ export class WorkflowService {
     reason: string,
     scope?: RunScope,
   ): Promise<number> {
-    const pending = await workflowRunRepo.listPendingRunStepsForSubscriber(
+    const { count, jobIds } = await workflowRunRepo.cancelPendingForSubscriber(
       db,
       subscriberId,
-      scope,
-    );
-    if (pending.length === 0) return 0;
-
-    await Promise.all(
-      pending
-        .filter((s) => s.bullJobId)
-        .map((s) => this.queue.remove(s.bullJobId!).catch(() => undefined)),
-    );
-
-    return await workflowRunRepo.cancelPendingForSubscriber(
-      db,
-      subscriberId,
-      pending.map((s) => s.id),
       reason,
       scope,
     );
+    await Promise.all(
+      jobIds.map((id) => this.queue.remove(id).catch(() => undefined)),
+    );
+    return count;
   }
 
   async listEnvironmentBroadcasts(

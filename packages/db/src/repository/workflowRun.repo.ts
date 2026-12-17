@@ -1,10 +1,24 @@
 import type { SQL } from "drizzle-orm";
-import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import type { WorkflowRunStepStatus } from "@subscriber.dev/db/schema";
+import type {
+  SentEmailContent,
+  WorkflowRunStepStatus,
+} from "@subscriber.dev/db/schema";
 import {
   broadcastSetupFailures,
+  sentEmails,
   workflowBroadcasts,
   workflowRuns,
   workflowRunSteps,
@@ -188,8 +202,109 @@ export const updateRunStepStatus = async (
       providerMessageId,
       updatedAt: new Date(),
     })
-    .where(eq(workflowRunSteps.id, id));
+    .where(
+      and(eq(workflowRunSteps.id, id), eq(workflowRunSteps.status, "pending")),
+    );
 };
+
+// Claim only at provider handoff. Concurrent deliveries and cancellation compete
+// on the same pending row, so only one can win.
+export async function claimWorkflowEmail(db: dbClient, id: number) {
+  const token = generateUID();
+  const [claimed] = await db
+    .update(workflowRunSteps)
+    .set({ deliveryToken: token, deliveryStartedAt: sql`now()` })
+    .where(
+      and(
+        eq(workflowRunSteps.id, id),
+        eq(workflowRunSteps.status, "pending"),
+        isNull(workflowRunSteps.deliveryToken),
+      ),
+    )
+    .returning({ id: workflowRunSteps.id });
+  return claimed ? token : null;
+}
+
+export async function releaseWorkflowEmail(
+  db: dbClient,
+  id: number,
+  token: string,
+) {
+  await db
+    .update(workflowRunSteps)
+    .set({ deliveryToken: null, deliveryStartedAt: null })
+    .where(
+      and(
+        eq(workflowRunSteps.id, id),
+        eq(workflowRunSteps.deliveryToken, token),
+      ),
+    );
+}
+
+// A stalled worker may have handed off the message even if its Redis update failed.
+export async function expireWorkflowEmail(
+  db: dbClient,
+  id: number,
+  token: string,
+) {
+  const [expired] = await db
+    .update(workflowRunSteps)
+    .set({
+      status: "failed",
+      errorMessage: "Delivery outcome unknown after worker timeout",
+      updatedAt: new Date(),
+      deliveryToken: null,
+      deliveryStartedAt: null,
+    })
+    .where(
+      and(
+        eq(workflowRunSteps.id, id),
+        eq(workflowRunSteps.status, "pending"),
+        eq(workflowRunSteps.deliveryToken, token),
+        sql`${workflowRunSteps.deliveryStartedAt} <= now() - interval '10 minutes'`,
+      ),
+    )
+    .returning({ id: workflowRunSteps.id });
+  return Boolean(expired);
+}
+
+export const recordSentEmail = async (
+  db: dbClient,
+  runStepId: number,
+  providerMessageId: string | undefined,
+  content: SentEmailContent,
+  sentAt = new Date(),
+  workflowToken?: string,
+) =>
+  db.transaction(async (tx) => {
+    const [step] = await tx
+      .update(workflowRunSteps)
+      .set({
+        status: "sent",
+        ...(workflowToken
+          ? { deliveryToken: null, deliveryStartedAt: null }
+          : {}),
+        sentAt,
+        updatedAt: new Date(),
+        providerMessageId,
+        errorMessage: null,
+      })
+      .where(
+        and(
+          eq(workflowRunSteps.id, runStepId),
+          isNull(workflowRunSteps.sentAt),
+          workflowToken
+            ? eq(workflowRunSteps.deliveryToken, workflowToken)
+            : undefined,
+        ),
+      )
+      .returning({ id: workflowRunSteps.id });
+    if (!step) return;
+    await tx
+      .insert(sentEmails)
+      .values({ runStepId, ...content })
+      .onConflictDoNothing();
+  });
 
 export const markRunStepBounced = async (
   db: dbClient,
@@ -225,55 +340,57 @@ const scopeFilters = (scope: RunScope | undefined) =>
       ]
     : [];
 
-export const listPendingRunStepsForSubscriber = async (
+export const cancelPendingForSubscriber = (
   db: dbClient,
   subscriberId: number,
-  scope?: RunScope,
-) => {
-  return await db
-    .select({
-      id: workflowRunSteps.id,
-      bullJobId: workflowRunSteps.bullJobId,
-    })
-    .from(workflowRunSteps)
-    .innerJoin(workflowRuns, eq(workflowRunSteps.runId, workflowRuns.id))
-    .where(
-      and(
-        eq(workflowRuns.subscriberId, subscriberId),
-        ...scopeFilters(scope),
-        eq(workflowRuns.status, "active"),
-        eq(workflowRunSteps.status, "pending"),
-      ),
-    );
-};
-
-export const cancelPendingForSubscriber = async (
-  db: dbClient,
-  subscriberId: number,
-  runStepIds: number[],
   reason: string,
   scope?: RunScope,
-) => {
-  if (runStepIds.length > 0) {
-    await db
+) =>
+  db.transaction(async (tx) => {
+    const activeRuns = tx
+      .select({ id: workflowRuns.id })
+      .from(workflowRuns)
+      .where(
+        and(
+          eq(workflowRuns.subscriberId, subscriberId),
+          ...scopeFilters(scope),
+          eq(workflowRuns.status, "active"),
+        ),
+      );
+    // A claimed job may be the only remaining copy of a provider receipt.
+    // Preserve the token and the job so a late acceptance still records the send.
+    const steps = await tx
       .update(workflowRunSteps)
       .set({ status: "cancelled", errorMessage: reason, updatedAt: new Date() })
-      .where(inArray(workflowRunSteps.id, runStepIds));
-  }
-
-  const cancelled = await db
-    .update(workflowRuns)
-    .set({ status: "cancelled", completedAt: new Date() })
-    .where(
-      and(
-        eq(workflowRuns.subscriberId, subscriberId),
-        ...scopeFilters(scope),
-        eq(workflowRuns.status, "active"),
+      .where(
+        and(
+          inArray(workflowRunSteps.runId, activeRuns),
+          eq(workflowRunSteps.status, "pending"),
+        ),
+      )
+      .returning({
+        runId: workflowRunSteps.runId,
+        bullJobId: workflowRunSteps.bullJobId,
+        deliveryToken: workflowRunSteps.deliveryToken,
+      });
+    if (!steps.length) return { count: 0, jobIds: [] };
+    const cancelled = await tx
+      .update(workflowRuns)
+      .set({ status: "cancelled", completedAt: new Date() })
+      .where(
+        and(
+          inArray(workflowRuns.id, [...new Set(steps.map((s) => s.runId))]),
+          eq(workflowRuns.status, "active"),
+        ),
+      )
+      .returning({ id: workflowRuns.id });
+    return {
+      count: cancelled.length,
+      jobIds: steps.flatMap((s) =>
+        s.bullJobId && !s.deliveryToken ? [s.bullJobId] : [],
       ),
-    )
-    .returning({ id: workflowRuns.id });
-  return cancelled.length;
-};
+    };
+  });
 
 export const getRunByIdempotencyKey = async (
   db: dbClient,
@@ -406,7 +523,7 @@ export const listRunsForEnvironment = async (
       steps: true,
       subscriber: true,
       workflow: true,
-      broadcast: { columns: { publicId: true } },
+      broadcast: { columns: { publicId: true, deletedAt: true } },
     },
   });
 };

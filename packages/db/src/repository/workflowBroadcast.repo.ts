@@ -12,10 +12,14 @@ import {
 } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import type { WorkflowBroadcastStatus } from "@subscriber.dev/db/schema";
+import type {
+  SentEmailContent,
+  WorkflowBroadcastStatus,
+} from "@subscriber.dev/db/schema";
 import {
   broadcastDispatches,
   broadcastSetupFailures,
+  sentEmails,
   workflowBroadcasts,
   workflowRuns,
   workflowRunSteps,
@@ -442,7 +446,12 @@ export const finishDelivery = (
 export const saveAcceptedDelivery = (
   db: dbClient,
   runStepId: number,
-  receipt: { token: string; providerMessageId?: string; sentAt: string },
+  receipt: {
+    token: string;
+    providerMessageId?: string;
+    sentAt: string;
+    content?: SentEmailContent;
+  },
 ) =>
   db.transaction(async (tx) => {
     const [step] = await tx
@@ -463,6 +472,11 @@ export const saveAcceptedDelivery = (
         ),
       )
       .returning({ runId: workflowRunSteps.runId });
+    if (step && receipt.content)
+      await tx
+        .insert(sentEmails)
+        .values({ runStepId, ...receipt.content })
+        .onConflictDoNothing();
     if (step) await completeRunIfNoPendingSteps(tx, step.runId);
   });
 
