@@ -27,37 +27,42 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Only set up the pnpm cache when an install will populate the store.
+      - name: Check the version is new
+        id: version
+        working-directory: ${{ matrix.package.dir }}
+        run: |
+          package=$(jq -er '.name | @uri' package.json)
+          version=$(jq -er '.version' package.json)
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$package/$version")
+          case "$status" in
+            200) echo "$version is already on npm, nothing to publish" ;;
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::npm registry returned HTTP $status" >&2; exit 1 ;;
+          esac
+
       - name: Setup pnpm
+        if: steps.version.outputs.publish == 'true'
         uses: pnpm/action-setup@v4
 
       - name: Setup Node
+        if: steps.version.outputs.publish == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
-      - name: Check the version is new
-        id: version
-        working-directory: ${{ matrix.package.dir }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if npm view "${{ matrix.package.name }}@$version" version >/dev/null 2>&1; then
-            echo "$version is already on npm, nothing to publish"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Install dependencies
-        if: steps.version.outputs.publish
+        if: steps.version.outputs.publish == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Test and build
-        if: steps.version.outputs.publish
+        if: steps.version.outputs.publish == 'true'
         run: pnpm turbo run test build --filter=${{ matrix.package.name }}
 
       - name: Publish
-        if: steps.version.outputs.publish
+        if: steps.version.outputs.publish == 'true'
         working-directory: ${{ matrix.package.dir }}
         run: |
           pnpm pack
