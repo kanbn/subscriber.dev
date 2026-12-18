@@ -2048,6 +2048,33 @@ export interface AnalyticsResponseDto {
   bounces: AnalyticsResponseDtoBounces;
 }
 
+export type DashboardAnalyticsDtoSubscribers = {
+  total: number;
+  newInPeriod: number;
+};
+
+export type DashboardAnalyticsDtoActivityItem = {
+  day: string;
+  /** Subscriber count at the end of this UTC day, or now for today. */
+  subscriberTotal: number;
+  /**
+     * Unique subscribers per UTC day who opted out via email links or one-click. Null before tracking began and for other channels.
+     * @nullable
+     */
+  unsubscribed: number | null;
+  sent: number;
+  failed: number;
+  bounced: number;
+  skipped: number;
+};
+
+export interface DashboardAnalyticsDto {
+  subscribers: DashboardAnalyticsDtoSubscribers;
+  previousSent: number;
+  unsubscribeTrackingStartedAt: string | null;
+  activity: DashboardAnalyticsDtoActivityItem[];
+}
+
 export type ListInboundEventsResponseDtoEventsItemStatus = typeof ListInboundEventsResponseDtoEventsItemStatus[keyof typeof ListInboundEventsResponseDtoEventsItemStatus];
 
 
@@ -2443,6 +2470,26 @@ export type GetAnalyticsParams = {
  */
 days?: number;
 };
+
+export type GetDashboardAnalyticsParams = {
+/**
+ * @minimum 1
+ * @maximum 365
+ */
+days?: number;
+/**
+ * Send channel. Defaults to email.
+ */
+channel?: GetDashboardAnalyticsChannel;
+};
+
+export type GetDashboardAnalyticsChannel = typeof GetDashboardAnalyticsChannel[keyof typeof GetDashboardAnalyticsChannel];
+
+
+export const GetDashboardAnalyticsChannel = {
+  email: 'email',
+  webhook: 'webhook',
+} as const;
 
 export type ListInboundEventsParams = {
 /**
@@ -5445,6 +5492,50 @@ export const getGetAnalyticsUrl = (params?: GetAnalyticsParams,) => {
 export const getAnalytics = async (params?: GetAnalyticsParams, options?: Parameters<typeof cliFetch>[1]): Promise<getAnalyticsResponse> => {
 
   return cliFetch<getAnalyticsResponse>(getGetAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getDashboardAnalyticsResponse200 = {
+  data: DashboardAnalyticsDto
+  status: 200
+}
+
+export type getDashboardAnalyticsResponseSuccess = (getDashboardAnalyticsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getDashboardAnalyticsResponse = (getDashboardAnalyticsResponseSuccess)
+
+export const getGetDashboardAnalyticsUrl = (params?: GetDashboardAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/analytics/dashboard?${stringifiedParams}` : `/analytics/dashboard`
+}
+
+/**
+ * UTC calendar days including today. Sent excludes bounced emails. Previous sends cover the same elapsed time starting the requested number of days earlier.
+ * @summary Get daily channel activity and subscriber counts
+ */
+export const getDashboardAnalytics = async (params?: GetDashboardAnalyticsParams, options?: Parameters<typeof cliFetch>[1]): Promise<getDashboardAnalyticsResponse> => {
+
+  return cliFetch<getDashboardAnalyticsResponse>(getGetDashboardAnalyticsUrl(params),
   {
     ...options,
     method: 'GET'

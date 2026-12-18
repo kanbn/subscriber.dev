@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   Dialog,
   DialogBackdrop,
@@ -64,8 +65,11 @@ export function RunTime({ at }: { at: string }) {
 export function StepTimeline({
   steps,
   onOpen,
-}: {
-  onOpen: (id: string) => void;
+  runHref,
+}: (
+  | { runHref: string; onOpen?: never }
+  | { onOpen: (id: string) => void; runHref?: never }
+) & {
   steps: ListRunsResponseDtoRunsItemStepsItem[];
 }) {
   if (!steps.length)
@@ -97,7 +101,19 @@ export function StepTimeline({
             <div className="min-w-0 flex-1">
               <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
-                  {emailId ? (
+                  {runHref !== undefined ? (
+                    <Link
+                      href={
+                        emailId
+                          ? runHref + "/emails/" + encodeURIComponent(emailId)
+                          : runHref
+                      }
+                      prefetch={false}
+                      className="capitalize underline decoration-border underline-offset-2 after:absolute after:inset-0 after:rounded hover:decoration-current hover:after:bg-foreground/5 focus-visible:after:outline-2"
+                    >
+                      {step.type}
+                    </Link>
+                  ) : emailId ? (
                     <button
                       type="button"
                       onClick={() => onOpen(emailId)}

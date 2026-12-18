@@ -2855,6 +2855,64 @@
         ]
       }
     },
+    "/analytics/dashboard": {
+      "get": {
+        "description": "UTC calendar days including today. Sent excludes bounced emails. Previous sends cover the same elapsed time starting the requested number of days earlier.",
+        "operationId": "getDashboardAnalytics",
+        "parameters": [
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30,
+              "type": "number"
+            }
+          },
+          {
+            "name": "channel",
+            "required": false,
+            "in": "query",
+            "description": "Send channel. Defaults to email.",
+            "schema": {
+              "enum": [
+                "email",
+                "webhook"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardAnalyticsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "analytics:read"
+            ]
+          }
+        ],
+        "summary": "Get daily channel activity and subscriber counts",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
     "/inbound-events": {
       "get": {
         "description": "Webhook events received from inbound sources (e.g. Stripe) for this environment, most recent first, with the events they matched and what happened (workflow triggered, no workflow triggered by it, person not found, etc.).",
@@ -7616,6 +7674,90 @@
           "subscribers",
           "sends",
           "bounces"
+        ]
+      },
+      "DashboardAnalyticsDto": {
+        "type": "object",
+        "properties": {
+          "subscribers": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "newInPeriod": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "newInPeriod"
+            ]
+          },
+          "previousSent": {
+            "type": "number"
+          },
+          "unsubscribeTrackingStartedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "subscriberTotal": {
+                  "type": "number",
+                  "description": "Subscriber count at the end of this UTC day, or now for today."
+                },
+                "unsubscribed": {
+                  "description": "Unique subscribers per UTC day who opted out via email links or one-click. Null before tracking began and for other channels.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sent": {
+                  "type": "number"
+                },
+                "failed": {
+                  "type": "number"
+                },
+                "bounced": {
+                  "type": "number"
+                },
+                "skipped": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "day",
+                "subscriberTotal",
+                "unsubscribed",
+                "sent",
+                "failed",
+                "bounced",
+                "skipped"
+              ]
+            }
+          }
+        },
+        "required": [
+          "subscribers",
+          "previousSent",
+          "unsubscribeTrackingStartedAt",
+          "activity"
         ]
       },
       "ListInboundEventsResponseDto": {

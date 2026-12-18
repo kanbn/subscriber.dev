@@ -630,6 +630,7 @@ describe("unsubscribeByToken", () => {
     expect(repo.createSubscriberPreferences).toHaveBeenCalledWith(mockDb, {
       subscriberId: 1,
       email: false,
+      fromUnsubscribeLink: true,
     });
   });
 

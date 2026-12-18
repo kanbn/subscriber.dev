@@ -783,6 +783,7 @@ export class SubscriberService {
     const preferences = await subscriberRepo.createSubscriberPreferences(db, {
       subscriberId: subscriber.id,
       email: false,
+      fromUnsubscribeLink: true,
     });
 
     if (!preferences) {

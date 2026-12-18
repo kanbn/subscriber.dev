@@ -24,6 +24,9 @@ import { EnvironmentAccessGuard } from "../../common/guards/environment-access.g
 import { AnalyticsService } from "./analytics.service.js";
 import {
   AnalyticsResponseDto,
+  DashboardAnalyticsDto,
+  dashboardChannel,
+  DashboardQueryDto,
   GetAnalyticsQueryDto,
 } from "./dto/analytics.dto.js";
 
@@ -53,5 +56,33 @@ export class AnalyticsController {
     const db = createDrizzleClient();
 
     return this.analyticsService.getAnalytics(db, environment.id, query.days);
+  }
+
+  @Get("dashboard")
+  @RequiresScope("analytics:read")
+  @ApiOperation({
+    operationId: "getDashboardAnalytics",
+    summary: "Get daily channel activity and subscriber counts",
+    description:
+      "UTC calendar days including today. Sent excludes bounced emails. Previous sends cover the same elapsed time starting the requested number of days earlier.",
+  })
+  @ApiQuery({ name: "days", required: false, type: Number })
+  @ApiQuery({
+    name: "channel",
+    required: false,
+    enum: dashboardChannel.options,
+    description: "Send channel. Defaults to email.",
+  })
+  @ApiResponse({ status: 200, type: DashboardAnalyticsDto })
+  async getDashboardAnalytics(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Query() query: DashboardQueryDto,
+  ): Promise<DashboardAnalyticsDto> {
+    return this.analyticsService.getDashboardAnalytics(
+      createDrizzleClient(),
+      environment.id,
+      query.days,
+      query.channel,
+    );
   }
 }

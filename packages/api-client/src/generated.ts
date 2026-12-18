@@ -2067,6 +2067,33 @@ export interface AnalyticsResponseDto {
   bounces: AnalyticsResponseDtoBounces;
 }
 
+export type DashboardAnalyticsDtoSubscribers = {
+  total: number;
+  newInPeriod: number;
+};
+
+export type DashboardAnalyticsDtoActivityItem = {
+  day: string;
+  /** Subscriber count at the end of this UTC day, or now for today. */
+  subscriberTotal: number;
+  /**
+     * Unique subscribers per UTC day who opted out via email links or one-click. Null before tracking began and for other channels.
+     * @nullable
+     */
+  unsubscribed: number | null;
+  sent: number;
+  failed: number;
+  bounced: number;
+  skipped: number;
+};
+
+export interface DashboardAnalyticsDto {
+  subscribers: DashboardAnalyticsDtoSubscribers;
+  previousSent: number;
+  unsubscribeTrackingStartedAt: string | null;
+  activity: DashboardAnalyticsDtoActivityItem[];
+}
+
 export type ListInboundEventsResponseDtoEventsItemStatus = typeof ListInboundEventsResponseDtoEventsItemStatus[keyof typeof ListInboundEventsResponseDtoEventsItemStatus];
 
 
@@ -2462,6 +2489,26 @@ export type GetAnalyticsParams = {
  */
 days?: number;
 };
+
+export type GetDashboardAnalyticsParams = {
+/**
+ * @minimum 1
+ * @maximum 365
+ */
+days?: number;
+/**
+ * Send channel. Defaults to email.
+ */
+channel?: GetDashboardAnalyticsChannel;
+};
+
+export type GetDashboardAnalyticsChannel = typeof GetDashboardAnalyticsChannel[keyof typeof GetDashboardAnalyticsChannel];
+
+
+export const GetDashboardAnalyticsChannel = {
+  email: 'email',
+  webhook: 'webhook',
+} as const;
 
 export type ListInboundEventsParams = {
 /**
@@ -9132,6 +9179,128 @@ export function useGetAnalytics<TData = Awaited<ReturnType<typeof getAnalytics>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getDashboardAnalyticsResponse200 = {
+  data: DashboardAnalyticsDto
+  status: 200
+}
+
+export type getDashboardAnalyticsResponseSuccess = (getDashboardAnalyticsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getDashboardAnalyticsResponse = (getDashboardAnalyticsResponseSuccess)
+
+export const getGetDashboardAnalyticsUrl = (params?: GetDashboardAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/analytics/dashboard?${stringifiedParams}` : `/analytics/dashboard`
+}
+
+/**
+ * UTC calendar days including today. Sent excludes bounced emails. Previous sends cover the same elapsed time starting the requested number of days earlier.
+ * @summary Get daily channel activity and subscriber counts
+ */
+export const getDashboardAnalytics = async (params?: GetDashboardAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<getDashboardAnalyticsResponse> => {
+
+  return customFetch<getDashboardAnalyticsResponse>(getGetDashboardAnalyticsUrl(params),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDashboardAnalyticsQueryKey = (params?: GetDashboardAnalyticsParams,) => {
+    return [
+    `/analytics/dashboard`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDashboardAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getDashboardAnalytics>>, TError = unknown>(params?: GetDashboardAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDashboardAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDashboardAnalytics>>> = ({ signal }) => getDashboardAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDashboardAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboardAnalytics>>>
+export type GetDashboardAnalyticsQueryError = unknown
+
+
+export function useGetDashboardAnalytics<TData = Awaited<ReturnType<typeof getDashboardAnalytics>>, TError = unknown>(
+ params: undefined |  GetDashboardAnalyticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboardAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboardAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDashboardAnalytics<TData = Awaited<ReturnType<typeof getDashboardAnalytics>>, TError = unknown>(
+ params?: GetDashboardAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDashboardAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getDashboardAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDashboardAnalytics<TData = Awaited<ReturnType<typeof getDashboardAnalytics>>, TError = unknown>(
+ params?: GetDashboardAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get daily channel activity and subscriber counts
+ */
+
+export function useGetDashboardAnalytics<TData = Awaited<ReturnType<typeof getDashboardAnalytics>>, TError = unknown>(
+ params?: GetDashboardAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDashboardAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDashboardAnalyticsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
