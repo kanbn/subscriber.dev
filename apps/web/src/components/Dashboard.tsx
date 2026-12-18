@@ -330,6 +330,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
           <div className="flex flex-col">
             {(workspaceId || result.isPending) && (
               <PlanUsageCard
+                key={workspaceId}
                 workspaceId={workspaceId}
                 user={user}
                 collapsed={collapsed}

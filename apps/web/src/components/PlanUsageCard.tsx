@@ -1,6 +1,25 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { TbArrowUpRight, TbLoader2 } from "react-icons/tb";
 
-import { useGetBilling } from "@subscriber.dev/api-client/hooks";
+import {
+  createHostedBillingLink,
+  useGetBilling,
+} from "@subscriber.dev/api-client/hooks";
+import { paidPlanForSubscribers } from "@subscriber.dev/shared/plans";
+
+const actionClass =
+  "cursor-pointer after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground/50 disabled:cursor-wait";
+
+const footerClass = `${actionClass} flex w-full items-center justify-between border-t pt-2 font-medium`;
+
+function isDisabled(error: unknown) {
+  return (
+    !!error &&
+    typeof error === "object" &&
+    "statusCode" in error &&
+    error.statusCode === 404
+  );
+}
 
 export function PlanUsageCard({
   collapsed,
@@ -13,13 +32,20 @@ export function PlanUsageCard({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const query = useGetBilling(workspaceId, {
     query: {
       queryKey: ["dashboard", user, workspaceId, "billing"],
       enabled: Boolean(workspaceId && user),
       staleTime: 60_000,
+      retry: (count, error) => !isDisabled(error) && count < 2,
       refetchInterval: (query) =>
-        query.state.status === "error" ? 30_000 : false,
+        query.state.status === "error" && !isDisabled(query.state.error)
+          ? 30_000
+          : false,
     },
   });
   const billing = query.data?.status === 200 ? query.data.data : undefined;
@@ -32,6 +58,40 @@ export function PlanUsageCard({
       : null;
   const limit = billing?.usage.subscriberLimit ?? 0;
   const used = billing?.usage.subscribers ?? 0;
+  const upgrade =
+    billing?.plan === "free" ? paidPlanForSubscribers(used) : null;
+  const custom = billing?.plan === "free" && !upgrade;
+
+  async function openBilling() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setFailed(false);
+    setOpening(true);
+    try {
+      const result = await createHostedBillingLink(workspaceId, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const url = new URL(result.data.url);
+      if (
+        !["https://checkout.stripe.com", "https://billing.stripe.com"].includes(
+          url.origin,
+        )
+      ) {
+        setFailed(true);
+        return;
+      }
+      window.location.assign(url.href);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      pending.current = null;
+      setOpening(false);
+    }
+  }
+
+  if (isDisabled(query.error)) return null;
   const percent = limit > 0 ? Math.min(100, (100 * used) / limit) : 0;
   const allowance =
     limit >= 1000 && limit % 1000 === 0
@@ -108,9 +168,9 @@ export function PlanUsageCard({
         }
       >
         <section
-          aria-busy={loading}
+          aria-busy={loading || opening}
           aria-label="Plan and usage"
-          className={`mx-1 mb-2 min-h-[6.125rem] space-y-2 rounded-md border bg-background px-3 py-2.5 text-xs leading-4 ${collapsed ? "md:m-0 md:shadow-lg" : ""}`}
+          className={`relative mx-1 mb-2 min-h-[6.125rem] space-y-2 rounded-md border bg-background px-3 py-2.5 text-xs leading-4 transition-colors ${billing?.enabled ? "hover:border-foreground/25 hover:bg-foreground/[0.025]" : ""} ${collapsed ? "md:m-0 md:shadow-lg" : ""}`}
         >
           {loading ? (
             <div
@@ -124,9 +184,30 @@ export function PlanUsageCard({
             </div>
           ) : billing ? (
             <>
-              <p className="font-semibold">
-                <span className="capitalize">{billing.plan}</span> plan
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="font-semibold">
+                  <span className="capitalize">{billing.plan}</span> plan
+                </p>
+                {billing.enabled && billing.plan !== "free" && (
+                  <button
+                    type="button"
+                    aria-label={opening ? "Opening Stripe…" : "Manage billing"}
+                    disabled={opening}
+                    className={`${actionClass} text-muted-foreground`}
+                    onClick={() => void openBilling()}
+                  >
+                    {opening ? (
+                      <TbLoader2
+                        aria-hidden
+                        size={14}
+                        className="motion-safe:animate-spin"
+                      />
+                    ) : (
+                      <TbArrowUpRight aria-hidden size={14} />
+                    )}
+                  </button>
+                )}
+              </div>
               <p>
                 {billing.usage.subscribers.toLocaleString()} /{" "}
                 {billing.usage.subscriberLimit.toLocaleString()} subscribers
@@ -139,7 +220,7 @@ export function PlanUsageCard({
               />
               {periodEnd && (
                 <p className="text-muted-foreground">
-                  Period ends{" "}
+                  {billing.cancelAtPeriodEnd ? "Cancels" : "Period ends"}{" "}
                   <time dateTime={periodEnd.toISOString()}>
                     {periodEnd.toLocaleDateString(undefined, {
                       month: "short",
@@ -147,6 +228,31 @@ export function PlanUsageCard({
                       timeZone: "UTC",
                     })}
                   </time>
+                </p>
+              )}
+              {billing.enabled &&
+                (custom ? (
+                  <a href="mailto:sales@subscriber.dev" className={footerClass}>
+                    Contact sales <TbArrowUpRight aria-hidden size={14} />
+                  </a>
+                ) : (
+                  upgrade && (
+                    <button
+                      type="button"
+                      disabled={opening}
+                      className={footerClass}
+                      onClick={() => void openBilling()}
+                    >
+                      {opening
+                        ? "Opening Stripe…"
+                        : `Upgrade · $${upgrade.monthly}/mo`}
+                      <TbArrowUpRight aria-hidden size={14} />
+                    </button>
+                  )
+                ))}
+              {failed && (
+                <p role="alert" className="text-red-600 dark:text-red-400">
+                  Couldn’t open Stripe. Try again.
                 </p>
               )}
             </>

@@ -17,6 +17,7 @@ import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
 import {
   FREE_SENDS_PER_MONTH,
+  paidPlanForSubscribers,
   parseLookupKey,
   planByKey,
   planForSubscribers,
@@ -29,7 +30,6 @@ import { createStripeClient } from "@subscriber.dev/stripe";
 import { track } from "../../posthog.js";
 
 const FREE_PLAN = PLANS[0];
-const CHEAPEST_PAID = PLANS[1];
 const ACTIVE_STATUSES = ["active", "trialing", "past_due"];
 
 const startOfMonthUtc = (now = new Date()) =>
@@ -58,11 +58,7 @@ export function moveUpTarget(
   return nextPlan(plan);
 }
 
-export function renewalPlan(subscribers: number): Plan | null {
-  const fits = planForSubscribers(subscribers);
-  if (!fits) return null;
-  return fits.monthly === 0 ? CHEAPEST_PAID : fits;
-}
+export const renewalPlan = paidPlanForSubscribers;
 
 const isEnded = (status: string) =>
   status === "canceled" || status === "incomplete_expired";
@@ -209,13 +205,47 @@ export class BillingService {
     };
   }
 
+  // Opening the dashboard card must never apply a prorated plan change.
+  async createHostedBillingLink(
+    db: dbClient,
+    workspace: { id: number; publicId: string; name: string },
+    user: { email: string },
+  ) {
+    const stripe = this.stripe();
+    const existing = await billingRepo.getBillingForWorkspace(db, workspace.id);
+    const returnUrl = `${this.appUrl()}/overview?workspacePublicId=${encodeURIComponent(workspace.publicId)}`;
+    if (existing?.stripeSubscriptionId && !isEnded(existing.status ?? "")) {
+      return {
+        url: await this.portalUrl(stripe, existing.stripeCustomerId, returnUrl),
+        kind: "portal" as const,
+      };
+    }
+
+    const plan = paidPlanForSubscribers(
+      await this.billedCount(db, workspace.id, null),
+    );
+    if (!plan)
+      throw new BadRequestException(
+        "Contact sales@subscriber.dev for a custom plan.",
+      );
+    return this.startCheckout(
+      db,
+      stripe,
+      workspace,
+      user,
+      plan,
+      "month",
+      returnUrl,
+    );
+  }
+
   async createCheckoutLink(
     db: dbClient,
     workspace: { id: number; publicId: string; name: string },
     user: { email: string },
     planKey: string,
     interval: BillingInterval,
-  ): Promise<{ url: string; kind: "checkout" | "changed" }> {
+  ): Promise<{ url: string; kind: "checkout" | "changed" | "portal" }> {
     const stripe = this.stripe();
     const plan = planByKey(planKey);
     if (!plan || plan.monthly === 0)
@@ -239,55 +269,99 @@ export class BillingService {
       };
     }
 
-    const customerId =
-      existing?.stripeCustomerId ??
-      (
-        await stripe.customers.create({
-          email: user.email,
-          name: workspace.name,
-          metadata: { workspaceId: workspace.publicId },
-        })
-      ).id;
-    if (!existing)
-      await billingRepo.upsertBilling(db, workspace.id, {
-        stripeCustomerId: customerId,
-      });
+    return this.startCheckout(db, stripe, workspace, user, plan, interval);
+  }
 
-    const lookupKey = priceLookupKey(plan.key, interval);
-    const { data: prices } = await stripe.prices.list({
-      lookup_keys: [lookupKey],
-      active: true,
-    });
-    const price = prices[0];
-    if (!price)
-      throw new ServiceUnavailableException(
-        `No Stripe price with lookup key ${lookupKey}.`,
+  private async startCheckout(
+    db: dbClient,
+    stripe: Stripe,
+    workspace: { id: number; publicId: string; name: string },
+    user: { email: string },
+    plan: Plan,
+    interval: BillingInterval,
+    returnUrl?: string,
+  ) {
+    const link = await billingRepo.tryCheckout(db, workspace.id, async (tx) => {
+      const existing = await billingRepo.getBillingForWorkspace(
+        tx,
+        workspace.id,
       );
+      const customerId =
+        existing?.stripeCustomerId ??
+        (
+          await stripe.customers.create(
+            {
+              email: user.email,
+              name: workspace.name,
+              metadata: { workspaceId: workspace.publicId },
+            },
+            { idempotencyKey: `workspace-customer-${workspace.publicId}` },
+          )
+        ).id;
+      if (!existing)
+        await billingRepo.upsertBilling(tx, workspace.id, {
+          stripeCustomerId: customerId,
+        });
 
-    const { data: open } = await stripe.checkout.sessions.list({
-      customer: customerId,
-      status: "open",
-    });
-    await Promise.all(open.map((s) => stripe.checkout.sessions.expire(s.id)));
+      const lookupKey = priceLookupKey(plan.key, interval);
+      const { data: prices } = await stripe.prices.list({
+        lookup_keys: [lookupKey],
+        active: true,
+      });
+      const price = prices[0];
+      if (!price)
+        throw new ServiceUnavailableException(
+          `No Stripe price with lookup key ${lookupKey}.`,
+        );
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      line_items: [{ price: price.id, quantity: 1 }],
-      subscription_data: {
-        metadata: { workspaceId: workspace.publicId },
-        billing_mode: { type: "flexible" },
-      },
-      allow_promotion_codes: true,
-      billing_address_collection: "required",
-      tax_id_collection: { enabled: true },
-      customer_update: { address: "auto", name: "auto" },
-      success_url: `${this.appUrl()}/billing?status=success`,
-      cancel_url: `${this.appUrl()}/billing?status=cancelled`,
+      if (existing) {
+        // Close prior checkout links before checking Stripe. A checkout may
+        // have completed before its webhook updated the workspace.
+        for await (const session of stripe.checkout.sessions.list({
+          customer: customerId,
+          status: "open",
+        })) {
+          if (session.mode === "subscription")
+            await stripe.checkout.sessions.expire(session.id);
+        }
+        for await (const sub of stripe.subscriptions.list({
+          customer: customerId,
+          status: "all",
+        })) {
+          if (!isEnded(sub.status)) {
+            if (!returnUrl)
+              throw new ConflictException(
+                "Subscription already exists. Refresh billing before retrying.",
+              );
+            return {
+              url: await this.portalUrl(stripe, customerId, returnUrl),
+              kind: "portal" as const,
+            };
+          }
+        }
+      }
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: customerId,
+        line_items: [{ price: price.id, quantity: 1 }],
+        subscription_data: {
+          metadata: { workspaceId: workspace.publicId },
+          billing_mode: { type: "flexible" },
+        },
+        allow_promotion_codes: true,
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+        success_url: returnUrl ?? `${this.appUrl()}/billing?status=success`,
+        cancel_url: returnUrl ?? `${this.appUrl()}/billing?status=cancelled`,
+      });
+      if (!session.url)
+        throw new ServiceUnavailableException("Stripe didn't return a URL.");
+      return { url: session.url, kind: "checkout" as const };
     });
-    if (!session.url)
-      throw new ServiceUnavailableException("Stripe didn't return a URL.");
-    return { url: session.url, kind: "checkout" };
+    if (!link) throw new ConflictException("Checkout is already in progress.");
+    return link;
   }
 
   async createPortalLink(db: dbClient, workspaceId: number) {
@@ -613,10 +687,14 @@ export class BillingService {
       );
   }
 
-  private async portalUrl(stripe: Stripe, customerId: string) {
+  private async portalUrl(
+    stripe: Stripe,
+    customerId: string,
+    returnUrl = `${this.appUrl()}/billing?status=portal`,
+  ) {
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
-      return_url: `${this.appUrl()}/billing?status=portal`,
+      return_url: returnUrl,
     });
     return session.url;
   }

@@ -34,3 +34,6 @@ export function parseLookupKey(
 
 export const planForSubscribers = (count: number): Plan | null =>
   PLANS.find((plan) => count <= plan.subscribers) ?? null;
+
+export const paidPlanForSubscribers = (count: number): Plan | null =>
+  PAID_PLANS.find((plan) => count <= plan.subscribers) ?? null;
