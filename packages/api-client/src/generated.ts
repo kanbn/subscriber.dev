@@ -8544,10 +8544,15 @@ export type setPrimaryIntegrationResponse404 = {
   status: 404
 }
 
+export type setPrimaryIntegrationResponse409 = {
+  data: void
+  status: 409
+}
+
 export type setPrimaryIntegrationResponseSuccess = (setPrimaryIntegrationResponse200) & {
   headers: Headers;
 };
-export type setPrimaryIntegrationResponseError = (setPrimaryIntegrationResponse404) & {
+export type setPrimaryIntegrationResponseError = (setPrimaryIntegrationResponse404 | setPrimaryIntegrationResponse409) & {
   headers: Headers;
 };
 

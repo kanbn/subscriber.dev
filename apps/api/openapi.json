@@ -2628,6 +2628,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "x-integration-version",
+            "required": false,
+            "in": "header",
+            "description": "Pass the original updatedAt to promote only that version.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2643,6 +2652,9 @@
           },
           "404": {
             "description": "Environment or integration not found"
+          },
+          "409": {
+            "description": "The integration changed since it was opened."
           }
         },
         "security": [

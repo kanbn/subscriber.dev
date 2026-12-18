@@ -102,6 +102,15 @@ export class IntegrationsController {
   }
 
   @Patch(":type/primary")
+  @ApiHeader({
+    name: "x-integration-version",
+    required: false,
+    description: "Pass the original updatedAt to promote only that version.",
+  })
+  @ApiResponse({
+    status: 409,
+    description: "The integration changed since it was opened.",
+  })
   @RequiresScope("integrations:write")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -123,10 +132,16 @@ export class IntegrationsController {
   async setPrimary(
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("type") type: string,
+    @Headers("x-integration-version") version?: string,
   ): Promise<IntegrationResponseDto> {
     const db = createDrizzleClient();
 
-    return this.integrationsService.setPrimary(db, environment.id, type);
+    return this.integrationsService.setPrimary(
+      db,
+      environment.id,
+      type,
+      version,
+    );
   }
 
   @Get()

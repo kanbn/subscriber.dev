@@ -97,13 +97,18 @@ describe("setPrimary", () => {
   it("delegates to the service with the resolved environment id", async () => {
     mockService.setPrimary.mockResolvedValue({ type: "ses", priority: 1 });
 
-    const result = await controller.setPrimary(mockEnvironment, "ses");
+    const result = await controller.setPrimary(
+      mockEnvironment,
+      "ses",
+      "version",
+    );
 
     expect(result).toEqual({ type: "ses", priority: 1 });
     expect(mockService.setPrimary).toHaveBeenCalledWith(
       expect.anything(),
       10,
       "ses",
+      "version",
     );
   });
 });

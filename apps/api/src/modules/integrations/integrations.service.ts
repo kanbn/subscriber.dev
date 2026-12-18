@@ -185,11 +185,28 @@ export class IntegrationsService {
     );
   }
 
-  async setPrimary(db: dbClient, environmentId: number, type: string) {
-    const row = await environmentIntegrationsRepo.setPrimary(
+  async setPrimary(
+    db: dbClient,
+    environmentId: number,
+    type: string,
+    version?: string,
+  ) {
+    const row = await environmentIntegrationsRepo.withIntegrationLock(
       db,
       environmentId,
       type,
+      async (tx) => {
+        if (version !== undefined)
+          checkVersion(
+            version,
+            await environmentIntegrationsRepo.getByEnvironmentAndType(
+              tx,
+              environmentId,
+              type,
+            ),
+          );
+        return environmentIntegrationsRepo.setPrimary(tx, environmentId, type);
+      },
     );
     if (!row) throw new NotFoundException("Integration not configured");
 

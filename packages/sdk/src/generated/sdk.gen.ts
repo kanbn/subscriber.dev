@@ -1210,9 +1210,10 @@ export class Integrations extends HeyApiClient {
      * Moves this integration to the front of the environment's failover order (tried first on send). The rest keep their relative order as fallbacks.
      */
     public setPrimary<ThrowOnError extends boolean = true>(parameters: {
+        'x-integration-version'?: string;
         type: string;
     }, options?: Options<never, ThrowOnError>): RequestResult<PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypePrimaryErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'type' }] }]);
+        const params = buildClientParams([parameters], [{ args: [{ in: 'headers', key: 'x-integration-version' }, { in: 'path', key: 'type' }] }]);
         return (options?.client ?? this.client).patch<PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypePrimaryErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/integrations/{type}/primary',

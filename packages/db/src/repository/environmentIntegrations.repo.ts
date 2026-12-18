@@ -3,7 +3,10 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { dbClient } from "@subscriber.dev/db/client";
 import { environmentIntegrations } from "@subscriber.dev/db/schema";
 
-type IntegrationDb = Pick<dbClient, "query" | "insert" | "delete">;
+type IntegrationDb = Pick<
+  dbClient,
+  "query" | "insert" | "delete" | "transaction"
+>;
 
 // Serialize configuration writes, including first connections where no row exists yet.
 export function withIntegrationLock<T>(
@@ -118,7 +121,7 @@ export const upsertIntegration = async (
 // Moves `type` to the front of the failover order, preserving the relative
 // order of the rest. Returns undefined if the type isn't configured.
 export const setPrimary = async (
-  db: dbClient,
+  db: IntegrationDb,
   environmentId: number,
   type: string,
 ) => {
@@ -129,11 +132,11 @@ export const setPrimary = async (
   const reordered = [target, ...rows.filter((row) => row.type !== type)];
 
   await db.transaction(async (tx) => {
-    for (let i = 0; i < reordered.length; i++) {
+    for (const [i, row] of reordered.entries()) {
       await tx
         .update(environmentIntegrations)
         .set({ priority: i + 1 })
-        .where(eq(environmentIntegrations.id, reordered[i]!.id));
+        .where(eq(environmentIntegrations.id, row.id));
     }
   });
 

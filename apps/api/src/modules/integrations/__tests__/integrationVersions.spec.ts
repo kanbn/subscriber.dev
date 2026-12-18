@@ -69,6 +69,12 @@ it("only commits one edit for a given integration version", async () => {
     const latest = await service.get(client, env.id, "smtp");
     expect(latest.updatedAt).not.toBe(initial.updatedAt);
     await expect(
+      service.setPrimary(client, env.id, "smtp", initial.updatedAt),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.setPrimary(client, env.id, "smtp", latest.updatedAt),
+    ).resolves.toMatchObject({ priority: 1 });
+    await expect(
       service.delete(client, env.id, "smtp", initial.updatedAt),
     ).rejects.toBeInstanceOf(ConflictException);
     await service.delete(client, env.id, "smtp", latest.updatedAt);
