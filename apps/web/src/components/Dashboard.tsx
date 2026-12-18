@@ -13,6 +13,7 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
 
+import type { SettingsTab } from "~/components/Settings";
 import shareAnimation from "~/assets/system-regular-1-share.json";
 import analyticsAnimation from "~/assets/system-regular-10-analytics.json";
 import settingsAnimation from "~/assets/system-regular-63-settings-cog.json";
@@ -56,9 +57,11 @@ export default function Dashboard() {
     <div style={{ fontFamily: monoStack }}>
       <PageHead
         title={
-          router.pathname.endsWith("/settings/integrations")
-            ? "Integrations · subscriber.dev"
-            : "Overview · subscriber.dev"
+          router.pathname.endsWith("/settings/api-keys")
+            ? "API keys · subscriber.dev"
+            : router.pathname.endsWith("/settings/integrations")
+              ? "Integrations · subscriber.dev"
+              : "Overview · subscriber.dev"
         }
       />
       <Workspace
@@ -70,7 +73,7 @@ export default function Dashboard() {
   );
 }
 
-const Integrations = dynamic(() => import("~/components/Integrations"));
+const Settings = dynamic(() => import("~/components/Settings"));
 
 const WorkflowEditor = dynamic(
   () => import("~/components/editor/WorkflowEditor"),
@@ -174,16 +177,23 @@ function Workspace({ user, email }: { user: string; email: string }) {
     typeof router.query.environmentPublicId === "string"
       ? router.query.environmentPublicId
       : envId;
+  const settingsTab: SettingsTab =
+    router.pathname.endsWith("/settings/api-keys") ||
+    (!scoped && router.query.tab === "api-keys")
+      ? "api-keys"
+      : "integrations";
   function destination(
     name: (typeof menu)[number]["name"],
     envId = environment?.publicId,
     wsId = workspaceId,
+    tab = settingsTab,
   ) {
     if (wsId && envId)
-      return `/workspaces/${encodeURIComponent(wsId)}/environments/${encodeURIComponent(envId)}/${name === "Settings" ? "settings/integrations" : name.toLowerCase()}`;
+      return `/workspaces/${encodeURIComponent(wsId)}/environments/${encodeURIComponent(envId)}/${name === "Settings" ? `settings/${tab}` : name.toLowerCase()}`;
     const query = new URLSearchParams();
     if (wsId) query.set("workspacePublicId", wsId);
     if (envId) query.set("environmentPublicId", envId);
+    if (name === "Settings" && tab !== "integrations") query.set("tab", tab);
     if (name !== "Overview") query.set("view", name.toLowerCase());
     return query.size ? `/overview?${query}` : "/overview";
   }
@@ -376,7 +386,11 @@ function Workspace({ user, email }: { user: string; email: string }) {
                   <WorkflowEditorSkeleton />
                 )
               ) : section === "Settings" ? (
-                <Integrations
+                <Settings
+                  tab={settingsTab}
+                  href={(tab) =>
+                    destination("Settings", envId, workspaceId, tab)
+                  }
                   key={viewKey}
                   environment={envId}
                   user={user}
@@ -423,7 +437,12 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 />
               ) : (
                 <Overview
-                  integrationsHref={destination("Settings")}
+                  integrationsHref={destination(
+                    "Settings",
+                    envId,
+                    workspaceId,
+                    "integrations",
+                  )}
                   activityHref={destination("Activity")}
                   subscribersHref={destination("Subscribers")}
                   workflowsHref={destination("Workflows")}

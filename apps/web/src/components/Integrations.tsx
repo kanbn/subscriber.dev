@@ -10,8 +10,6 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 
 import type { Provider } from "./integrationFields";
-import { DashboardHeader } from "./DashboardHeader";
-import { DashboardSelect } from "./DashboardSelect";
 import { names } from "./integrationFields";
 import { IntegrationPanel } from "./IntegrationPanel";
 
@@ -42,13 +40,11 @@ const emailProviders: Provider[] = [
 export default function Integrations({
   user,
   environment,
-  environments,
-  onEnvironmentChange,
+  environmentName,
 }: {
   user: string;
   environment: string;
-  environments: { publicId: string; name: string }[];
-  onEnvironmentChange: (id: string) => void;
+  environmentName?: string;
 }) {
   const [selected, setSelected] = useState<Provider>();
   const client = useQueryClient();
@@ -147,29 +143,8 @@ export default function Integrations({
     );
   }
 
-  const current = environments.find((e) => e.publicId === environment);
   return (
     <>
-      <DashboardHeader title="Settings" compact>
-        {environments.length > 1 ? (
-          <DashboardSelect
-            label="Environment"
-            compact
-            value={environment}
-            options={environments.map((e) => [e.publicId, e.name] as const)}
-            onChange={onEnvironmentChange}
-          />
-        ) : (
-          <span className="truncate text-xs text-muted-foreground">
-            {current?.name}
-          </span>
-        )}
-      </DashboardHeader>
-      <div className="mb-7 border-b text-xs">
-        <h2 className="-mb-px w-fit border-b border-foreground px-1 pb-3 font-medium">
-          Integrations
-        </h2>
-      </div>
       {query.isError ? (
         <p role="alert" className="text-xs">
           Couldn’t load integrations.{" "}
@@ -209,7 +184,7 @@ export default function Integrations({
         <IntegrationPanel
           type={selected}
           environment={environment}
-          environmentName={current?.name}
+          environmentName={environmentName}
           item={connected.get(selected)}
           primary={selected === primary}
           refresh={refresh}
