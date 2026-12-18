@@ -1,0 +1,1 @@
+ALTER TABLE "environments" ADD COLUMN "unsubscribeTrackingStartedAt" timestamp with time zone DEFAULT now() NOT NULL;

@@ -1305,6 +1305,30 @@ export type AnalyticsResponse = {
     };
 };
 
+export type DashboardAnalytics = {
+    subscribers: {
+        total: number;
+        newInPeriod: number;
+    };
+    previousSent: number;
+    unsubscribeTrackingStartedAt: string | null;
+    activity: Array<{
+        day: string;
+        /**
+         * Subscriber count at the end of this UTC day, or now for today.
+         */
+        subscriberTotal: number;
+        /**
+         * Unique subscribers per UTC day who opted out via email links or one-click. Null before tracking began and for other channels.
+         */
+        unsubscribed: number | null;
+        sent: number;
+        failed: number;
+        bounced: number;
+        skipped: number;
+    }>;
+};
+
 export type ListInboundEventsResponse = {
     events: Array<{
         source: string;
@@ -3361,6 +3385,38 @@ export type GetAnalyticsResponses = {
 };
 
 export type GetAnalyticsResponse = GetAnalyticsResponses[keyof GetAnalyticsResponses];
+
+export type GetAnalyticsDashboardData = {
+    body?: never;
+    path?: never;
+    query?: {
+        days?: number;
+        /**
+         * Send channel. Defaults to email.
+         */
+        channel?: 'email' | 'webhook';
+    };
+    url: '/analytics/dashboard';
+};
+
+export type GetAnalyticsDashboardErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetAnalyticsDashboardError = GetAnalyticsDashboardErrors[keyof GetAnalyticsDashboardErrors];
+
+export type GetAnalyticsDashboardResponses = {
+    200: DashboardAnalytics;
+};
+
+export type GetAnalyticsDashboardResponse = GetAnalyticsDashboardResponses[keyof GetAnalyticsDashboardResponses];
 
 export type GetInboundEventsData = {
     body?: never;

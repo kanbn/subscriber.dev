@@ -1,0 +1,1 @@
+ALTER TABLE "subscriber_preferences" ADD COLUMN "fromUnsubscribeLink" boolean DEFAULT false NOT NULL;

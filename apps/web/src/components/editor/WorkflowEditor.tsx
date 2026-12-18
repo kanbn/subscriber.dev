@@ -169,7 +169,7 @@ export default function WorkflowEditor({
   useEffect(() => {
     if (legacyNew)
       void router.replace(
-        router.asPath.split("?")[0]?.replace(/\/new$/, "") ?? "/dashboard",
+        router.asPath.split("?")[0]?.replace(/\/new$/, "") ?? "/overview",
       );
   }, [legacyNew, router]);
   const stepOrder =

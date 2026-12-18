@@ -8,7 +8,6 @@ import {
 } from "react-icons/tb";
 
 import {
-  useGetAnalytics,
   useGetWorkspaces,
   useListEnvironments,
 } from "@subscriber.dev/api-client/hooks";
@@ -30,6 +29,7 @@ import { DashboardHeader } from "~/components/DashboardHeader";
 import { DashboardLayout } from "~/components/DashboardLayout";
 import LottieIcon from "~/components/LottieIcon";
 import { monoStack } from "~/components/Marketing";
+import { Overview } from "~/components/Overview";
 import { PageHead } from "~/components/PageHead";
 import { PlanUsageCard } from "~/components/PlanUsageCard";
 import { SubscriberList } from "~/components/SubscriberList";
@@ -53,7 +53,7 @@ export default function Dashboard() {
   }, [isPending, session, router]);
   return (
     <div style={{ fontFamily: monoStack }}>
-      <PageHead title="Dashboard · subscriber.dev" />
+      <PageHead title="Overview · subscriber.dev" />
       <Workspace
         key={session?.user.id ?? "loading"}
         user={session?.user.id ?? ""}
@@ -72,7 +72,7 @@ const shareHover = { ...shareAnimation, ip: 70, op: 145 };
 const listHover = { ...listAnimation, ip: 70, op: 130 };
 
 const menu = [
-  { name: "Dashboard", icon: "analytics", animation: chartEntrance },
+  { name: "Overview", icon: "analytics", animation: chartEntrance },
   { name: "Workflows", icon: "share", animation: shareHover },
   { name: "Subscribers", icon: "groups", animation: groupsAnimation },
   {
@@ -91,7 +91,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const guardLink = (event: { preventDefault: () => void }) => {
     if (!canLeave()) event.preventDefault();
   };
-  const scoped = router.pathname !== "/dashboard";
+  const scoped = router.pathname !== "/overview";
   const editing =
     router.pathname.endsWith("/[workflowId]") ||
     router.pathname.endsWith("/[workflowId]/runs") ||
@@ -123,7 +123,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     menu.find(
       (item) =>
         item.name.toLowerCase() === (slug === "logs" ? "activity" : slug),
-    )?.name ?? "Dashboard";
+    )?.name ?? "Overview";
   const [animation, replay] = useState({ icon: "", index: 0 });
   const [collapsed, collapse] = useState(false);
   useIsomorphicLayoutEffect(() => {
@@ -174,8 +174,8 @@ function Workspace({ user, email }: { user: string; email: string }) {
     const query = new URLSearchParams();
     if (wsId) query.set("workspacePublicId", wsId);
     if (envId) query.set("environmentPublicId", envId);
-    if (name !== "Dashboard") query.set("view", name.toLowerCase());
-    return query.size ? `/dashboard?${query}` : "/dashboard";
+    if (name !== "Overview") query.set("view", name.toLowerCase());
+    return query.size ? `/overview?${query}` : "/overview";
   }
   // Resolve existing bookmarks to the canonical nested routes.
   const legacyRequests =
@@ -342,7 +342,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
       >
         {workspace || contextPending ? (
           <>
-            {((!environment && !contextPending) || section === "Dashboard") && (
+            {!environment && !contextPending && (
               <DashboardHeader title={section} />
             )}
             {environment || contextPending ? (
@@ -403,7 +403,15 @@ function Workspace({ user, email }: { user: string; email: string }) {
                   href={destination("Broadcasts")}
                 />
               ) : (
-                <Overview key={viewKey} environment={envId} user={user} />
+                <Overview
+                  activityHref={destination("Activity")}
+                  subscribersHref={destination("Subscribers")}
+                  workflowsHref={destination("Workflows")}
+                  broadcastsHref={destination("Broadcasts")}
+                  key={viewKey}
+                  environment={envId}
+                  user={user}
+                />
               )
             ) : (
               <p>
@@ -419,7 +427,9 @@ function Workspace({ user, email }: { user: string; email: string }) {
           </>
         ) : (
           <>
-            <h1 className="mb-6 font-bold tracking-tight">{section}</h1>
+            <h1 className="mb-6 text-base font-semibold tracking-tight">
+              {section}
+            </h1>
             {
               <p>
                 {result.isError
@@ -433,68 +443,5 @@ function Workspace({ user, email }: { user: string; email: string }) {
         )}
       </div>
     </DashboardLayout>
-  );
-}
-
-function Overview({
-  environment,
-  user,
-}: {
-  environment: string;
-  user: string;
-}) {
-  const request = { headers: { "x-environment-id": environment } };
-  const scope = ["dashboard", user, environment];
-  const analytics = useGetAnalytics(
-    { days: 30 },
-    {
-      request,
-      query: {
-        enabled: Boolean(environment),
-        queryKey: [...scope, "analytics", 30],
-      },
-    },
-  );
-  const counts =
-    analytics.data?.status === 200
-      ? analytics.data.data.subscribers
-      : undefined;
-  if (!counts && analytics.isError)
-    return <p>Couldn’t load subscriber counts.</p>;
-  return <SubscriberCountCards counts={counts} />;
-}
-
-function SubscriberCountCards({
-  counts,
-}: {
-  counts?: { total: number; newInPeriod: number; optedOut: number };
-}) {
-  return (
-    <section aria-label="Subscriber counts" aria-busy={!counts}>
-      <dl className="3xl:grid-cols-4 grid h-fit w-full grid-cols-1 gap-3 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
-        {Object.entries({
-          "Total subscribers": counts?.total,
-          "New in 30 days": counts?.newInPeriod,
-          "Opted out": counts?.optedOut,
-        }).map(([label, value]) => (
-          <div
-            key={label}
-            className="group relative flex h-[92px] w-full flex-col justify-between rounded-lg p-4 ring-1 ring-light-400 transition-colors ring-inset hover:bg-light-200 dark:ring-dark-300 dark:hover:bg-dark-100"
-          >
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">
-              {value === undefined ? (
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-5 w-14 rounded-xs bg-border align-middle motion-safe:animate-pulse"
-                />
-              ) : (
-                value.toLocaleString()
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

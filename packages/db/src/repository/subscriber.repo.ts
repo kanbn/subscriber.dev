@@ -164,6 +164,7 @@ export const createSubscriberPreferences = async (
   data: {
     subscriberId: number;
     email: boolean;
+    fromUnsubscribeLink?: boolean;
   },
 ) => {
   // Get the latest version for this subscriber
@@ -177,6 +178,7 @@ export const createSubscriberPreferences = async (
       subscriberId: data.subscriberId,
       email: data.email,
       version: nextVersion,
+      fromUnsubscribeLink: data.fromUnsubscribeLink ?? false,
     })
     .returning();
 

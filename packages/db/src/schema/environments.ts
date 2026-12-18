@@ -30,6 +30,11 @@ export const environments = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     slug: varchar("slug", { length: 255 }).notNull(),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
+    unsubscribeTrackingStartedAt: timestamp("unsubscribeTrackingStartedAt", {
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
     updatedAt: timestamp("updatedAt").notNull().defaultNow(),
     deletedAt: timestamp("deletedAt"),
     createdBy: bigint("createdBy", { mode: "number" }).references(

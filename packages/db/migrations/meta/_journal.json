@@ -288,6 +288,20 @@
       "when": 1797542747938,
       "tag": "20261217212547_RecordSentEmailRecipient",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797591708876,
+      "tag": "20261218110148_TrackEmailUnsubscribeLinks",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797595176290,
+      "tag": "20261218115936_RecordUnsubscribeTrackingStart",
+      "breakpoints": true
     }
   ]
 }

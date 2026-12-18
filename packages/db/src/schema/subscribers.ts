@@ -99,6 +99,7 @@ export const subscriberPreferences = pgTable(
       .notNull()
       .references(() => subscribers.id, { onDelete: "cascade" }),
     email: boolean("email").notNull().default(true),
+    fromUnsubscribeLink: boolean("fromUnsubscribeLink").notNull().default(false),
     version: bigint("version", { mode: "number" }).notNull(),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
   },

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
+import {
+  Disclosure,
+  DisclosureButton,
+  DisclosurePanel,
+} from "@headlessui/react";
 import { useRef, useState } from "react";
+import { TbChevronRight } from "react-icons/tb";
 
 import type { ListEnvironmentRunsResponseDtoRunsItem as ActivityRun } from "@subscriber.dev/api-client/hooks";
 import {
@@ -12,6 +18,7 @@ import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 import { EmptyTableRow } from "./EmptyTableRow";
 import { ListSearchHeader } from "./ListSearchHeader";
 import { RoutedRunPanel, subscriberLabel } from "./RoutedRunPanel";
+import { StepTimeline } from "./RunPanel";
 import { StatusPill } from "./StatusPill";
 
 // Stack source and subscriber opposite status and time when the sidebar narrows the table.
@@ -135,117 +142,17 @@ function WorkflowActivity({
           </button>
         </p>
       ) : (
-        <div className="@container">
-          <table
-            aria-busy={!runs}
-            className="w-full table-fixed text-left text-xs"
-          >
-            <thead className="text-muted-foreground @max-[640px]:sr-only">
-              <tr>
-                <th scope="col" className="w-[26%] px-3 pb-2 font-medium">
-                  Source
-                </th>
-                <th scope="col" className="px-3 pb-2 font-medium">
-                  Subscriber
-                </th>
-                <th scope="col" className="w-28 px-3 pb-2 font-medium">
-                  Status
-                </th>
-                <th
-                  scope="col"
-                  className="w-44 px-3 pb-2 text-right font-medium"
-                  aria-sort="descending"
-                >
-                  Time
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {!runs ? (
-                <TableSkeletonRows columns={4} />
-              ) : !runs.length ? (
-                <EmptyTableRow
-                  columns={4}
-                  label="runs"
-                  searching={Boolean(search)}
-                />
-              ) : (
-                runs.slice(0, pageSize).map((run) => (
-                  <tr
-                    key={run.publicId}
-                    className={activityRow + " relative cursor-pointer"}
-                  >
-                    <td
-                      className="truncate px-3 py-3"
-                      title={run.broadcast?.name ?? run.workflow?.name}
-                    >
-                      {run.broadcast && !run.broadcast.deleted ? (
-                        <Link
-                          href={
-                            broadcastsHref +
-                            "/" +
-                            encodeURIComponent(run.broadcast.publicId)
-                          }
-                          prefetch={false}
-                          className="relative z-10 underline-offset-2 hover:underline"
-                        >
-                          Broadcast · {run.broadcast.name}
-                        </Link>
-                      ) : run.broadcast ? (
-                        `Broadcast · ${run.broadcast.name} (deleted)`
-                      ) : run.workflow && !run.workflow.deleted ? (
-                        <Link
-                          prefetch={false}
-                          href={
-                            workflowsHref +
-                            "/" +
-                            encodeURIComponent(run.workflow.publicId) +
-                            "/runs"
-                          }
-                          className="relative z-10 underline-offset-2 hover:underline"
-                        >
-                          {run.workflow.name}
-                        </Link>
-                      ) : (
-                        run.workflow?.name
-                      )}
-                    </td>
-                    <td className="min-w-0 truncate px-3 py-3">
-                      <SubscriberLink
-                        subscriber={run.subscriber}
-                        href={subscribersHref}
-                      />
-                    </td>
-                    <td className="px-3 py-3">
-                      <Link
-                        href={
-                          href + "/runs/" + encodeURIComponent(run.publicId)
-                        }
-                        scroll={false}
-                        prefetch={false}
-                        className="cursor-pointer after:absolute after:inset-0 focus-visible:after:outline-2"
-                        aria-label={`View run for ${subscriberLabel(run.subscriber)} · ${run.broadcast?.name ?? run.workflow?.name ?? "Workflow"} · ${run.status}`}
-                        onNavigate={() => {
-                          openedFromList.current = run.publicId;
-                        }}
-                      >
-                        <StatusPill status={run.status} />
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-                      <time dateTime={run.triggeredAt}>
-                        {new Date(run.triggeredAt).toLocaleString(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </time>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <RunTable
+          href={href}
+          runs={runs?.slice(0, pageSize)}
+          searching={Boolean(search)}
+          subscribersHref={subscribersHref}
+          workflowsHref={workflowsHref}
+          broadcastsHref={broadcastsHref}
+          onOpen={(id) => {
+            openedFromList.current = id;
+          }}
+        />
       )}
       <RoutedRunPanel
         environment={environment}
@@ -265,6 +172,155 @@ function WorkflowActivity({
         hasNext={(runs?.length ?? 0) > pageSize}
       />
     </section>
+  );
+}
+
+export function RunTable({
+  expandable = false,
+  runs,
+  href,
+  subscribersHref,
+  workflowsHref,
+  broadcastsHref,
+  searching = false,
+  onOpen,
+}: Omit<ActivityLinks, "runId"> & {
+  href: string;
+  runs: ActivityRun[] | undefined;
+  expandable?: boolean;
+  searching?: boolean;
+  onOpen?: (id: string) => void;
+}) {
+  return (
+    <div className="@container">
+      <table aria-busy={!runs} className="w-full table-fixed text-left text-xs">
+        <thead className="text-muted-foreground @max-[640px]:sr-only">
+          <tr>
+            <th scope="col" className="w-[26%] px-3 pb-2 font-medium">
+              Source
+            </th>
+            <th scope="col" className="px-3 pb-2 font-medium">
+              Subscriber
+            </th>
+            <th scope="col" className="w-28 px-3 pb-2 font-medium">
+              Status
+            </th>
+            <th
+              scope="col"
+              className="w-44 px-3 pb-2 text-right font-medium"
+              aria-sort="descending"
+            >
+              Time
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {!runs ? (
+            <TableSkeletonRows columns={4} />
+          ) : !runs.length ? (
+            <EmptyTableRow columns={4} label="runs" searching={searching} />
+          ) : (
+            runs.map((run) => (
+              <Disclosure key={run.publicId}>
+                <tr className={activityRow + " relative cursor-pointer"}>
+                  <td
+                    className="truncate px-3 py-3"
+                    title={run.broadcast?.name ?? run.workflow?.name}
+                  >
+                    {expandable && (
+                      <DisclosureButton
+                        aria-label={`Run details for ${subscriberLabel(run.subscriber)}`}
+                        className="group mr-2 inline-flex cursor-pointer align-middle text-muted-foreground after:absolute after:inset-0 focus-visible:after:outline-2"
+                      >
+                        <TbChevronRight
+                          aria-hidden="true"
+                          size={14}
+                          className="group-aria-expanded:rotate-90 motion-safe:transition-transform"
+                        />
+                      </DisclosureButton>
+                    )}
+                    {run.broadcast && !run.broadcast.deleted ? (
+                      <Link
+                        href={
+                          broadcastsHref +
+                          "/" +
+                          encodeURIComponent(run.broadcast.publicId)
+                        }
+                        prefetch={false}
+                        className="relative z-10 underline-offset-2 hover:underline"
+                      >
+                        Broadcast · {run.broadcast.name}
+                      </Link>
+                    ) : run.broadcast ? (
+                      `Broadcast · ${run.broadcast.name} (deleted)`
+                    ) : run.workflow && !run.workflow.deleted ? (
+                      <Link
+                        prefetch={false}
+                        href={
+                          workflowsHref +
+                          "/" +
+                          encodeURIComponent(run.workflow.publicId) +
+                          "/runs"
+                        }
+                        className="relative z-10 underline-offset-2 hover:underline"
+                      >
+                        {run.workflow.name}
+                      </Link>
+                    ) : (
+                      run.workflow?.name
+                    )}
+                  </td>
+                  <td className="min-w-0 truncate px-3 py-3">
+                    <SubscriberLink
+                      subscriber={run.subscriber}
+                      href={subscribersHref}
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <Link
+                      href={href + "/runs/" + encodeURIComponent(run.publicId)}
+                      scroll={false}
+                      prefetch={false}
+                      className={
+                        expandable
+                          ? "relative z-10"
+                          : "cursor-pointer after:absolute after:inset-0 focus-visible:after:outline-2"
+                      }
+                      aria-label={`View run for ${subscriberLabel(run.subscriber)} · ${run.broadcast?.name ?? run.workflow?.name ?? "Workflow"} · ${run.status}`}
+                      onNavigate={() => onOpen?.(run.publicId)}
+                    >
+                      <StatusPill status={run.status} />
+                    </Link>
+                  </td>
+                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
+                    <time dateTime={run.triggeredAt}>
+                      {new Date(run.triggeredAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </time>
+                  </td>
+                </tr>
+                {expandable && (
+                  <DisclosurePanel as="tr">
+                    <td colSpan={4} className="px-3 pt-1 pb-4 sm:pl-8">
+                      <StepTimeline
+                        runHref={
+                          href + "/runs/" + encodeURIComponent(run.publicId)
+                        }
+                        steps={[...run.steps].sort(
+                          (a, b) => a.stepOrder - b.stepOrder,
+                        )}
+                      />
+                    </td>
+                  </DisclosurePanel>
+                )}
+              </Disclosure>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

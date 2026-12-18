@@ -1,7 +1,23 @@
-import { and, count, eq } from "drizzle-orm";
+import {
+  and,
+  count,
+  countDistinct,
+  eq,
+  gte,
+  inArray,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
-import { workflowRuns, workflowRunSteps } from "@subscriber.dev/db/schema";
+import {
+  environments,
+  subscriberPreferences,
+  subscribers,
+  workflowRuns,
+  workflowRunSteps,
+} from "@subscriber.dev/db/schema";
 
 export const getEnvironmentStepCounts = async (
   db: dbClient,
@@ -50,3 +66,106 @@ export const getEnvironmentBounceBreakdown = async (
   }
   return counts;
 };
+
+// A bounce replaces the sent status. Attribute it to the original send day.
+// Failed and skipped steps have no sentAt, so use their final status change.
+export async function getDailySendOutcomes(
+  db: dbClient,
+  environmentId: number,
+  period: { start: Date; end: Date; previousStart: Date; previousEnd: Date },
+  channel: "email" | "webhook",
+) {
+  const steps = workflowRunSteps;
+  const occurred = sql`coalesce(${steps.sentAt}, ${steps.updatedAt})`;
+  const day = sql<string>`to_char(${occurred}, 'YYYY-MM-DD')`;
+  return db
+    .select({ day, status: steps.status, total: count() })
+    .from(steps)
+    .innerJoin(workflowRuns, eq(steps.runId, workflowRuns.id))
+    .where(
+      and(
+        eq(workflowRuns.environmentId, environmentId),
+        eq(steps.type, channel),
+        inArray(steps.status, ["sent", "failed", "skipped", "bounced"]),
+        or(
+          and(
+            gte(occurred, period.start.toISOString()),
+            lt(occurred, period.end.toISOString()),
+          ),
+          and(
+            eq(steps.status, "sent"),
+            gte(occurred, period.previousStart.toISOString()),
+            lt(occurred, period.previousEnd.toISOString()),
+          ),
+        ),
+      ),
+    )
+    .groupBy(day, steps.status);
+}
+
+export async function getUnsubscribeTrackingStart(
+  db: dbClient,
+  environmentId: number,
+) {
+  const [row] = await db
+    .select({ startedAt: environments.unsubscribeTrackingStartedAt })
+    .from(environments)
+    .where(eq(environments.id, environmentId));
+  return row?.startedAt ?? null;
+}
+
+// Count confirmed actions only. Imports, manual edits and hard bounces also disable email.
+export async function getDailyUnsubscribes(
+  db: dbClient,
+  environmentId: number,
+  start: Date,
+  end: Date,
+) {
+  const prefs = subscriberPreferences;
+  const day = sql<string>`to_char(${prefs.createdAt}, 'YYYY-MM-DD')`;
+  return db
+    .select({ day, total: countDistinct(prefs.subscriberId) })
+    .from(prefs)
+    .innerJoin(subscribers, eq(subscribers.id, prefs.subscriberId))
+    .where(
+      and(
+        eq(subscribers.environmentId, environmentId),
+        eq(prefs.fromUnsubscribeLink, true),
+        gte(prefs.createdAt, start),
+        lt(prefs.createdAt, end),
+      ),
+    )
+    .groupBy(day);
+}
+
+// Keep both events for subscribers created and deleted within the window.
+export function getDailySubscriberChanges(
+  db: dbClient,
+  environmentId: number,
+  start: Date,
+  end: Date,
+) {
+  function changes(
+    at: typeof subscribers.createdAt | typeof subscribers.deletedAt,
+    direction: 1 | -1,
+  ) {
+    const day = sql<string>`to_char(${at}, 'YYYY-MM-DD')`;
+    return db
+      .select({
+        day,
+        change: sql<number>`count(*) * ${direction}::int`.mapWith(Number),
+      })
+      .from(subscribers)
+      .where(
+        and(
+          eq(subscribers.environmentId, environmentId),
+          gte(at, start),
+          lt(at, end),
+        ),
+      )
+      .groupBy(day);
+  }
+  return changes(subscribers.createdAt, 1).unionAll(
+    changes(subscribers.deletedAt, -1),
+  );
+}
