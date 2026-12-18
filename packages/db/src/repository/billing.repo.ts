@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  sql,
 } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
@@ -20,8 +21,26 @@ import {
 
 export type WorkspaceBilling = typeof workspaceBilling.$inferSelect;
 
-export const getBillingForWorkspace = async (
+type CheckoutDb = Pick<dbClient, "query" | "insert">;
+
+// A first checkout has no billing row to lock. Reject overlapping attempts
+// instead of queuing one that would immediately expire the first session.
+export function tryCheckout<T>(
   db: dbClient,
+  workspaceId: number,
+  run: (tx: CheckoutDb) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    const key = `checkout:${workspaceId}`;
+    const result = await tx.execute<{ acquired: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as acquired`,
+    );
+    return result.rows[0]?.acquired ? run(tx) : null;
+  });
+}
+
+export const getBillingForWorkspace = async (
+  db: CheckoutDb,
   workspaceId: number,
 ) =>
   db.query.workspaceBilling.findFirst({
@@ -37,7 +56,7 @@ export const getBillingByCustomerId = async (
   });
 
 export const upsertBilling = async (
-  db: dbClient,
+  db: CheckoutDb,
   workspaceId: number,
   data: Omit<
     typeof workspaceBilling.$inferInsert,

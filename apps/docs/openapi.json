@@ -856,6 +856,62 @@
         ]
       }
     },
+    "/workspaces/{workspaceId}/billing/hosted": {
+      "post": {
+        "operationId": "createHostedBillingLink",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open Stripe Checkout or the customer portal from the dashboard",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/subscribers": {
       "get": {
         "description": "Returns a paginated list of active subscribers in the environment",

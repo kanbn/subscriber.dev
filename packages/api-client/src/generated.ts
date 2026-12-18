@@ -4041,6 +4041,93 @@ export const useCreateBillingPortalLink = <TError = unknown,
       return useMutation(getCreateBillingPortalLinkMutationOptions(options), queryClient);
     }
 
+export type createHostedBillingLinkResponse200 = {
+  data: BillingLinkResponseDto
+  status: 200
+}
+
+export type createHostedBillingLinkResponseSuccess = (createHostedBillingLinkResponse200) & {
+  headers: Headers;
+};
+;
+
+export type createHostedBillingLinkResponse = (createHostedBillingLinkResponseSuccess)
+
+export const getCreateHostedBillingLinkUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/billing/hosted`
+}
+
+/**
+ * @summary Open Stripe Checkout or the customer portal from the dashboard
+ */
+export const createHostedBillingLink = async (workspaceId: string, options?: Parameters<typeof customFetch>[1]): Promise<createHostedBillingLinkResponse> => {
+
+  return customFetch<createHostedBillingLinkResponse>(getCreateHostedBillingLinkUrl(workspaceId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateHostedBillingLinkMutationKey = () => ['createHostedBillingLink'] as const;
+
+export const getCreateHostedBillingLinkMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHostedBillingLink>>, TError,CreateHostedBillingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createHostedBillingLink>>, TError,CreateHostedBillingLinkMutationVariables, TContext> => {
+
+const mutationKey = getCreateHostedBillingLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createHostedBillingLink>>, CreateHostedBillingLinkMutationVariables> = (props) => {
+          const {workspaceId} = props ?? {};
+
+          return  createHostedBillingLink(workspaceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateHostedBillingLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createHostedBillingLink>>>
+
+    export type CreateHostedBillingLinkMutationError = unknown
+    export type CreateHostedBillingLinkMutationVariables = {workspaceId: string}
+
+    /**
+ * @summary Open Stripe Checkout or the customer portal from the dashboard
+ */
+export const useCreateHostedBillingLink = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createHostedBillingLink>>, TError,CreateHostedBillingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createHostedBillingLink>>,
+        TError,
+        CreateHostedBillingLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateHostedBillingLinkMutationOptions(options), queryClient);
+    }
+
 export type listSubscribersResponse200 = {
   data: ListSubscribersResponseDto
   status: 200

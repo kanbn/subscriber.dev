@@ -135,6 +135,34 @@ export class BillingController {
     const { db, workspace } = await this.workspace(user.id, workspaceId);
     return this.billingService.createPortalLink(db, workspace.id);
   }
+
+  @Post("hosted")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: "createHostedBillingLink",
+    summary: "Open Stripe Checkout or the customer portal from the dashboard",
+  })
+  @ApiParam({ name: "workspaceId", type: "string" })
+  @ApiResponse({ status: 200, type: BillingLinkResponseDto })
+  async createHostedBillingLink(
+    @CurrentUser() user: User,
+    @Param("workspaceId") workspaceId: string,
+  ): Promise<BillingLinkResponseDto> {
+    const { db, workspace } = await this.workspace(user.id, workspaceId);
+    const link = await this.billingService.createHostedBillingLink(
+      db,
+      workspace,
+      user,
+    );
+    if (link.kind === "checkout") {
+      track(
+        "checkout_started",
+        { via: "api", userId: user.id, workspaceId: workspace.id },
+        { source: "dashboard", interval: "month", kind: link.kind },
+      );
+    }
+    return link;
+  }
 }
 
 @Controller("billing")

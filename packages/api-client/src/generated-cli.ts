@@ -3127,6 +3127,42 @@ export const createBillingPortalLink = async (workspaceId: string, options?: Par
 
 
 
+export type createHostedBillingLinkResponse200 = {
+  data: BillingLinkResponseDto
+  status: 200
+}
+
+export type createHostedBillingLinkResponseSuccess = (createHostedBillingLinkResponse200) & {
+  headers: Headers;
+};
+;
+
+export type createHostedBillingLinkResponse = (createHostedBillingLinkResponseSuccess)
+
+export const getCreateHostedBillingLinkUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/billing/hosted`
+}
+
+/**
+ * @summary Open Stripe Checkout or the customer portal from the dashboard
+ */
+export const createHostedBillingLink = async (workspaceId: string, options?: Parameters<typeof cliFetch>[1]): Promise<createHostedBillingLinkResponse> => {
+
+  return cliFetch<createHostedBillingLinkResponse>(getCreateHostedBillingLinkUrl(workspaceId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type listSubscribersResponse200 = {
   data: ListSubscribersResponseDto
   status: 200
