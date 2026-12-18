@@ -862,10 +862,16 @@ describe("workflow triggers", () => {
     },
   ];
 
-  function connectStripe() {
+  function connectStripe(
+    config: Record<string, unknown> = { webhookStatus: "automatic" },
+  ) {
     vi.mocked(environmentIntegrationsRepo.listByEnvironment).mockResolvedValue([
       { type: "cloudflare", encryptedSecret: "x" },
-      { type: "stripe", encryptedSecret: "x" },
+      {
+        type: "stripe",
+        encryptedSecret: "x",
+        config,
+      },
     ] as any);
   }
 
@@ -927,6 +933,14 @@ describe("workflow triggers", () => {
         active: true,
       },
     ]);
+  });
+
+  it("refuses new triggers when Stripe only has an API key", async () => {
+    connectStripe({ webhookToken: "pending" });
+    await expect(
+      create({ triggers: [{ source: "stripe", event: "trial_started" }] }),
+    ).rejects.toThrow("Connect the Stripe integration");
+    expect(workflowRepo.createWorkflow).not.toHaveBeenCalled();
   });
 
   it("refuses triggers until the source's integration is connected", async () => {

@@ -15,6 +15,7 @@ import { authClient } from "@subscriber.dev/auth/client";
 
 import shareAnimation from "~/assets/system-regular-1-share.json";
 import analyticsAnimation from "~/assets/system-regular-10-analytics.json";
+import settingsAnimation from "~/assets/system-regular-63-settings-cog.json";
 import groupsAnimation from "~/assets/system-regular-96-groups.json";
 import listAnimation from "~/assets/system-regular-171-view-list.json";
 import envelopeAnimation from "~/assets/system-regular-191-mail-envelope-close.json";
@@ -53,7 +54,13 @@ export default function Dashboard() {
   }, [isPending, session, router]);
   return (
     <div style={{ fontFamily: monoStack }}>
-      <PageHead title="Overview · subscriber.dev" />
+      <PageHead
+        title={
+          router.pathname.endsWith("/settings/integrations")
+            ? "Integrations · subscriber.dev"
+            : "Overview · subscriber.dev"
+        }
+      />
       <Workspace
         key={session?.user.id ?? "loading"}
         user={session?.user.id ?? ""}
@@ -62,6 +69,8 @@ export default function Dashboard() {
     </div>
   );
 }
+
+const Integrations = dynamic(() => import("~/components/Integrations"));
 
 const WorkflowEditor = dynamic(
   () => import("~/components/editor/WorkflowEditor"),
@@ -81,6 +90,7 @@ const menu = [
     animation: envelopeAnimation,
   },
   { name: "Activity", icon: "view-list", animation: listHover },
+  { name: "Settings", icon: "settings-cog", animation: settingsAnimation },
 ] as const;
 
 function Workspace({ user, email }: { user: string; email: string }) {
@@ -170,7 +180,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     wsId = workspaceId,
   ) {
     if (wsId && envId)
-      return `/workspaces/${encodeURIComponent(wsId)}/environments/${encodeURIComponent(envId)}/${name.toLowerCase()}`;
+      return `/workspaces/${encodeURIComponent(wsId)}/environments/${encodeURIComponent(envId)}/${name === "Settings" ? "settings/integrations" : name.toLowerCase()}`;
     const query = new URLSearchParams();
     if (wsId) query.set("workspacePublicId", wsId);
     if (envId) query.set("environmentPublicId", envId);
@@ -299,7 +309,6 @@ function Workspace({ user, email }: { user: string; email: string }) {
                         </span>
                       )}
                     </span>
-
                     <span className={collapsed ? "md:hidden" : ""}>
                       {item.name}
                     </span>
@@ -366,6 +375,16 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 ) : (
                   <WorkflowEditorSkeleton />
                 )
+              ) : section === "Settings" ? (
+                <Integrations
+                  key={viewKey}
+                  environment={envId}
+                  user={user}
+                  environments={choices}
+                  onEnvironmentChange={(id) =>
+                    void router.push(destination("Settings", id))
+                  }
+                />
               ) : section === "Subscribers" ? (
                 <SubscriberList
                   href={destination("Subscribers")}
@@ -404,6 +423,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
                 />
               ) : (
                 <Overview
+                  integrationsHref={destination("Settings")}
                   activityHref={destination("Activity")}
                   subscribersHref={destination("Subscribers")}
                   workflowsHref={destination("Workflows")}

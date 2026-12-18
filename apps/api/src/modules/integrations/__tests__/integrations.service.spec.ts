@@ -10,6 +10,12 @@ import { decrypt, encrypt } from "../../../common/encryption.js";
 import { IntegrationsService } from "../integrations.service.js";
 
 vi.mock("@subscriber.dev/db/repository/environmentIntegrations.repo", () => ({
+  withIntegrationLock: (
+    db: dbClient,
+    _id: number,
+    _type: string,
+    write: (tx: dbClient) => Promise<unknown>,
+  ) => write(db),
   getByEnvironmentAndType: vi.fn(),
   listByEnvironment: vi.fn(),
   upsertIntegration: vi.fn(),
@@ -66,6 +72,9 @@ let service: IntegrationsService;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(
+    environmentIntegrationsRepo.getByEnvironmentAndType,
+  ).mockResolvedValue(undefined);
   vi.mocked(verifySmtpConnection).mockResolvedValue(undefined as any);
   vi.mocked(environmentIntegrationsRepo.listByEnvironment).mockResolvedValue(
     [],
@@ -186,6 +195,7 @@ describe("upsert", () => {
       ).mockResolvedValue({
         type: "smtp",
         config: configOnly,
+        updatedAt: new Date("2026-01-01"),
         encryptedSecret: "stored-blob",
         priority: 1,
       } as any);
@@ -200,6 +210,79 @@ describe("upsert", () => {
         priority: 1,
         updatedAt: new Date("2026-01-01"),
       } as any);
+    });
+
+    it.each([{}, { user: "fresh" }, { password: "fresh" }])(
+      "requires both credentials when changing SMTP hosts (%j)",
+      async (credentials) => {
+        await expect(
+          service.upsert(
+            mockDb,
+            10,
+            "smtp",
+            { ...configOnly, host: "new.example.com", ...credentials },
+            1,
+          ),
+        ).rejects.toThrow("username and password");
+        expect(decrypt).not.toHaveBeenCalled();
+        expect(verifySmtpConnection).not.toHaveBeenCalled();
+      },
+    );
+
+    it("uses only fresh credentials for a changed host", async () => {
+      await service.upsert(
+        mockDb,
+        10,
+        "smtp",
+        { ...validSmtpBody, host: "new.example.com" },
+        1,
+      );
+      expect(decrypt).not.toHaveBeenCalled();
+      expect(verifySmtpConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user,
+          password,
+          servername: "new.example.com",
+        }),
+      );
+    });
+
+    it.each(["new", "2025-12-31T00:00:00.000Z"])(
+      "rejects a stale edit or disconnect (%s)",
+      async (version) => {
+        await expect(
+          service.upsert(mockDb, 10, "smtp", validSmtpBody, 1, version),
+        ).rejects.toThrow("integration changed");
+        await expect(
+          service.delete(mockDb, 10, "smtp", version),
+        ).rejects.toThrow("integration changed");
+        expect(verifySmtpConnection).not.toHaveBeenCalled();
+        expect(
+          environmentIntegrationsRepo.deleteIntegration,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it("rejects a change during verification", async () => {
+      vi.mocked(verifySmtpConnection).mockImplementationOnce(() => {
+        vi.mocked(
+          environmentIntegrationsRepo.getByEnvironmentAndType,
+        ).mockResolvedValue(undefined);
+        return Promise.resolve();
+      });
+      await expect(
+        service.upsert(
+          mockDb,
+          10,
+          "smtp",
+          validSmtpBody,
+          1,
+          "2026-01-01T00:00:00.000Z",
+        ),
+      ).rejects.toThrow("integration changed");
+      expect(
+        environmentIntegrationsRepo.upsertIntegration,
+      ).not.toHaveBeenCalled();
     });
 
     it("keeps the stored secret when the update leaves it out", async () => {
@@ -413,6 +496,7 @@ describe("stripe integration", () => {
     ).mockResolvedValue({
       type: "stripe",
       config: { webhookToken: "existing-token" },
+      updatedAt: new Date(0),
       encryptedSecret: "stored-blob",
       priority: 2,
     } as any);

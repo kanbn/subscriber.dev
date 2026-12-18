@@ -3090,6 +3090,12 @@ export type PostEmailsTestResponse = PostEmailsTestResponses[keyof PostEmailsTes
 
 export type DeleteIntegrationsByTypeData = {
     body?: never;
+    headers?: {
+        /**
+         * Pass the original updatedAt to disconnect only that version.
+         */
+        'x-integration-version'?: string;
+    };
     path: {
         type: string;
     };
@@ -3106,6 +3112,10 @@ export type DeleteIntegrationsByTypeErrors = {
      * Environment or integration not found
      */
     404: ErrorResponse;
+    /**
+     * The integration changed since it was opened.
+     */
+    409: ErrorResponse;
     /**
      * Rate limited. Wait a second and retry.
      */
@@ -3159,6 +3169,12 @@ export type PatchIntegrationsByTypeData = {
     body: {
         [key: string]: unknown;
     };
+    headers?: {
+        /**
+         * Pass the original updatedAt to prevent overwrites, or new to connect only if absent.
+         */
+        'x-integration-version'?: string;
+    };
     path: {
         type: string;
     };
@@ -3179,6 +3195,10 @@ export type PatchIntegrationsByTypeErrors = {
      * Environment or integration type not found
      */
     404: ErrorResponse;
+    /**
+     * The integration changed since it was opened.
+     */
+    409: ErrorResponse;
     /**
      * Rate limited. Wait a second and retry.
      */

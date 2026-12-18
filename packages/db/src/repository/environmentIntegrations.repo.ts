@@ -3,8 +3,26 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { dbClient } from "@subscriber.dev/db/client";
 import { environmentIntegrations } from "@subscriber.dev/db/schema";
 
-export const getByEnvironmentAndType = async (
+type IntegrationDb = Pick<dbClient, "query" | "insert" | "delete">;
+
+// Serialize configuration writes, including first connections where no row exists yet.
+export function withIntegrationLock<T>(
   db: dbClient,
+  environmentId: number,
+  type: string,
+  write: (tx: IntegrationDb) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    const key = `integration:${environmentId}:${type}`;
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+    );
+    return write(tx);
+  });
+}
+
+export const getByEnvironmentAndType = async (
+  db: IntegrationDb,
   environmentId: number,
   type: string,
 ) => {
@@ -30,7 +48,7 @@ export const getByWebhookToken = async (
 };
 
 export const listByEnvironment = async (
-  db: dbClient,
+  db: IntegrationDb,
   environmentId: number,
 ) => {
   return await db.query.environmentIntegrations.findMany({
@@ -58,7 +76,7 @@ export const updateLastBounceCheckAt = async (
 };
 
 export const upsertIntegration = async (
-  db: dbClient,
+  db: IntegrationDb,
   environmentId: number,
   type: string,
   config: Record<string, unknown>,
@@ -84,7 +102,12 @@ export const upsertIntegration = async (
         environmentIntegrations.environmentId,
         environmentIntegrations.type,
       ],
-      set: { config, encryptedSecret, updatedBy, updatedAt: new Date() },
+      set: {
+        config,
+        encryptedSecret,
+        updatedBy,
+        updatedAt: sql`greatest(clock_timestamp() at time zone 'UTC', ${environmentIntegrations.updatedAt} + interval '1 millisecond')`,
+      },
     })
     .returning();
 
@@ -118,7 +141,7 @@ export const setPrimary = async (
 };
 
 export const deleteIntegration = async (
-  db: dbClient,
+  db: IntegrationDb,
   environmentId: number,
   type: string,
 ) => {

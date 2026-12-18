@@ -1145,9 +1145,10 @@ export class Integrations extends HeyApiClient {
      * Remove an integration
      */
     public delete<ThrowOnError extends boolean = true>(parameters: {
+        'x-integration-version'?: string;
         type: string;
     }, options?: Options<never, ThrowOnError>): RequestResult<DeleteIntegrationsByTypeResponses, DeleteIntegrationsByTypeErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'type' }] }]);
+        const params = buildClientParams([parameters], [{ args: [{ in: 'headers', key: 'x-integration-version' }, { in: 'path', key: 'type' }] }]);
         return (options?.client ?? this.client).delete<DeleteIntegrationsByTypeResponses, DeleteIntegrationsByTypeErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/integrations/{type}',
@@ -1176,15 +1177,20 @@ export class Integrations extends HeyApiClient {
     /**
      * Configure an integration
      *
-     * Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. When updating, omit secret fields to keep the stored ones; config fields are always replaced in full.
+     * Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. Changing the SMTP host requires both username and password. For other updates, omit secret fields to keep the stored ones; config fields are always replaced in full.
      */
     public upsert<ThrowOnError extends boolean = true>(parameters: {
+        'x-integration-version'?: string;
         type: string;
         body: {
             [key: string]: unknown;
         };
     }, options?: Options<never, ThrowOnError>): RequestResult<PatchIntegrationsByTypeResponses, PatchIntegrationsByTypeErrors, ThrowOnError> {
-        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'type' }, { key: 'body', map: 'body' }] }]);
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'headers', key: 'x-integration-version' },
+                    { in: 'path', key: 'type' },
+                    { key: 'body', map: 'body' }
+                ] }]);
         return (options?.client ?? this.client).patch<PatchIntegrationsByTypeResponses, PatchIntegrationsByTypeErrors, ThrowOnError>({
             security: [{ name: 'X-API-Key', type: 'apiKey' }],
             url: '/integrations/{type}',

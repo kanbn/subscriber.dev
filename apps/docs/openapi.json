@@ -3682,13 +3682,22 @@
     },
     "/integrations/{type}": {
       "patch": {
-        "description": "Creates or updates the integration of the given type for this environment (e.g. \"smtp\"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. When updating, omit secret fields to keep the stored ones; config fields are always replaced in full.",
+        "description": "Creates or updates the integration of the given type for this environment (e.g. \"smtp\"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. Changing the SMTP host requires both username and password. For other updates, omit secret fields to keep the stored ones; config fields are always replaced in full.",
         "operationId": "upsertIntegration",
         "parameters": [
           {
             "name": "type",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-integration-version",
+            "required": false,
+            "in": "header",
+            "description": "Pass the original updatedAt to prevent overwrites, or new to connect only if absent.",
             "schema": {
               "type": "string"
             }
@@ -3737,6 +3746,16 @@
           },
           "404": {
             "description": "Environment or integration type not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The integration changed since it was opened.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3851,6 +3870,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "x-integration-version",
+            "required": false,
+            "in": "header",
+            "description": "Pass the original updatedAt to disconnect only that version.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3869,6 +3897,16 @@
           },
           "404": {
             "description": "Environment or integration not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The integration changed since it was opened.",
             "content": {
               "application/json": {
                 "schema": {
