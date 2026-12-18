@@ -3547,6 +3547,12 @@
       "UpdateWorkspaceDto": {
         "type": "object",
         "properties": {
+          "name": {
+            "description": "Workspace display name. Renaming keeps the same ID and slug.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
           "postalAddress": {
             "description": "The business's physical postal address, shown in every email's footer. Shown on one line; line breaks become commas. Send null or an empty string to remove it.",
             "anyOf": [

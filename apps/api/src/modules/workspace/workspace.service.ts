@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
 import {
   environments,
   workspaceMembers,
@@ -151,23 +152,15 @@ export class WorkspaceService {
     db: dbClient,
     workspaceId: number,
     userId: number,
-    data: { postalAddress?: string | null; poweredBy?: boolean },
+    data: workspaceRepo.WorkspaceSettings,
   ) {
-    const [workspace] = await db
-      .update(workspaces)
-      .set({
-        ...data,
-        updatedBy: userId,
-        updatedAt: new Date(),
-      })
-      .where(eq(workspaces.id, workspaceId))
-      .returning({
-        publicId: workspaces.publicId,
-        name: workspaces.name,
-        slug: workspaces.slug,
-        postalAddress: workspaces.postalAddress,
-        poweredBy: workspaces.poweredBy,
-      });
+    const workspace = await workspaceRepo.updateSettings(
+      db,
+      workspaceId,
+      userId,
+      data,
+    );
+    if (!workspace) throw new NotFoundException("Workspace not found");
     return workspace;
   }
 

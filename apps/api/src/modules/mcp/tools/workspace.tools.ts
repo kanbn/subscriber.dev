@@ -57,7 +57,7 @@ export class WorkspaceTools {
   @Tool({
     name: "update_workspace",
     description:
-      "Set the workspace's postal address, shown in the footer of every email it sends, or turn the \"Powered by subscriber.dev\" footer line off on a paid plan. Marketing email usually includes the sender's physical address, so if list_workspaces shows postalAddress as null, offer to add one before sending broadcasts.",
+      "Rename the workspace, set its postal address, shown in the footer of every email it sends, or turn the \"Powered by subscriber.dev\" footer line off on a paid plan. Marketing email usually includes the sender's physical address, so if list_workspaces shows postalAddress as null, offer to add one before sending broadcasts.",
     parameters: UpdateWorkspaceSchema.extend({ workspaceId: z.string() }),
   })
   async updateWorkspace(
@@ -78,6 +78,7 @@ export class WorkspaceTools {
     }
 
     return this.workspaceService.updateWorkspace(db, workspace.id, user.id, {
+      name: args.name,
       postalAddress: args.postalAddress,
       poweredBy: args.poweredBy,
     });

@@ -59,9 +59,11 @@ export default function Dashboard() {
         title={
           router.pathname.endsWith("/settings/api-keys")
             ? "API keys · subscriber.dev"
-            : router.pathname.endsWith("/settings/integrations")
-              ? "Integrations · subscriber.dev"
-              : "Overview · subscriber.dev"
+            : router.pathname.endsWith("/settings/general")
+              ? "General settings · subscriber.dev"
+              : router.pathname.endsWith("/settings/integrations")
+                ? "Integrations · subscriber.dev"
+                : "Overview · subscriber.dev"
         }
       />
       <Workspace
@@ -99,8 +101,11 @@ const menu = [
 function Workspace({ user, email }: { user: string; email: string }) {
   const router = useRouter();
   const [editorDirty, setEditorDirty] = useState(false);
+  const [settingsWarning, setSettingsWarning] = useState("");
   const canLeave = () =>
-    !editorDirty || window.confirm("Discard unsaved email changes?");
+    settingsWarning
+      ? window.confirm(settingsWarning)
+      : !editorDirty || window.confirm("Discard unsaved email changes?");
   const guardLink = (event: { preventDefault: () => void }) => {
     if (!canLeave()) event.preventDefault();
   };
@@ -181,7 +186,14 @@ function Workspace({ user, email }: { user: string; email: string }) {
     router.pathname.endsWith("/settings/api-keys") ||
     (!scoped && router.query.tab === "api-keys")
       ? "api-keys"
-      : "integrations";
+      : router.pathname.endsWith("/settings/integrations") ||
+          (!scoped && router.query.tab === "integrations")
+        ? "integrations"
+        : "general";
+  const showSection =
+    !!environment ||
+    contextPending ||
+    (section === "Settings" && settingsTab === "general");
   function destination(
     name: (typeof menu)[number]["name"],
     envId = environment?.publicId,
@@ -193,7 +205,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     const query = new URLSearchParams();
     if (wsId) query.set("workspacePublicId", wsId);
     if (envId) query.set("environmentPublicId", envId);
-    if (name === "Settings" && tab !== "integrations") query.set("tab", tab);
+    if (name === "Settings" && tab !== "general") query.set("tab", tab);
     if (name !== "Overview") query.set("view", name.toLowerCase());
     return query.size ? `/overview?${query}` : "/overview";
   }
@@ -362,10 +374,8 @@ function Workspace({ user, email }: { user: string; email: string }) {
       >
         {workspace || contextPending ? (
           <>
-            {!environment && !contextPending && (
-              <DashboardHeader title={section} />
-            )}
-            {environment || contextPending ? (
+            {!showSection && <DashboardHeader title={section} />}
+            {showSection ? (
               broadcastPage ? (
                 environment && typeof router.query.broadcastId === "string" ? (
                   <BroadcastEditor
@@ -389,10 +399,13 @@ function Workspace({ user, email }: { user: string; email: string }) {
               ) : section === "Settings" ? (
                 <Settings
                   tab={settingsTab}
+                  workspace={workspace}
+                  onLeaveWarning={setSettingsWarning}
+                  guardLink={guardLink}
                   href={(tab) =>
                     destination("Settings", envId, workspaceId, tab)
                   }
-                  key={viewKey}
+                  key={settingsTab === "general" ? workspaceId : viewKey}
                   environment={envId}
                   user={user}
                   environments={choices}

@@ -1,25 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { TbArrowUpRight, TbLoader2 } from "react-icons/tb";
 
-import {
-  createHostedBillingLink,
-  useGetBilling,
-} from "@subscriber.dev/api-client/hooks";
+import { createHostedBillingLink } from "@subscriber.dev/api-client/hooks";
 import { paidPlanForSubscribers } from "@subscriber.dev/shared/plans";
+
+import { useWorkspaceBilling } from "~/hooks/useWorkspaceBilling";
 
 const actionClass =
   "cursor-pointer after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground/50 disabled:cursor-wait";
 
 const footerClass = `${actionClass} flex w-full items-center justify-between border-t pt-2 font-medium`;
-
-function isDisabled(error: unknown) {
-  return (
-    !!error &&
-    typeof error === "object" &&
-    "statusCode" in error &&
-    error.statusCode === 404
-  );
-}
 
 export function PlanUsageCard({
   collapsed,
@@ -36,19 +26,7 @@ export function PlanUsageCard({
   const [failed, setFailed] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  const query = useGetBilling(workspaceId, {
-    query: {
-      queryKey: ["dashboard", user, workspaceId, "billing"],
-      enabled: Boolean(workspaceId && user),
-      staleTime: 60_000,
-      retry: (count, error) => !isDisabled(error) && count < 2,
-      refetchInterval: (query) =>
-        query.state.status === "error" && !isDisabled(query.state.error)
-          ? 30_000
-          : false,
-    },
-  });
-  const billing = query.data?.status === 200 ? query.data.data : undefined;
+  const { query, billing, disabled } = useWorkspaceBilling(user, workspaceId);
   const loading = query.isPending;
   const now = new Date();
   const periodEnd = billing?.currentPeriodEnd
@@ -91,7 +69,7 @@ export function PlanUsageCard({
     }
   }
 
-  if (isDisabled(query.error)) return null;
+  if (disabled) return null;
   const percent = limit > 0 ? Math.min(100, (100 * used) / limit) : 0;
   const allowance =
     limit >= 1000 && limit % 1000 === 0

@@ -2,6 +2,13 @@ import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 
 export const UpdateWorkspaceSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe("Workspace display name. Renaming keeps the same ID and slug."),
   postalAddress: z
     .string()
     .trim()
