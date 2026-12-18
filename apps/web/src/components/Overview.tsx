@@ -24,6 +24,7 @@ interface Props {
   activityHref: string;
   broadcastsHref: string;
   workflowsHref: string;
+  integrationsHref: string;
 }
 const channels = [
   ["email", "Email"],
@@ -274,6 +275,7 @@ function SetupReminder(props: Props & { subscribers: number }) {
 
 function Setup({
   onDismiss,
+  integrationsHref,
   user,
   environment,
   subscribers,
@@ -298,8 +300,8 @@ function Setup({
   );
   const provider =
     integrations.data?.status === 200 &&
-    integrations.data.data.integrations.some((i) =>
-      ["smtp", "cloudflare"].includes(i.type),
+    integrations.data.data.integrations.some(
+      (i) => typeof i.fromEmail === "string",
     );
   const workflow =
     workflows.data?.status === 200 && workflows.data.data.workflows.length > 0;
@@ -307,7 +309,7 @@ function Setup({
     {
       label: "Connect your email provider",
       done: provider,
-      href: DOCS_URL + "/sending",
+      href: integrationsHref,
     },
     {
       label: "Add your first subscriber",

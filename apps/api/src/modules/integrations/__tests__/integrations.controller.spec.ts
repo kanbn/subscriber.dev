@@ -1,4 +1,5 @@
-import { Test, TestingModule } from "@nestjs/testing";
+import type { TestingModule } from "@nestjs/testing";
+import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IntegrationsController } from "../integrations.controller.js";
@@ -8,8 +9,22 @@ vi.mock("@subscriber.dev/db/client", () => ({
   createDrizzleClient: vi.fn().mockReturnValue({}),
 }));
 
-const mockUser = { id: 1, email: "user@example.com" };
-const mockEnvironment = { id: 10, publicId: "env_abc" };
+const mockUser = {
+  id: 1,
+  publicId: "user",
+  name: "Test",
+  emailVerified: true,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  email: "user@example.com",
+};
+const mockEnvironment = {
+  id: 10,
+  publicId: "env_abc",
+  workspaceId: 1,
+  name: "Test",
+  slug: "test",
+};
 
 const mockService = {
   upsert: vi.fn(),
@@ -37,10 +52,11 @@ describe("upsert", () => {
     mockService.upsert.mockResolvedValue({ type: "smtp" });
 
     const result = await controller.upsert(
-      mockUser as any,
-      mockEnvironment as any,
+      mockUser,
+      mockEnvironment,
       "smtp",
       { host: "smtp.example.com" },
+      "new",
     );
 
     expect(result).toEqual({ type: "smtp" });
@@ -50,6 +66,7 @@ describe("upsert", () => {
       "smtp",
       { host: "smtp.example.com" },
       1,
+      "new",
     );
   });
 });
@@ -58,7 +75,7 @@ describe("get", () => {
   it("delegates to the service", async () => {
     mockService.get.mockResolvedValue({ type: "smtp" });
 
-    const result = await controller.get(mockEnvironment as any, "smtp");
+    const result = await controller.get(mockEnvironment, "smtp");
 
     expect(result).toEqual({ type: "smtp" });
     expect(mockService.get).toHaveBeenCalledWith(expect.anything(), 10, "smtp");
@@ -69,7 +86,7 @@ describe("list", () => {
   it("delegates to the service", async () => {
     mockService.list.mockResolvedValue({ integrations: [] });
 
-    const result = await controller.list(mockEnvironment as any);
+    const result = await controller.list(mockEnvironment);
 
     expect(result).toEqual({ integrations: [] });
     expect(mockService.list).toHaveBeenCalledWith(expect.anything(), 10);
@@ -80,25 +97,31 @@ describe("setPrimary", () => {
   it("delegates to the service with the resolved environment id", async () => {
     mockService.setPrimary.mockResolvedValue({ type: "ses", priority: 1 });
 
-    const result = await controller.setPrimary(mockEnvironment as any, "ses");
+    const result = await controller.setPrimary(
+      mockEnvironment,
+      "ses",
+      "version",
+    );
 
     expect(result).toEqual({ type: "ses", priority: 1 });
     expect(mockService.setPrimary).toHaveBeenCalledWith(
       expect.anything(),
       10,
       "ses",
+      "version",
     );
   });
 });
 
 describe("delete", () => {
   it("delegates to the service", async () => {
-    await controller.delete(mockEnvironment as any, "smtp");
+    await controller.delete(mockEnvironment, "smtp", "version");
 
     expect(mockService.delete).toHaveBeenCalledWith(
       expect.anything(),
       10,
       "smtp",
+      "version",
     );
   });
 });

@@ -50,3 +50,14 @@ export function isTriggerEvent(
     source.events.some((e) => e.name === event) || RAW_EVENT_TYPE.test(event)
   );
 }
+
+export function isSourceReady(integration: {
+  type: string;
+  encryptedSecret: string | null;
+  config: Record<string, unknown>;
+}) {
+  if (!integration.encryptedSecret) return false;
+  if (integration.type !== "stripe") return true;
+  const { webhookStatus } = integration.config;
+  return webhookStatus === "automatic" || webhookStatus === "manual";
+}

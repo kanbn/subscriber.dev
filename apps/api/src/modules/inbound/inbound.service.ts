@@ -4,6 +4,7 @@ import type { dbClient } from "@subscriber.dev/db/client";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
 import * as inboundEventRepo from "@subscriber.dev/db/repository/inboundEvent.repo";
 
+import { isSourceReady } from "./inboundSource.js";
 import { INBOUND_SOURCES } from "./sources/index.js";
 
 @Injectable()
@@ -39,7 +40,7 @@ export class InboundService {
         source: source.source,
         name: source.name,
         connected: integrations.some(
-          (i) => i.type === source.source && Boolean(i.encryptedSecret),
+          (i) => i.type === source.source && isSourceReady(i),
         ),
         events: source.events.map((e) => ({ name: e.name, label: e.label })),
       })),

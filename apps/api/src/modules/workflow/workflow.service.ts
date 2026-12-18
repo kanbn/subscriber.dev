@@ -37,7 +37,7 @@ import type {
 } from "./workflow.constants.js";
 import { isUniqueViolation } from "../../common/isUniqueViolation.js";
 import { BillingService } from "../billing/billing.service.js";
-import { isTriggerEvent } from "../inbound/inboundSource.js";
+import { isSourceReady, isTriggerEvent } from "../inbound/inboundSource.js";
 import { INBOUND_SOURCES } from "../inbound/sources/index.js";
 import {
   buildAudienceCondition,
@@ -834,7 +834,9 @@ export class WorkflowService {
     );
     return new Set(
       integrations
-        .filter((i) => INBOUND_SOURCES[i.type] && i.encryptedSecret)
+        .filter(
+          (i) => Object.hasOwn(INBOUND_SOURCES, i.type) && isSourceReady(i),
+        )
         .map((i) => i.type),
     );
   }

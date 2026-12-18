@@ -5086,10 +5086,15 @@ export type upsertIntegrationResponse404 = {
   status: 404
 }
 
+export type upsertIntegrationResponse409 = {
+  data: void
+  status: 409
+}
+
 export type upsertIntegrationResponseSuccess = (upsertIntegrationResponse200) & {
   headers: Headers;
 };
-export type upsertIntegrationResponseError = (upsertIntegrationResponse400 | upsertIntegrationResponse404) & {
+export type upsertIntegrationResponseError = (upsertIntegrationResponse400 | upsertIntegrationResponse404 | upsertIntegrationResponse409) & {
   headers: Headers;
 };
 
@@ -5104,7 +5109,7 @@ export const getUpsertIntegrationUrl = (type: string,) => {
 }
 
 /**
- * Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. When updating, omit secret fields to keep the stored ones; config fields are always replaced in full.
+ * Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. Changing the SMTP host requires both username and password. For other updates, omit secret fields to keep the stored ones; config fields are always replaced in full.
  * @summary Configure an integration
  */
 export const upsertIntegration = async (type: string,
@@ -5189,10 +5194,15 @@ export type deleteIntegrationResponse404 = {
   status: 404
 }
 
+export type deleteIntegrationResponse409 = {
+  data: void
+  status: 409
+}
+
 export type deleteIntegrationResponseSuccess = (deleteIntegrationResponse204) & {
   headers: Headers;
 };
-export type deleteIntegrationResponseError = (deleteIntegrationResponse404) & {
+export type deleteIntegrationResponseError = (deleteIntegrationResponse404 | deleteIntegrationResponse409) & {
   headers: Headers;
 };
 
@@ -5232,10 +5242,15 @@ export type setPrimaryIntegrationResponse404 = {
   status: 404
 }
 
+export type setPrimaryIntegrationResponse409 = {
+  data: void
+  status: 409
+}
+
 export type setPrimaryIntegrationResponseSuccess = (setPrimaryIntegrationResponse200) & {
   headers: Headers;
 };
-export type setPrimaryIntegrationResponseError = (setPrimaryIntegrationResponse404) & {
+export type setPrimaryIntegrationResponseError = (setPrimaryIntegrationResponse404 | setPrimaryIntegrationResponse409) & {
   headers: Headers;
 };
 

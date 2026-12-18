@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -11,6 +12,7 @@ import {
 } from "@nestjs/common";
 import {
   ApiBearerAuth,
+  ApiHeader,
   ApiOperation,
   ApiParam,
   ApiResponse,
@@ -42,13 +44,23 @@ export class IntegrationsController {
   constructor(private readonly integrationsService: IntegrationsService) {}
 
   @Patch(":type")
+  @ApiHeader({
+    name: "x-integration-version",
+    required: false,
+    description:
+      "Pass the original updatedAt to prevent overwrites, or new to connect only if absent.",
+  })
+  @ApiResponse({
+    status: 409,
+    description: "The integration changed since it was opened.",
+  })
   @RequiresScope("integrations:write")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     operationId: "upsertIntegration",
     summary: "Configure an integration",
     description:
-      'Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. When updating, omit secret fields to keep the stored ones; config fields are always replaced in full.',
+      'Creates or updates the integration of the given type for this environment (e.g. "smtp"). Body shape depends on the integration type; secret fields (e.g. password) are encrypted at rest and never returned. Changing the SMTP host requires both username and password. For other updates, omit secret fields to keep the stored ones; config fields are always replaced in full.',
   })
   @ApiParam({ name: "type", type: "string" })
   @ApiResponse({
@@ -69,6 +81,7 @@ export class IntegrationsController {
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("type") type: string,
     @Body() body: UpsertIntegrationDto,
+    @Headers("x-integration-version") version?: string,
   ): Promise<IntegrationResponseDto> {
     const db = createDrizzleClient();
 
@@ -78,6 +91,7 @@ export class IntegrationsController {
       type,
       body,
       user?.id ?? null,
+      version,
     );
     track(
       "integration_configured",
@@ -88,6 +102,15 @@ export class IntegrationsController {
   }
 
   @Patch(":type/primary")
+  @ApiHeader({
+    name: "x-integration-version",
+    required: false,
+    description: "Pass the original updatedAt to promote only that version.",
+  })
+  @ApiResponse({
+    status: 409,
+    description: "The integration changed since it was opened.",
+  })
   @RequiresScope("integrations:write")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -109,10 +132,16 @@ export class IntegrationsController {
   async setPrimary(
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("type") type: string,
+    @Headers("x-integration-version") version?: string,
   ): Promise<IntegrationResponseDto> {
     const db = createDrizzleClient();
 
-    return this.integrationsService.setPrimary(db, environment.id, type);
+    return this.integrationsService.setPrimary(
+      db,
+      environment.id,
+      type,
+      version,
+    );
   }
 
   @Get()
@@ -159,6 +188,15 @@ export class IntegrationsController {
   }
 
   @Delete(":type")
+  @ApiHeader({
+    name: "x-integration-version",
+    required: false,
+    description: "Pass the original updatedAt to disconnect only that version.",
+  })
+  @ApiResponse({
+    status: 409,
+    description: "The integration changed since it was opened.",
+  })
   @RequiresScope("integrations:write")
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -174,9 +212,10 @@ export class IntegrationsController {
   async delete(
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("type") type: string,
+    @Headers("x-integration-version") version?: string,
   ): Promise<void> {
     const db = createDrizzleClient();
 
-    await this.integrationsService.delete(db, environment.id, type);
+    await this.integrationsService.delete(db, environment.id, type, version);
   }
 }
