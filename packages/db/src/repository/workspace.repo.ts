@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import { environments, workspaces } from "@subscriber.dev/db/schema";
@@ -49,3 +49,35 @@ export const getOwner = async (db: dbClient, workspaceId: number) => {
     .where(eq(workspaces.id, workspaceId));
   return row?.userId ?? null;
 };
+
+export interface WorkspaceSettings {
+  name?: string;
+  postalAddress?: string | null;
+  poweredBy?: boolean;
+}
+
+export async function updateSettings(
+  db: dbClient,
+  workspaceId: number,
+  userId: number,
+  { name, postalAddress, poweredBy }: WorkspaceSettings,
+) {
+  const [workspace] = await db
+    .update(workspaces)
+    .set({
+      name,
+      postalAddress,
+      poweredBy,
+      updatedBy: userId,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)))
+    .returning({
+      publicId: workspaces.publicId,
+      name: workspaces.name,
+      slug: workspaces.slug,
+      postalAddress: workspaces.postalAddress,
+      poweredBy: workspaces.poweredBy,
+    });
+  return workspace ?? null;
+}

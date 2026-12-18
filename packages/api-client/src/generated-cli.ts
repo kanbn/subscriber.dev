@@ -89,6 +89,12 @@ export interface CreateWorkspaceResponseDto {
 }
 
 export interface UpdateWorkspaceDto {
+  /**
+     * Workspace display name. Renaming keeps the same ID and slug.
+     * @minLength 1
+     * @maxLength 255
+     */
+  name?: string;
   /** The business's physical postal address, shown in every email's footer. Shown on one line; line breaks become commas. Send null or an empty string to remove it. */
   postalAddress?: string | null;
   /** Whether emails end with a small "Powered by subscriber.dev" line. Paid plans can turn it off; the free plan always shows it. */

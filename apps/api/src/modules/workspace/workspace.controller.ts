@@ -109,6 +109,7 @@ export class WorkspaceController {
     }
 
     return this.workspaceService.updateWorkspace(db, workspace.id, user.id, {
+      name: input.name,
       postalAddress: input.postalAddress,
       poweredBy: input.poweredBy,
     });
