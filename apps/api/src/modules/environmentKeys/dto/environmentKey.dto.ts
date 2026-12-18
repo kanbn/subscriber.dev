@@ -11,7 +11,7 @@ export const CreateEnvironmentKeySchema = z.object({
     .enum(["limited", "full"])
     .optional()
     .describe(
-      "limited (the default) can trigger workflows and create or update subscribers. full can call every endpoint an API key can.",
+      "limited (the default) can trigger workflows, create, update and delete subscribers, manage tags and update preferences. full can call every endpoint an API key can.",
     ),
   scopes: z
     .array(ScopeSchema)

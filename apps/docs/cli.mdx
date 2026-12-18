@@ -40,7 +40,7 @@ API keys are for your app to call the [REST API](/api-reference/introduction#aut
 
 | Command | Description |
 | --- | --- |
-| `keys create <name>` | Create a key and print it. It's only shown once. `--access limited` (the default) can trigger workflows and create or update subscribers; `--access full` can do everything a key can. Or pick scopes with `--scope <scope...>`. |
+| `keys create <name>` | Create a key and print it. It's only shown once. `--access limited` (the default) can trigger workflows, create, update and delete subscribers, manage tags and update preferences; `--access full` can do everything a key can. Or pick scopes with `--scope <scope...>`. |
 | `keys list` | List keys, with the first characters of each, their scopes and when they were last used. |
 | `keys revoke <keyId>` | Revoke a key. Requests made with it fail straight away. |
 

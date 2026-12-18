@@ -2128,7 +2128,7 @@ export interface ListTriggerSourcesResponseDto {
 }
 
 /**
- * limited (the default) can trigger workflows and create or update subscribers. full can call every endpoint an API key can.
+ * limited (the default) can trigger workflows, create, update and delete subscribers, manage tags and update preferences. full can call every endpoint an API key can.
  */
 export type CreateEnvironmentKeyDtoAccess = typeof CreateEnvironmentKeyDtoAccess[keyof typeof CreateEnvironmentKeyDtoAccess];
 
@@ -2167,7 +2167,7 @@ export interface CreateEnvironmentKeyDto {
      * @maxLength 255
      */
   name: string;
-  /** limited (the default) can trigger workflows and create or update subscribers. full can call every endpoint an API key can. */
+  /** limited (the default) can trigger workflows, create, update and delete subscribers, manage tags and update preferences. full can call every endpoint an API key can. */
   access?: CreateEnvironmentKeyDtoAccess;
   /**
      * Pick scopes yourself instead of access.

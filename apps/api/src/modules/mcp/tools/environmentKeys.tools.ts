@@ -22,7 +22,7 @@ export class EnvironmentKeysTools {
 
   @Tool({
     name: "create_api_key",
-    description: `Create an API key for this environment, for the user's app to call the API with (x-api-key header). Pass access "limited" (the default: trigger workflows and create or update subscribers) or "full", or pick scopes: ${SCOPE_LIST}. The key is only returned once: tell the user to store it as a secret in their app, e.g. SUBSCRIBER_API_KEY, and never commit it.`,
+    description: `Create an API key for this environment, for the user's app to call the API with (x-api-key header). Pass access "limited" (the default: trigger workflows, create, update and delete subscribers, manage tags and update preferences) or "full", or pick scopes: ${SCOPE_LIST}. The key is only returned once: tell the user to store it as a secret in their app, e.g. SUBSCRIBER_API_KEY, and never commit it.`,
     parameters: CreateEnvironmentKeySchema.extend({
       environmentId: z.string(),
     }),

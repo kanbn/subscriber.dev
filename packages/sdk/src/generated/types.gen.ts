@@ -1370,7 +1370,7 @@ export type ListTriggerSourcesResponse = {
 export type CreateEnvironmentKeyRequest = {
     name: string;
     /**
-     * limited (the default) can trigger workflows and create or update subscribers. full can call every endpoint an API key can.
+     * limited (the default) can trigger workflows, create, update and delete subscribers, manage tags and update preferences. full can call every endpoint an API key can.
      */
     access?: 'limited' | 'full';
     /**

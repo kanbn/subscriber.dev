@@ -31,7 +31,7 @@ export function registerKeysCommand(program: Command): void {
     .addOption(
       new Option(
         "--access <access>",
-        "limited: trigger workflows and create or update subscribers. full: everything an API key can do",
+        "limited: trigger workflows, create, update and delete subscribers, manage tags and update preferences. full: everything an API key can do",
       )
         .choices(["limited", "full"])
         .default("limited")

@@ -21,7 +21,7 @@ Send an API key in the `x-api-key` header.
 x-api-key: <your API key>
 ```
 
-Create one with the [CLI](/cli#api-keys), or ask your [agent](/mcp):
+In **Settings → API keys**, select your environment and choose **Create API key**. You can also ask your [agent](/mcp) or run this [CLI](/cli#api-keys) command.
 
 ```bash
 subscriber keys create "Acme app"
@@ -33,28 +33,31 @@ Each key belongs to one environment, and requests made with it use that environm
 
 ### Access
 
-By default a key is `limited`: it can trigger workflows and create or update subscribers, which is what your app needs. That keeps a leaked key from reading your subscribers or changing your workflows. Pass `--access full` for a key that can call every endpoint below, or pick scopes yourself with `--scope`:
+By default, a `limited` key can trigger workflows, create, update and delete subscribers, manage their tags and update their preferences. Pass `--access full` for a key that can call every endpoint below, or pick scopes yourself with `--scope`:
 
 | Scope | Allows |
 | --- | --- |
 | `workflows:trigger` | Trigger workflows |
 | `workflows:read` | List workflows, their runs and trigger sources |
-| `workflows:write` | Create, update and delete workflows |
-| `broadcasts:read` | List broadcasts and preview their audience |
-| `broadcasts:write` | Send, pause, resume and cancel broadcasts |
-| `subscribers:read` | List and get subscribers and tags |
-| `subscribers:write` | Create, update and delete subscribers, their tags and preferences |
+| `workflows:write` | Create, duplicate, update and delete workflows |
+| `broadcasts:read` | Read broadcasts and preview content and audience counts |
+| `broadcasts:write` | Create, edit, delete, send, pause, resume and cancel broadcasts |
+| `subscribers:read` | Read subscribers, tags and broadcast recipient lists |
+| `subscribers:write` | Create, update and delete subscribers, manage tags and update preferences |
+| `subscribers:activity` | Read subscriber activity and email subjects |
+| `emails:read` | Read rendered copies of sent emails |
 | `emails:test` | Preview emails and send test emails |
 | `integrations:read` | List email providers and other integrations |
-| `integrations:write` | Connect, change and remove integrations |
-| `uploads:write` | Upload images for emails |
+| `integrations:write` | Connect, update and remove integrations and set the primary provider |
+| `uploads:write` | Upload images and create thumbnails from video links |
 | `events:read` | List inbound events |
+| `logs:read` | Read API request logs |
 | `analytics:read` | Read analytics and the setup checklist |
 | `billing:read` | Read the workspace's plan and usage |
 
 A few endpoints need you signed in, not an API key: managing workspaces, environments, API keys and your plan. Use the CLI or your agent for those.
 
-To revoke a key, run `subscriber keys revoke <keyId>`. Requests made with it fail straight away.
+To revoke a key, select it in **Settings → API keys** and choose **Revoke key**, or run `subscriber keys revoke <keyId>`. Requests made with it fail straight away.
 
 ## Response codes
 
