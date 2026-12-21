@@ -112,3 +112,24 @@ export const workspaceMembersRelations = relations(
     }),
   }),
 );
+
+export const workspaceInvitations = pgTable(
+  "workspace_invitations",
+  {
+    id: bigserial({ mode: "number" }).primaryKey(),
+    publicId: text()
+      .notNull()
+      .unique()
+      .$defaultFn(() => generateUID()),
+    workspaceId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    email: varchar({ length: 255 }).notNull(),
+    createdBy: bigint({ mode: "number" })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [unique("workspace_invitations_email").on(t.workspaceId, t.email)],
+);

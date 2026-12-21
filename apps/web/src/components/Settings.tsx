@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { TbChevronDown } from "react-icons/tb";
 
 import type {
   EnvironmentDto,
@@ -11,7 +13,9 @@ import { DashboardHeader } from "./DashboardHeader";
 import Environments from "./Environments";
 import GeneralSettings from "./GeneralSettings";
 import Integrations from "./Integrations";
+import { menuContentClass, menuItemClass } from "./menuStyles";
 import { settingsLabels, settingsTabs } from "./settingsTabs";
+import TeamMembers from "./TeamMembers";
 
 export default function Settings({
   tab,
@@ -42,27 +46,68 @@ export default function Settings({
   environmentHref: (id: string) => string;
   environmentName?: string;
 }) {
+  const tabs = settingsTabs.filter(
+    (id) => id !== "api-keys" || workspace?.canDelete,
+  );
   const Page = tab === "api-keys" ? ApiKeys : Integrations;
   return (
     <div className="@container">
       <DashboardHeader title="Settings" compact />
-      <nav
-        aria-label="Settings"
-        className="mb-7 flex justify-between gap-1 overflow-x-auto border-b text-[11px] @xs:text-xs @sm:justify-start @sm:gap-5"
-      >
-        {settingsTabs.map((id) => (
-          <Link
-            key={id}
-            href={href(id)}
-            onNavigate={tab === id ? undefined : guardLink}
-            aria-current={tab === id ? "page" : undefined}
-            className={`shrink-0 border-b pb-3 font-medium @sm:px-1 ${tab === id ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {settingsLabels[id]}
-          </Link>
-        ))}
+      <nav aria-label="Settings" className="mb-7">
+        <div className="@md:hidden">
+          <Menu>
+            <MenuButton className="flex w-full items-center justify-between rounded-md border px-3 py-2 text-xs">
+              {settingsLabels[tab]}
+              <TbChevronDown aria-hidden size={14} />
+            </MenuButton>
+            <MenuItems
+              anchor="bottom start"
+              className={
+                menuContentClass + " w-[var(--button-width)] [--anchor-gap:4px]"
+              }
+            >
+              {tabs.map((id) => (
+                <MenuItem key={id}>
+                  <Link
+                    className={menuItemClass}
+                    href={href(id)}
+                    aria-current={tab === id ? "page" : undefined}
+                    onNavigate={tab === id ? undefined : guardLink}
+                  >
+                    {settingsLabels[id]}
+                  </Link>
+                </MenuItem>
+              ))}
+            </MenuItems>
+          </Menu>
+        </div>
+        <div className="hidden gap-5 border-b text-xs @md:flex">
+          {tabs.map((id) => (
+            <Link
+              key={id}
+              href={href(id)}
+              onNavigate={tab === id ? undefined : guardLink}
+              aria-current={tab === id ? "page" : undefined}
+              className={`shrink-0 border-b pb-2 font-medium @sm:px-1 @sm:pb-3 ${tab === id ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {settingsLabels[id]}
+            </Link>
+          ))}
+        </div>
       </nav>
-      {tab === "environments" ? (
+      {tab === "members" ? (
+        workspace ? (
+          <TeamMembers
+            user={user}
+            workspace={workspace}
+            key={workspace.publicId}
+          />
+        ) : (
+          <p className="text-xs">Loading members…</p>
+        )
+      ) : tab === "api-keys" && !workspace?.canDelete ? (
+        <p className="text-xs">Only workspace admins can manage API keys.</p>
+      ) : tab === "environments" ? (
         <Environments
           user={user}
           workspace={workspace}

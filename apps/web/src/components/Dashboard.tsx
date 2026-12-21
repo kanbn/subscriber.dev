@@ -261,7 +261,9 @@ function Workspace({
     !scoped ? router.query.tab : undefined,
   );
   const workspaceSettings =
-    settingsTab === "general" || settingsTab === "environments";
+    settingsTab === "general" ||
+    settingsTab === "members" ||
+    settingsTab === "environments";
   const showSection =
     !!environment ||
     contextPending ||
@@ -441,6 +443,7 @@ function Workspace({
           <div className="flex flex-col">
             {(workspaceId || result.isPending) && (
               <PlanUsageCard
+                admin={!!workspace?.canDelete}
                 key={workspaceId}
                 workspaceId={workspaceId}
                 user={user}

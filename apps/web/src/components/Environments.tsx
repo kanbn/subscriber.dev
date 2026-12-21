@@ -94,7 +94,7 @@ export default function Environments({
   }, [notice]);
   const client = useQueryClient();
   const queryKey = ["dashboard", user, workspace?.publicId, "environments"];
-  const add = (
+  const add = workspace?.canDelete && (
     <button
       className={listCreateClass + " flex items-center gap-1.5"}
       onClick={() => {
@@ -184,37 +184,39 @@ export default function Environments({
                   </div>
                   <CopyId id={item.publicId} />
                 </div>
-                <Menu>
-                  <MenuButton
-                    className="relative rounded-md p-2 text-muted-foreground hover:bg-border/50 data-open:bg-border/50"
-                    aria-label={`Actions for ${item.name}`}
-                  >
-                    <TbDots size={16} />
-                  </MenuButton>
-                  <MenuItems
-                    anchor="bottom end"
-                    className={menuContentClass + " w-36 [--anchor-gap:4px]"}
-                  >
-                    <MenuItem>
-                      <button
-                        className={menuItemClass}
-                        onClick={() => {
-                          setNotice("");
-                          setPanel({ publicId: item.publicId });
-                        }}
-                      >
-                        <TbPencil size={14} aria-hidden />
-                        Rename
-                      </button>
-                    </MenuItem>
-                  </MenuItems>
-                </Menu>
+                {workspace.canDelete && (
+                  <Menu>
+                    <MenuButton
+                      className="relative rounded-md p-2 text-muted-foreground hover:bg-border/50 data-open:bg-border/50"
+                      aria-label={`Actions for ${item.name}`}
+                    >
+                      <TbDots size={16} />
+                    </MenuButton>
+                    <MenuItems
+                      anchor="bottom end"
+                      className={menuContentClass + " w-36 [--anchor-gap:4px]"}
+                    >
+                      <MenuItem>
+                        <button
+                          className={menuItemClass}
+                          onClick={() => {
+                            setNotice("");
+                            setPanel({ publicId: item.publicId });
+                          }}
+                        >
+                          <TbPencil size={14} aria-hidden />
+                          Rename
+                        </button>
+                      </MenuItem>
+                    </MenuItems>
+                  </Menu>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {workspace && (creating || selected) && (
+      {workspace?.canDelete && (creating || selected) && (
         <EnvironmentPanel
           key={creating ? "create" : selected?.publicId}
           workspace={workspace}

@@ -4,6 +4,8 @@ import type { dbClient } from "@subscriber.dev/db/client";
 
 import { WorkspaceService } from "../workspace.service.js";
 
+vi.mock("../requireAdmin.js", () => ({ requireAdmin: vi.fn() }));
+
 function makeMockDb(returning: unknown[], rows: unknown[] = []) {
   const values = vi
     .fn()

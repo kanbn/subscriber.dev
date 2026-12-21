@@ -1,12 +1,13 @@
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { verifyJwsAccessToken } from "better-auth/oauth2";
 import { bearer, deviceAuthorization, jwt } from "better-auth/plugins";
 import { magicLink } from "better-auth/plugins/magic-link";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import { administersWorkspace } from "@subscriber.dev/db/repository/team.repo";
 import * as schema from "@subscriber.dev/db/schema";
 import { sendEmail } from "@subscriber.dev/email";
 
@@ -72,7 +73,7 @@ export const initAuth = (db: dbClient) => {
   return betterAuth({
     disabledPaths: ["/token"],
     hooks: { before: inferNativeMcpClients },
-    secret: process.env.BETTER_AUTH_SECRET!,
+    secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.NEXT_PUBLIC_BASE_URL,
     trustedOrigins: process.env.BETTER_AUTH_TRUSTED_ORIGINS
       ? [
@@ -112,9 +113,17 @@ export const initAuth = (db: dbClient) => {
     user: {
       deleteUser: {
         enabled: true,
+        beforeDelete: async (user) => {
+          if (await administersWorkspace(db, Number(user.id)))
+            throw new APIError("FORBIDDEN", {
+              message:
+                "Leave or delete the workspaces you administer before deleting your account.",
+            });
+        },
       },
       additionalFields: {
         publicId: {
+          input: false,
           type: "string",
           required: true,
         },

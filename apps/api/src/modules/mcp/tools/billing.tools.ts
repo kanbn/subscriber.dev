@@ -2,11 +2,10 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { Tool } from "@rekog/mcp-nest";
 import { z } from "zod";
 
-import type { dbClient } from "@subscriber.dev/db/client";
-
 import { track } from "../../../posthog.js";
 import { BillingService } from "../../billing/billing.service.js";
 import { CreateCheckoutSchema } from "../../billing/dto/billing.dto.js";
+import { requireAdmin } from "../../workspace/requireAdmin.js";
 import { WorkspaceService } from "../../workspace/workspace.service.js";
 import { requireMcpDb, requireMcpUser } from "../mcp-user.util.js";
 
@@ -21,7 +20,7 @@ export class BillingTools {
 
   private async workspace(rawRequest: RawRequest, workspaceId: string) {
     const user = requireMcpUser(rawRequest) as { id: number; email: string };
-    const db = requireMcpDb(rawRequest) as dbClient;
+    const db = requireMcpDb(rawRequest);
     const workspace = await this.workspaceService.getWorkspaceForUser(
       db,
       user.id,
@@ -65,6 +64,7 @@ export class BillingTools {
       rawRequest,
       args.workspaceId,
     );
+    await requireAdmin(db, workspace.id, user.id);
     const link = await this.billingService.createCheckoutLink(
       db,
       workspace,
@@ -91,10 +91,11 @@ export class BillingTools {
     _context: unknown,
     rawRequest: RawRequest,
   ) {
-    const { db, workspace } = await this.workspace(
+    const { db, workspace, user } = await this.workspace(
       rawRequest,
       args.workspaceId,
     );
+    await requireAdmin(db, workspace.id, user.id);
     return this.billingService.createPortalLink(db, workspace.id);
   }
 }

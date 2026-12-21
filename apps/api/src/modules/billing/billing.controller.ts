@@ -35,6 +35,7 @@ import {
 } from "../../common/environmentKey.js";
 import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { track } from "../../posthog.js";
+import { requireAdmin } from "../workspace/requireAdmin.js";
 import { WorkspaceService } from "../workspace/workspace.service.js";
 import { BillingService } from "./billing.service.js";
 import {
@@ -105,6 +106,7 @@ export class BillingController {
     @Body() input: CreateCheckoutDto,
   ): Promise<BillingLinkResponseDto> {
     const { db, workspace } = await this.workspace(user.id, workspaceId);
+    await requireAdmin(db, workspace.id, user.id);
     const link = await this.billingService.createCheckoutLink(
       db,
       workspace,
@@ -133,6 +135,7 @@ export class BillingController {
     @Param("workspaceId") workspaceId: string,
   ): Promise<BillingLinkResponseDto> {
     const { db, workspace } = await this.workspace(user.id, workspaceId);
+    await requireAdmin(db, workspace.id, user.id);
     return this.billingService.createPortalLink(db, workspace.id);
   }
 
@@ -149,6 +152,7 @@ export class BillingController {
     @Param("workspaceId") workspaceId: string,
   ): Promise<BillingLinkResponseDto> {
     const { db, workspace } = await this.workspace(user.id, workspaceId);
+    await requireAdmin(db, workspace.id, user.id);
     const link = await this.billingService.createHostedBillingLink(
       db,
       workspace,

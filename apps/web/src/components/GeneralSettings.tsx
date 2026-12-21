@@ -179,7 +179,7 @@ export default function GeneralSettings({
   }
 
   async function save() {
-    if (saving || !dirty || !name.trim()) return;
+    if (!workspace.canDelete || saving || !dirty || !name.trim()) return;
     setSaving(true);
     setError("");
     try {
@@ -241,7 +241,7 @@ export default function GeneralSettings({
               required
               maxLength={255}
               value={name}
-              disabled={saving}
+              disabled={saving || !workspace.canDelete}
               onChange={(event) => edit({ ...draft, name: event.target.value })}
             />
           </label>
@@ -267,7 +267,7 @@ export default function GeneralSettings({
               rows={3}
               maxLength={500}
               value={address}
-              disabled={saving}
+              disabled={saving || !workspace.canDelete}
               placeholder="Your business address"
               className={field + " resize-y"}
               onChange={(event) =>
@@ -299,7 +299,7 @@ export default function GeneralSettings({
               aria-labelledby="branding"
               aria-describedby="branding-info"
               checked={!paid || poweredBy}
-              disabled={saving || !paid}
+              disabled={saving || !paid || !workspace.canDelete}
               onChange={(value) => edit({ ...draft, poweredBy: value })}
               className="group flex h-4 w-7 shrink-0 items-center rounded-full bg-muted-foreground/40 p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 data-checked:bg-foreground"
             >
@@ -337,7 +337,7 @@ export default function GeneralSettings({
         {dirty && (
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || !workspace.canDelete}
             className="rounded-md border px-3 py-2 hover:bg-border/40"
             onClick={() => edit({})}
           >
@@ -346,7 +346,7 @@ export default function GeneralSettings({
         )}
         <button
           className={listCreateClass}
-          disabled={!dirty || saving || !name.trim()}
+          disabled={!workspace.canDelete || !dirty || saving || !name.trim()}
         >
           {saving ? "Saving…" : "Save changes"}
         </button>

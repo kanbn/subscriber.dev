@@ -12,10 +12,12 @@ const actionClass =
 const footerClass = `${actionClass} flex w-full items-center justify-between border-t pt-2 font-medium`;
 
 export function PlanUsageCard({
+  admin,
   collapsed,
   workspaceId,
   user,
 }: {
+  admin: boolean;
   collapsed: boolean;
   workspaceId: string;
   user: string;
@@ -166,7 +168,7 @@ export function PlanUsageCard({
                 <p className="font-semibold">
                   <span className="capitalize">{billing.plan}</span> plan
                 </p>
-                {billing.enabled && billing.plan !== "free" && (
+                {admin && billing.enabled && billing.plan !== "free" && (
                   <button
                     type="button"
                     aria-label={opening ? "Opening Stripe…" : "Manage billing"}
@@ -208,7 +210,8 @@ export function PlanUsageCard({
                   </time>
                 </p>
               )}
-              {billing.enabled &&
+              {admin &&
+                billing.enabled &&
                 (custom ? (
                   <a href="mailto:sales@subscriber.dev" className={footerClass}>
                     Contact sales <TbArrowUpRight aria-hidden size={14} />

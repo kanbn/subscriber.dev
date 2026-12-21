@@ -153,6 +153,65 @@ export interface RenameEnvironmentDto {
   name: string;
 }
 
+export type TeamDtoMembersItemRole = typeof TeamDtoMembersItemRole[keyof typeof TeamDtoMembersItemRole];
+
+
+export const TeamDtoMembersItemRole = {
+  admin: 'admin',
+  member: 'member',
+  guest: 'guest',
+} as const;
+
+export type TeamDtoMembersItem = {
+  publicId: string;
+  /** @nullable */
+  name: string | null;
+  email: string;
+  /** @nullable */
+  image: string | null;
+  role: TeamDtoMembersItemRole;
+  self: boolean;
+};
+
+export type TeamDtoInvitationsItem = {
+  publicId: string;
+  email: string;
+  expiresAt: string;
+};
+
+export interface TeamDto {
+  admin: boolean;
+  members: TeamDtoMembersItem[];
+  invitations: TeamDtoInvitationsItem[];
+}
+
+export interface InviteDto {
+  email: string;
+}
+
+export interface InviteResultDto {
+  publicId: string;
+  sent: boolean;
+}
+
+export type MemberActionDtoAction = typeof MemberActionDtoAction[keyof typeof MemberActionDtoAction];
+
+
+export const MemberActionDtoAction = {
+  admin: 'admin',
+  member: 'member',
+  remove: 'remove',
+} as const;
+
+export interface MemberActionDto {
+  action: MemberActionDtoAction;
+}
+
+export interface InvitedWorkspaceDto {
+  name: string;
+  publicId: string;
+}
+
 /**
  * The current plan, e.g. "growth".
  */
@@ -4225,6 +4284,663 @@ export const useRenameEnvironment = <TError = void,
         TContext
       > => {
       return useMutation(getRenameEnvironmentMutationOptions(options), queryClient);
+    }
+
+export type getWorkspaceTeamResponse200 = {
+  data: TeamDto
+  status: 200
+}
+
+export type getWorkspaceTeamResponseSuccess = (getWorkspaceTeamResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getWorkspaceTeamResponse = (getWorkspaceTeamResponseSuccess)
+
+export const getGetWorkspaceTeamUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/members`
+}
+
+export const getWorkspaceTeam = async (workspaceId: string, options?: Parameters<typeof customFetch>[1]): Promise<getWorkspaceTeamResponse> => {
+
+  return customFetch<getWorkspaceTeamResponse>(getGetWorkspaceTeamUrl(workspaceId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkspaceTeamQueryKey = (workspaceId: string,) => {
+    return [
+    `/workspaces/${workspaceId}/members`
+    ] as const;
+    }
+
+
+export const getGetWorkspaceTeamQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspaceTeam>>, TError = unknown>(workspaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkspaceTeamQueryKey(workspaceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceTeam>>> = ({ signal }) => getWorkspaceTeam(workspaceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: workspaceId !== null && workspaceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorkspaceTeamQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceTeam>>>
+export type GetWorkspaceTeamQueryError = unknown
+
+
+export function useGetWorkspaceTeam<TData = Awaited<ReturnType<typeof getWorkspaceTeam>>, TError = unknown>(
+ workspaceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceTeam>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceTeam>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkspaceTeam<TData = Awaited<ReturnType<typeof getWorkspaceTeam>>, TError = unknown>(
+ workspaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceTeam>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceTeam>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkspaceTeam<TData = Awaited<ReturnType<typeof getWorkspaceTeam>>, TError = unknown>(
+ workspaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetWorkspaceTeam<TData = Awaited<ReturnType<typeof getWorkspaceTeam>>, TError = unknown>(
+ workspaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTeam>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorkspaceTeamQueryOptions(workspaceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type inviteWorkspaceMemberResponse201 = {
+  data: InviteResultDto
+  status: 201
+}
+
+export type inviteWorkspaceMemberResponseSuccess = (inviteWorkspaceMemberResponse201) & {
+  headers: Headers;
+};
+;
+
+export type inviteWorkspaceMemberResponse = (inviteWorkspaceMemberResponseSuccess)
+
+export const getInviteWorkspaceMemberUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations`
+}
+
+export const inviteWorkspaceMember = async (workspaceId: string,
+    inviteDto: InviteDto, options?: Parameters<typeof customFetch>[1]): Promise<inviteWorkspaceMemberResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<inviteWorkspaceMemberResponse>(getInviteWorkspaceMemberUrl(workspaceId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inviteDto)
+  }
+);}
+
+
+
+
+
+export const getInviteWorkspaceMemberMutationKey = () => ['inviteWorkspaceMember'] as const;
+
+export const getInviteWorkspaceMemberMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteWorkspaceMember>>, TError,InviteWorkspaceMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteWorkspaceMember>>, TError,InviteWorkspaceMemberMutationVariables, TContext> => {
+
+const mutationKey = getInviteWorkspaceMemberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteWorkspaceMember>>, InviteWorkspaceMemberMutationVariables> = (props) => {
+          const {workspaceId,data} = props ?? {};
+
+          return  inviteWorkspaceMember(workspaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteWorkspaceMemberMutationResult = NonNullable<Awaited<ReturnType<typeof inviteWorkspaceMember>>>
+    export type InviteWorkspaceMemberMutationBody = InviteDto
+    export type InviteWorkspaceMemberMutationError = unknown
+    export type InviteWorkspaceMemberMutationVariables = {workspaceId: string;data: InviteDto}
+
+    export const useInviteWorkspaceMember = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteWorkspaceMember>>, TError,InviteWorkspaceMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inviteWorkspaceMember>>,
+        TError,
+        InviteWorkspaceMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInviteWorkspaceMemberMutationOptions(options), queryClient);
+    }
+
+export type resendWorkspaceInvitationResponse201 = {
+  data: InviteResultDto
+  status: 201
+}
+
+export type resendWorkspaceInvitationResponseSuccess = (resendWorkspaceInvitationResponse201) & {
+  headers: Headers;
+};
+;
+
+export type resendWorkspaceInvitationResponse = (resendWorkspaceInvitationResponseSuccess)
+
+export const getResendWorkspaceInvitationUrl = (workspaceId: string,
+    invitationId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations/${invitationId}`
+}
+
+export const resendWorkspaceInvitation = async (workspaceId: string,
+    invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<resendWorkspaceInvitationResponse> => {
+
+  return customFetch<resendWorkspaceInvitationResponse>(getResendWorkspaceInvitationUrl(workspaceId,invitationId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendWorkspaceInvitationMutationKey = () => ['resendWorkspaceInvitation'] as const;
+
+export const getResendWorkspaceInvitationMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWorkspaceInvitation>>, TError,ResendWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendWorkspaceInvitation>>, TError,ResendWorkspaceInvitationMutationVariables, TContext> => {
+
+const mutationKey = getResendWorkspaceInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendWorkspaceInvitation>>, ResendWorkspaceInvitationMutationVariables> = (props) => {
+          const {workspaceId,invitationId} = props ?? {};
+
+          return  resendWorkspaceInvitation(workspaceId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendWorkspaceInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof resendWorkspaceInvitation>>>
+
+    export type ResendWorkspaceInvitationMutationError = unknown
+    export type ResendWorkspaceInvitationMutationVariables = {workspaceId: string;invitationId: string}
+
+    export const useResendWorkspaceInvitation = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWorkspaceInvitation>>, TError,ResendWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendWorkspaceInvitation>>,
+        TError,
+        ResendWorkspaceInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendWorkspaceInvitationMutationOptions(options), queryClient);
+    }
+
+export type cancelWorkspaceInvitationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelWorkspaceInvitationResponseSuccess = (cancelWorkspaceInvitationResponse204) & {
+  headers: Headers;
+};
+;
+
+export type cancelWorkspaceInvitationResponse = (cancelWorkspaceInvitationResponseSuccess)
+
+export const getCancelWorkspaceInvitationUrl = (workspaceId: string,
+    invitationId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations/${invitationId}`
+}
+
+export const cancelWorkspaceInvitation = async (workspaceId: string,
+    invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<cancelWorkspaceInvitationResponse> => {
+
+  return customFetch<cancelWorkspaceInvitationResponse>(getCancelWorkspaceInvitationUrl(workspaceId,invitationId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelWorkspaceInvitationMutationKey = () => ['cancelWorkspaceInvitation'] as const;
+
+export const getCancelWorkspaceInvitationMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelWorkspaceInvitation>>, TError,CancelWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelWorkspaceInvitation>>, TError,CancelWorkspaceInvitationMutationVariables, TContext> => {
+
+const mutationKey = getCancelWorkspaceInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelWorkspaceInvitation>>, CancelWorkspaceInvitationMutationVariables> = (props) => {
+          const {workspaceId,invitationId} = props ?? {};
+
+          return  cancelWorkspaceInvitation(workspaceId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelWorkspaceInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof cancelWorkspaceInvitation>>>
+
+    export type CancelWorkspaceInvitationMutationError = unknown
+    export type CancelWorkspaceInvitationMutationVariables = {workspaceId: string;invitationId: string}
+
+    export const useCancelWorkspaceInvitation = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelWorkspaceInvitation>>, TError,CancelWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelWorkspaceInvitation>>,
+        TError,
+        CancelWorkspaceInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelWorkspaceInvitationMutationOptions(options), queryClient);
+    }
+
+export type changeWorkspaceMemberResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeWorkspaceMemberResponseSuccess = (changeWorkspaceMemberResponse204) & {
+  headers: Headers;
+};
+;
+
+export type changeWorkspaceMemberResponse = (changeWorkspaceMemberResponseSuccess)
+
+export const getChangeWorkspaceMemberUrl = (workspaceId: string,
+    person: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/members/${person}`
+}
+
+export const changeWorkspaceMember = async (workspaceId: string,
+    person: string,
+    memberActionDto: MemberActionDto, options?: Parameters<typeof customFetch>[1]): Promise<changeWorkspaceMemberResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<changeWorkspaceMemberResponse>(getChangeWorkspaceMemberUrl(workspaceId,person),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(memberActionDto)
+  }
+);}
+
+
+
+
+
+export const getChangeWorkspaceMemberMutationKey = () => ['changeWorkspaceMember'] as const;
+
+export const getChangeWorkspaceMemberMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeWorkspaceMember>>, TError,ChangeWorkspaceMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeWorkspaceMember>>, TError,ChangeWorkspaceMemberMutationVariables, TContext> => {
+
+const mutationKey = getChangeWorkspaceMemberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeWorkspaceMember>>, ChangeWorkspaceMemberMutationVariables> = (props) => {
+          const {workspaceId,person,data} = props ?? {};
+
+          return  changeWorkspaceMember(workspaceId,person,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeWorkspaceMemberMutationResult = NonNullable<Awaited<ReturnType<typeof changeWorkspaceMember>>>
+    export type ChangeWorkspaceMemberMutationBody = MemberActionDto
+    export type ChangeWorkspaceMemberMutationError = unknown
+    export type ChangeWorkspaceMemberMutationVariables = {workspaceId: string;person: string;data: MemberActionDto}
+
+    export const useChangeWorkspaceMember = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeWorkspaceMember>>, TError,ChangeWorkspaceMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeWorkspaceMember>>,
+        TError,
+        ChangeWorkspaceMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeWorkspaceMemberMutationOptions(options), queryClient);
+    }
+
+export type getWorkspaceInvitationResponse200 = {
+  data: InvitedWorkspaceDto
+  status: 200
+}
+
+export type getWorkspaceInvitationResponseSuccess = (getWorkspaceInvitationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getWorkspaceInvitationResponse = (getWorkspaceInvitationResponseSuccess)
+
+export const getGetWorkspaceInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/workspace-invitations/${invitationId}`
+}
+
+export const getWorkspaceInvitation = async (invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<getWorkspaceInvitationResponse> => {
+
+  return customFetch<getWorkspaceInvitationResponse>(getGetWorkspaceInvitationUrl(invitationId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkspaceInvitationQueryKey = (invitationId: string,) => {
+    return [
+    `/workspace-invitations/${invitationId}`
+    ] as const;
+    }
+
+
+export const getGetWorkspaceInvitationQueryOptions = <TData = Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError = unknown>(invitationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkspaceInvitationQueryKey(invitationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceInvitation>>> = ({ signal }) => getWorkspaceInvitation(invitationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: invitationId !== null && invitationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWorkspaceInvitationQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceInvitation>>>
+export type GetWorkspaceInvitationQueryError = unknown
+
+
+export function useGetWorkspaceInvitation<TData = Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError = unknown>(
+ invitationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceInvitation>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceInvitation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkspaceInvitation<TData = Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError = unknown>(
+ invitationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceInvitation>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceInvitation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWorkspaceInvitation<TData = Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError = unknown>(
+ invitationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetWorkspaceInvitation<TData = Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError = unknown>(
+ invitationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceInvitation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWorkspaceInvitationQueryOptions(invitationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type acceptWorkspaceInvitationResponse200 = {
+  data: InvitedWorkspaceDto
+  status: 200
+}
+
+export type acceptWorkspaceInvitationResponseSuccess = (acceptWorkspaceInvitationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type acceptWorkspaceInvitationResponse = (acceptWorkspaceInvitationResponseSuccess)
+
+export const getAcceptWorkspaceInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/workspace-invitations/${invitationId}`
+}
+
+export const acceptWorkspaceInvitation = async (invitationId: string, options?: Parameters<typeof customFetch>[1]): Promise<acceptWorkspaceInvitationResponse> => {
+
+  return customFetch<acceptWorkspaceInvitationResponse>(getAcceptWorkspaceInvitationUrl(invitationId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAcceptWorkspaceInvitationMutationKey = () => ['acceptWorkspaceInvitation'] as const;
+
+export const getAcceptWorkspaceInvitationMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptWorkspaceInvitation>>, TError,AcceptWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptWorkspaceInvitation>>, TError,AcceptWorkspaceInvitationMutationVariables, TContext> => {
+
+const mutationKey = getAcceptWorkspaceInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptWorkspaceInvitation>>, AcceptWorkspaceInvitationMutationVariables> = (props) => {
+          const {invitationId} = props ?? {};
+
+          return  acceptWorkspaceInvitation(invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptWorkspaceInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof acceptWorkspaceInvitation>>>
+
+    export type AcceptWorkspaceInvitationMutationError = unknown
+    export type AcceptWorkspaceInvitationMutationVariables = {invitationId: string}
+
+    export const useAcceptWorkspaceInvitation = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptWorkspaceInvitation>>, TError,AcceptWorkspaceInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptWorkspaceInvitation>>,
+        TError,
+        AcceptWorkspaceInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptWorkspaceInvitationMutationOptions(options), queryClient);
     }
 
 export type getBillingResponse200 = {
