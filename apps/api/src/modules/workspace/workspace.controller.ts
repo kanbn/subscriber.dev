@@ -25,7 +25,10 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
 import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { track } from "../../posthog.js";
 import { UserService } from "../user/user.service.js";
-import { CreateEnvironmentDto } from "./dto/create-environment.dto.js";
+import {
+  CreateEnvironmentDto,
+  RenameEnvironmentDto,
+} from "./dto/create-environment.dto.js";
 import {
   CreateWorkspaceDto,
   CreateWorkspaceResponseDto,
@@ -71,7 +74,7 @@ export class WorkspaceController {
     @Body() input: CreateWorkspaceDto,
   ): Promise<CreateWorkspaceResponseDto> {
     const db = createDrizzleClient();
-    const userRecord = await this.userService.getUser(db, user.id);
+    await this.userService.getUser(db, user.id);
 
     const { workspaceId, ...result } =
       await this.workspaceService.createWorkspace(db, user.id, {
@@ -157,6 +160,7 @@ export class WorkspaceController {
   @ApiParam({ name: "workspaceId", type: "string" })
   @ApiResponse({ status: 201, type: EnvironmentDto })
   @ApiResponse({ status: 404, description: "Workspace not found" })
+  @ApiResponse({ status: 409, description: "Environment name already in use" })
   async createEnvironment(
     @CurrentUser() user: User,
     @Param("workspaceId") workspaceId: string,
@@ -175,5 +179,41 @@ export class WorkspaceController {
     return this.workspaceService.createEnvironment(db, workspace.id, user.id, {
       name: input.name,
     });
+  }
+
+  @Patch(":workspaceId/environments/:environmentId")
+  @ApiTags("Environments")
+  @ApiOperation({
+    operationId: "renameEnvironment",
+    summary: "Rename an environment without changing its ID or slug",
+  })
+  @ApiParam({ name: "workspaceId", type: "string" })
+  @ApiParam({ name: "environmentId", type: "string" })
+  @ApiResponse({ status: 200, type: EnvironmentDto })
+  @ApiResponse({
+    status: 404,
+    description: "Workspace or environment not found",
+  })
+  @ApiResponse({ status: 409, description: "Environment name already in use" })
+  async renameEnvironment(
+    @CurrentUser() user: User,
+    @Param("workspaceId") workspaceId: string,
+    @Param("environmentId") environmentId: string,
+    @Body() input: RenameEnvironmentDto,
+  ): Promise<EnvironmentDto> {
+    const db = createDrizzleClient();
+    const workspace = await this.workspaceService.getWorkspaceForUser(
+      db,
+      user.id,
+      workspaceId,
+    );
+    if (!workspace) throw new NotFoundException("Workspace not found");
+    return this.workspaceService.renameEnvironment(
+      db,
+      workspace.id,
+      user.id,
+      environmentId,
+      input.name,
+    );
   }
 }

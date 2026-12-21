@@ -116,6 +116,10 @@ export type Environment = {
     slug: string;
 };
 
+export type RenameEnvironmentRequest = {
+    name: string;
+};
+
 export type BillingResponse = {
     /**
      * False when billing is off, e.g. on a self-hosted install.

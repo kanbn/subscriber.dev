@@ -24,6 +24,7 @@ const mockUser = {
 const mockWorkspaceService = {
   getWorkspaceForUser: vi.fn(),
   createEnvironment: vi.fn(),
+  renameEnvironment: vi.fn(),
   updateWorkspace: vi.fn(),
 };
 
@@ -130,5 +131,35 @@ describe("updateWorkspace", () => {
       controller.updateWorkspace(mockUser, "ws_missing", { name: "New name" }),
     ).rejects.toThrow(NotFoundException);
     expect(mockWorkspaceService.updateWorkspace).not.toHaveBeenCalled();
+  });
+});
+
+describe("renameEnvironment", () => {
+  it("scopes updates to a workspace the user belongs to", async () => {
+    mockWorkspaceService.getWorkspaceForUser.mockResolvedValue({ id: 10 });
+    await controller.renameEnvironment(mockUser, "ws_abc", "env_abc", {
+      name: "QA",
+    });
+    expect(mockWorkspaceService.getWorkspaceForUser).toHaveBeenCalledWith(
+      {},
+      mockUser.id,
+      "ws_abc",
+    );
+    expect(mockWorkspaceService.renameEnvironment).toHaveBeenCalledWith(
+      {},
+      10,
+      mockUser.id,
+      "env_abc",
+      "QA",
+    );
+  });
+  it("does not rename anything if membership is missing", async () => {
+    mockWorkspaceService.getWorkspaceForUser.mockResolvedValue(undefined);
+    await expect(
+      controller.renameEnvironment(mockUser, "ws_missing", "env_abc", {
+        name: "QA",
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(mockWorkspaceService.renameEnvironment).not.toHaveBeenCalled();
   });
 });

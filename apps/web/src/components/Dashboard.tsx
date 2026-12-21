@@ -13,7 +13,6 @@ import {
 } from "@subscriber.dev/api-client/hooks";
 import { authClient } from "@subscriber.dev/auth/client";
 
-import type { SettingsTab } from "~/components/Settings";
 import shareAnimation from "~/assets/system-regular-1-share.json";
 import analyticsAnimation from "~/assets/system-regular-10-analytics.json";
 import settingsAnimation from "~/assets/system-regular-63-settings-cog.json";
@@ -29,11 +28,16 @@ import {
 import { BroadcastList } from "~/components/BroadcastList";
 import { DashboardHeader } from "~/components/DashboardHeader";
 import { DashboardLayout } from "~/components/DashboardLayout";
+import {
+  environmentLabels,
+  selectEnvironment,
+} from "~/components/environmentSelection";
 import LottieIcon from "~/components/LottieIcon";
 import { monoStack } from "~/components/Marketing";
 import { Overview } from "~/components/Overview";
 import { PageHead } from "~/components/PageHead";
 import { PlanUsageCard } from "~/components/PlanUsageCard";
+import { settingsLabels, settingsTabFor } from "~/components/settingsTabs";
 import { SubscriberList } from "~/components/SubscriberList";
 import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
 import { WorkflowList } from "~/components/WorkflowList";
@@ -57,13 +61,9 @@ export default function Dashboard() {
     <div style={{ fontFamily: monoStack }}>
       <PageHead
         title={
-          router.pathname.endsWith("/settings/api-keys")
-            ? "API keys · subscriber.dev"
-            : router.pathname.endsWith("/settings/general")
-              ? "General settings · subscriber.dev"
-              : router.pathname.endsWith("/settings/integrations")
-                ? "Integrations · subscriber.dev"
-                : "Overview · subscriber.dev"
+          router.pathname.includes("/settings/")
+            ? `${settingsLabels[settingsTabFor(router.pathname)]} · Settings · subscriber.dev`
+            : "Overview · subscriber.dev"
         }
       />
       <Workspace
@@ -145,11 +145,19 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const [animation, replay] = useState({ icon: "", index: 0 });
   const [collapsed, collapse] = useState(false);
   useIsomorphicLayoutEffect(() => {
-    collapse(localStorage.getItem("subscriber.sidebar-collapsed") === "true");
+    try {
+      collapse(localStorage.getItem("subscriber.sidebar-collapsed") === "true");
+    } catch {
+      /* Storage can be disabled. */
+    }
   }, []);
   const toggleCollapse = () => {
     collapse(!collapsed);
-    localStorage.setItem("subscriber.sidebar-collapsed", String(!collapsed));
+    try {
+      localStorage.setItem("subscriber.sidebar-collapsed", String(!collapsed));
+    } catch {
+      /* Keep the in-memory selection. */
+    }
   };
   const result = useGetWorkspaces({
     query: {
@@ -172,28 +180,52 @@ function Workspace({ user, email }: { user: string; email: string }) {
     environments.data?.status === 200
       ? environments.data.data.environments
       : [];
-  const environment = router.query.environmentPublicId
-    ? choices.find((item) => item.publicId === router.query.environmentPublicId)
-    : choices[0];
+  const preferenceKey = `subscriber.environment:${user}:${workspaceId}`;
+  const requested = router.query.environmentPublicId;
+  let remembered: string | null = null;
+  if (router.isReady && requested === undefined && workspaceId) {
+    try {
+      remembered = localStorage.getItem(preferenceKey);
+    } catch {
+      /* Default to the first environment. */
+    }
+  }
+  const labelledChoices = environmentLabels(choices);
+  const environment = selectEnvironment(
+    labelledChoices,
+    requested,
+    remembered,
+    environments.isSuccess && environments.fetchStatus === "idle",
+  );
+  const loadingEnvironments =
+    environments.isPending ||
+    (!environment && environments.fetchStatus !== "idle");
   const contextPending =
-    result.isPending || (Boolean(workspace) && environments.isPending);
+    result.isPending || (Boolean(workspace) && loadingEnvironments);
   const envId = environment?.publicId ?? "";
   const viewKey =
     typeof router.query.environmentPublicId === "string"
       ? router.query.environmentPublicId
       : envId;
-  const settingsTab: SettingsTab =
-    router.pathname.endsWith("/settings/api-keys") ||
-    (!scoped && router.query.tab === "api-keys")
-      ? "api-keys"
-      : router.pathname.endsWith("/settings/integrations") ||
-          (!scoped && router.query.tab === "integrations")
-        ? "integrations"
-        : "general";
+  useEffect(() => {
+    if (!router.isReady || !envId || !workspaceId || requested !== envId)
+      return;
+    try {
+      localStorage.setItem(preferenceKey, envId);
+    } catch {
+      /* Explicit links still work without storage. */
+    }
+  }, [router.isReady, envId, workspaceId, requested, preferenceKey]);
+  const settingsTab = settingsTabFor(
+    router.pathname,
+    !scoped ? router.query.tab : undefined,
+  );
+  const workspaceSettings =
+    settingsTab === "general" || settingsTab === "environments";
   const showSection =
     !!environment ||
     contextPending ||
-    (section === "Settings" && settingsTab === "general");
+    (section === "Settings" && workspaceSettings);
   function destination(
     name: (typeof menu)[number]["name"],
     envId = environment?.publicId,
@@ -208,6 +240,12 @@ function Workspace({ user, email }: { user: string; email: string }) {
     if (name === "Settings" && tab !== "general") query.set("tab", tab);
     if (name !== "Overview") query.set("view", name.toLowerCase());
     return query.size ? `/overview?${query}` : "/overview";
+  }
+  function switchTarget(id: string, wsId = workspaceId) {
+    const target = destination(section, id, wsId);
+    if (section === "Activity" && requests)
+      return id ? target + "/requests" : target + "&tab=requests";
+    return target;
   }
   // Resolve existing bookmarks to the canonical nested routes.
   const legacyRequests =
@@ -224,7 +262,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
   useEffect(() => {
     if (
       router.isReady &&
-      environment &&
+      envId &&
       (!scoped || slug === "logs" || legacyRequests || legacyActivity)
     )
       void router.replace(sectionUrl);
@@ -232,7 +270,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     router,
     scoped,
     slug,
-    environment,
+    envId,
     sectionUrl,
     legacyRequests,
     legacyActivity,
@@ -279,11 +317,22 @@ function Workspace({ user, email }: { user: string; email: string }) {
               <WorkspaceMenu
                 workspace={workspace}
                 availableWorkspaces={items}
-                isLoading={result.isPending}
+                environment={environment}
+                environments={labelledChoices}
+                isLoading={contextPending}
+                switchEnvironment={(id) => {
+                  if (
+                    id !== envId &&
+                    ((section === "Settings" && settingsTab === "general") ||
+                      canLeave())
+                  )
+                    void router.push(switchTarget(id));
+                  closeSideNav();
+                }}
                 isCollapsed={collapsed}
                 switchWorkspace={(item) => {
                   if (item.publicId !== workspaceId && canLeave())
-                    void router.push(destination(section, "", item.publicId));
+                    void router.push(switchTarget("", item.publicId));
                   closeSideNav();
                 }}
               />
@@ -369,7 +418,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
         className={
           broadcastPage || editing
             ? "h-full min-w-0"
-            : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-28 md:py-12"
+            : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-10 md:py-12 lg:px-28"
         }
       >
         {workspace || contextPending ? (
@@ -405,12 +454,19 @@ function Workspace({ user, email }: { user: string; email: string }) {
                   href={(tab) =>
                     destination("Settings", envId, workspaceId, tab)
                   }
-                  key={settingsTab === "general" ? workspaceId : viewKey}
+                  key={workspaceSettings ? workspaceId : viewKey}
                   environment={envId}
                   user={user}
                   environments={choices}
-                  onEnvironmentChange={(id) =>
-                    void router.push(destination("Settings", id))
+                  loading={loadingEnvironments}
+                  environmentName={environment?.name}
+                  retry={
+                    environments.isError
+                      ? () => void environments.refetch()
+                      : undefined
+                  }
+                  environmentHref={(id) =>
+                    destination("Settings", id, workspaceId, "environments")
                   }
                 />
               ) : section === "Subscribers" ? (

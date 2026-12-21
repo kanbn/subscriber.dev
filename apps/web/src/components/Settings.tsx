@@ -1,19 +1,17 @@
 import Link from "next/link";
 
-import type { WorkspaceDto } from "@subscriber.dev/api-client/hooks";
+import type {
+  EnvironmentDto,
+  WorkspaceDto,
+} from "@subscriber.dev/api-client/hooks";
 
+import type { SettingsTab } from "./settingsTabs";
 import ApiKeys from "./ApiKeys";
 import { DashboardHeader } from "./DashboardHeader";
-import { DashboardSelect } from "./DashboardSelect";
+import Environments from "./Environments";
 import GeneralSettings from "./GeneralSettings";
 import Integrations from "./Integrations";
-
-const tabs = [
-  ["general", "General"],
-  ["integrations", "Integrations"],
-  ["api-keys", "API keys"],
-] as const;
-export type SettingsTab = (typeof tabs)[number][0];
+import { settingsLabels, settingsTabs } from "./settingsTabs";
 
 export default function Settings({
   tab,
@@ -24,7 +22,10 @@ export default function Settings({
   user,
   environment,
   environments,
-  onEnvironmentChange,
+  loading,
+  retry,
+  environmentHref,
+  environmentName,
 }: {
   tab: SettingsTab;
   workspace?: WorkspaceDto;
@@ -33,45 +34,43 @@ export default function Settings({
   href: (tab: SettingsTab) => string;
   user: string;
   environment: string;
-  environments: { publicId: string; name: string }[];
-  onEnvironmentChange: (id: string) => void;
+  environments: EnvironmentDto[];
+  loading: boolean;
+  retry?: () => void;
+  environmentHref: (id: string) => string;
+  environmentName?: string;
 }) {
-  const current = environments.find((e) => e.publicId === environment);
   const Page = tab === "api-keys" ? ApiKeys : Integrations;
   return (
-    <>
-      <DashboardHeader title="Settings" compact>
-        {tab === "general" ? null : environments.length > 1 ? (
-          <DashboardSelect
-            label="Environment"
-            compact
-            value={environment}
-            options={environments.map((e) => [e.publicId, e.name] as const)}
-            onChange={onEnvironmentChange}
-          />
-        ) : (
-          <span className="truncate text-xs text-muted-foreground">
-            {current?.name}
-          </span>
-        )}
-      </DashboardHeader>
+    <div className="@container">
+      <DashboardHeader title="Settings" compact />
       <nav
         aria-label="Settings"
-        className="mb-7 flex gap-3 border-b text-xs sm:gap-5"
+        className="mb-7 flex justify-between gap-1 overflow-x-auto border-b text-[11px] @xs:text-xs @sm:justify-start @sm:gap-5"
       >
-        {tabs.map(([id, label]) => (
+        {settingsTabs.map((id) => (
           <Link
             key={id}
             href={href(id)}
             onNavigate={tab === id ? undefined : guardLink}
             aria-current={tab === id ? "page" : undefined}
-            className={`-mb-px border-b px-1 pb-3 font-medium ${tab === id ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`shrink-0 border-b pb-3 font-medium @sm:px-1 ${tab === id ? "border-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
-            {label}
+            {settingsLabels[id]}
           </Link>
         ))}
       </nav>
-      {tab === "general" ? (
+      {tab === "environments" ? (
+        <Environments
+          user={user}
+          workspace={workspace}
+          items={environments}
+          currentId={environment}
+          loading={loading}
+          retry={retry}
+          href={environmentHref}
+        />
+      ) : tab === "general" ? (
         workspace ? (
           <GeneralSettings
             workspace={workspace}
@@ -88,9 +87,9 @@ export default function Settings({
         <Page
           environment={environment}
           user={user}
-          environmentName={current?.name}
+          environmentName={environmentName}
         />
       )}
-    </>
+    </div>
   );
 }

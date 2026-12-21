@@ -415,6 +415,9 @@
           },
           "404": {
             "description": "Workspace not found"
+          },
+          "409": {
+            "description": "Environment name already in use"
           }
         },
         "security": [
@@ -423,6 +426,66 @@
           }
         ],
         "summary": "Create a new environment in a workspace",
+        "tags": [
+          "Environments"
+        ]
+      }
+    },
+    "/workspaces/{workspaceId}/environments/{environmentId}": {
+      "patch": {
+        "operationId": "renameEnvironment",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameEnvironmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or environment not found"
+          },
+          "409": {
+            "description": "Environment name already in use"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename an environment without changing its ID or slug",
         "tags": [
           "Environments"
         ]
@@ -3631,6 +3694,19 @@
           "publicId",
           "name",
           "slug"
+        ]
+      },
+      "RenameEnvironmentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "BillingResponseDto": {
