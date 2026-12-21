@@ -42,8 +42,8 @@ export type UserResponse = {
 };
 
 export type UpdateUserRequest = {
-    name?: string;
-    image?: string;
+    name?: string | '';
+    image?: string | '' | null;
 };
 
 export type UpdateUserResponse = {

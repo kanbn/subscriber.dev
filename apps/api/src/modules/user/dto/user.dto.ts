@@ -1,9 +1,18 @@
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 
+const name = z.string().trim().min(1).max(255);
+export const AvatarFieldsSchema = z.object({ name: name.optional() });
+export class AvatarFieldsDto extends createZodDto(AvatarFieldsSchema) {}
+// Older terminal clients submit both fields, using "" for absent values.
 export const UpdateUserSchema = z.object({
-  name: z.string().optional(),
-  image: z.string().optional(),
+  name: name.or(z.literal("")).optional(),
+  image: z
+    .url({ protocol: /^https?$/ })
+    .max(255)
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
 });
 
 export const UserResponseSchema = z.object({

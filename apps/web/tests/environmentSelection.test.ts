@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  accountSearchParams,
   selectEnvironment,
   switcherLabels,
 } from "../src/components/environmentSelection";
@@ -47,4 +48,15 @@ void test("only colliding display names get a secondary identifier", () => {
     ["Production · prod", "Staging", "Production · production"],
   );
   assert.equal(production.name, "Production");
+});
+
+void test("account links preserve explicit context before workspace data arrives", () => {
+  const query = { workspacePublicId: "second", environmentPublicId: "sandbox" };
+  for (const resolved of ["", "first", "second"])
+    assert.equal(
+      accountSearchParams(query, resolved),
+      "?workspacePublicId=second&environmentPublicId=sandbox",
+    );
+  assert.equal(accountSearchParams({}, "first"), "?workspacePublicId=first");
+  assert.equal(accountSearchParams({}, ""), "");
 });

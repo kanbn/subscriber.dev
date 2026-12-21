@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Menu } from "@headlessui/react";
 import { useTheme } from "next-themes";
 import { HiCheck } from "react-icons/hi2";
@@ -5,13 +6,20 @@ import { twMerge } from "tailwind-merge";
 
 import { DOCS_URL } from "./Marketing";
 import { menuContentClass, menuItemClass } from "./menuStyles";
+import { ProfileImage } from "./ProfileImage";
 
 export function AccountMenu({
   email,
+  image,
+  href,
+  onNavigate,
   collapsed,
   onSignOut,
 }: {
   email: string;
+  image?: string | null;
+  href: string;
+  onNavigate: (event: { preventDefault: () => void }) => void;
   collapsed: boolean;
   onSignOut: () => void;
 }) {
@@ -23,9 +31,7 @@ export function AccountMenu({
         title={collapsed ? email : undefined}
         className="flex w-full items-center rounded-md p-1.5 hover:bg-light-200 dark:hover:bg-dark-200"
       >
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-border font-semibold">
-          {email.slice(0, 1).toUpperCase()}
-        </span>
+        <ProfileImage image={image} email={email} size={24} />
         <span className={twMerge("mx-2 truncate", collapsed && "md:hidden")}>
           {email}
         </span>
@@ -37,6 +43,12 @@ export function AccountMenu({
           collapsed && "md:w-48",
         )}
       >
+        <Menu.Item>
+          <Link href={href} onNavigate={onNavigate} className={menuItemClass}>
+            Account settings
+          </Link>
+        </Menu.Item>
+        <div className="my-1 border-t" />
         <div className="px-2.5 py-1.5 text-xs text-muted-foreground">Theme</div>
         {["system", "dark", "light"].map((value) => (
           <Menu.Item key={value}>

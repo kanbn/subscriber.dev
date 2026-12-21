@@ -31,3 +31,22 @@ export function switcherLabels(
       : item.name,
   }));
 }
+
+export function accountSearchParams(
+  query: {
+    workspacePublicId?: string | string[];
+    environmentPublicId?: string | string[];
+  },
+  resolvedWorkspace: string,
+) {
+  // Account tabs can render before the workspace list resolves.
+  const workspace =
+    typeof query.workspacePublicId === "string"
+      ? query.workspacePublicId
+      : resolvedWorkspace;
+  if (!workspace) return "";
+  const params = new URLSearchParams({ workspacePublicId: workspace });
+  if (typeof query.environmentPublicId === "string")
+    params.set("environmentPublicId", query.environmentPublicId);
+  return "?" + params.toString();
+}

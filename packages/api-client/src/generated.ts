@@ -57,8 +57,8 @@ export interface UserResponseDto {
 }
 
 export interface UpdateUserDto {
-  name?: string;
-  image?: string;
+  name?: string | '';
+  image?: string | '' | null;
 }
 
 export interface UpdateUserResponseDto {
@@ -2344,6 +2344,15 @@ includeDashboard?: 'true' | 'false';
 offset?: number;
 };
 
+export type UploadAvatarBody = {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name?: string;
+  file: Blob | File;
+};
+
 export type ListSubscribersParams = {
 /**
  * @minimum 1
@@ -2801,12 +2810,19 @@ export type updateCurrentUserResponse200 = {
   status: 200
 }
 
+export type updateCurrentUserResponse400 = {
+  data: void
+  status: 400
+}
+
 export type updateCurrentUserResponseSuccess = (updateCurrentUserResponse200) & {
   headers: Headers;
 };
-;
+export type updateCurrentUserResponseError = (updateCurrentUserResponse400) & {
+  headers: Headers;
+};
 
-export type updateCurrentUserResponse = (updateCurrentUserResponseSuccess)
+export type updateCurrentUserResponse = (updateCurrentUserResponseSuccess | updateCurrentUserResponseError)
 
 export const getUpdateCurrentUserUrl = () => {
 
@@ -2851,7 +2867,7 @@ return customFetch<updateCurrentUserResponse>(getUpdateCurrentUserUrl(),
 
 export const getUpdateCurrentUserMutationKey = () => ['updateCurrentUser'] as const;
 
-export const getUpdateCurrentUserMutationOptions = <TError = unknown,
+export const getUpdateCurrentUserMutationOptions = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentUser>>, TError,UpdateCurrentUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateCurrentUser>>, TError,UpdateCurrentUserMutationVariables, TContext> => {
 
@@ -2880,13 +2896,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateCurrentUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateCurrentUser>>>
     export type UpdateCurrentUserMutationBody = UpdateUserDto
-    export type UpdateCurrentUserMutationError = unknown
+    export type UpdateCurrentUserMutationError = void
     export type UpdateCurrentUserMutationVariables = {data: UpdateUserDto}
 
     /**
  * @summary Update current user
  */
-export const useUpdateCurrentUser = <TError = unknown,
+export const useUpdateCurrentUser = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCurrentUser>>, TError,UpdateCurrentUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateCurrentUser>>,
@@ -2895,6 +2911,115 @@ export const useUpdateCurrentUser = <TError = unknown,
         TContext
       > => {
       return useMutation(getUpdateCurrentUserMutationOptions(options), queryClient);
+    }
+
+export type uploadAvatarResponse201 = {
+  data: UpdateUserResponseDto
+  status: 201
+}
+
+export type uploadAvatarResponse400 = {
+  data: void
+  status: 400
+}
+
+export type uploadAvatarResponse413 = {
+  data: void
+  status: 413
+}
+
+export type uploadAvatarResponse503 = {
+  data: void
+  status: 503
+}
+
+export type uploadAvatarResponseSuccess = (uploadAvatarResponse201) & {
+  headers: Headers;
+};
+export type uploadAvatarResponseError = (uploadAvatarResponse400 | uploadAvatarResponse413 | uploadAvatarResponse503) & {
+  headers: Headers;
+};
+
+export type uploadAvatarResponse = (uploadAvatarResponseSuccess | uploadAvatarResponseError)
+
+export const getUploadAvatarUrl = () => {
+
+
+
+
+  return `/users/me/avatar`
+}
+
+/**
+ * @summary Upload a profile picture for the current account
+ */
+export const uploadAvatar = async (uploadAvatarBody: UploadAvatarBody, options?: Parameters<typeof customFetch>[1]): Promise<uploadAvatarResponse> => {
+    const formData = new FormData();
+if(uploadAvatarBody.name !== undefined) {
+ formData.append(`name`, uploadAvatarBody.name);
+ }
+formData.append(`file`, uploadAvatarBody.file);
+
+  return customFetch<uploadAvatarResponse>(getUploadAvatarUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadAvatarMutationKey = () => ['uploadAvatar'] as const;
+
+export const getUploadAvatarMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadAvatar>>, TError,UploadAvatarMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadAvatar>>, TError,UploadAvatarMutationVariables, TContext> => {
+
+const mutationKey = getUploadAvatarMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadAvatar>>, UploadAvatarMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadAvatar(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof uploadAvatar>>>
+    export type UploadAvatarMutationBody = UploadAvatarBody
+    export type UploadAvatarMutationError = void
+    export type UploadAvatarMutationVariables = {data: UploadAvatarBody}
+
+    /**
+ * @summary Upload a profile picture for the current account
+ */
+export const useUploadAvatar = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadAvatar>>, TError,UploadAvatarMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadAvatar>>,
+        TError,
+        UploadAvatarMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadAvatarMutationOptions(options), queryClient);
     }
 
 export type listAgentsResponse200 = {

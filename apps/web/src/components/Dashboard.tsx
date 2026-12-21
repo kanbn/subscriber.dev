@@ -8,6 +8,7 @@ import {
 } from "react-icons/tb";
 
 import {
+  useGetCurrentUser,
   useGetWorkspaces,
   useListEnvironments,
 } from "@subscriber.dev/api-client/hooks";
@@ -30,6 +31,7 @@ import { CreateWorkspace } from "~/components/CreateWorkspace";
 import { DashboardHeader } from "~/components/DashboardHeader";
 import { DashboardLayout } from "~/components/DashboardLayout";
 import {
+  accountSearchParams,
   selectEnvironment,
   switcherLabels,
 } from "~/components/environmentSelection";
@@ -62,20 +64,24 @@ export default function Dashboard() {
     <div style={{ fontFamily: monoStack }}>
       <PageHead
         title={
-          router.pathname.includes("/settings/")
-            ? `${settingsLabels[settingsTabFor(router.pathname)]} · Settings · subscriber.dev`
-            : "Overview · subscriber.dev"
+          router.pathname.startsWith("/account/")
+            ? "Account settings · subscriber.dev"
+            : router.pathname.includes("/settings/")
+              ? `${settingsLabels[settingsTabFor(router.pathname)]} · Settings · subscriber.dev`
+              : "Overview · subscriber.dev"
         }
       />
       <Workspace
         key={session?.user.id ?? "loading"}
         user={session?.user.id ?? ""}
         email={session?.user.email ?? ""}
+        image={session?.user.image}
       />
     </div>
   );
 }
 
+const AccountSettings = dynamic(() => import("~/components/AccountSettings"));
 const Settings = dynamic(() => import("~/components/Settings"));
 
 const WorkflowEditor = dynamic(
@@ -99,7 +105,15 @@ const menu = [
   { name: "Settings", icon: "settings-cog", animation: settingsAnimation },
 ] as const;
 
-function Workspace({ user, email }: { user: string; email: string }) {
+function Workspace({
+  user,
+  email,
+  image,
+}: {
+  user: string;
+  email: string;
+  image?: string | null;
+}) {
   const router = useRouter();
   const [showCreate, setCreating] = useState<boolean>();
   const [editorDirty, setEditorDirty] = useState(false);
@@ -111,12 +125,21 @@ function Workspace({ user, email }: { user: string; email: string }) {
   const guardLink = (event: { preventDefault: () => void }) => {
     if (!canLeave()) event.preventDefault();
   };
+  const account = router.pathname.startsWith("/account/");
+  const profile = useGetCurrentUser({
+    query: {
+      queryKey: ["account", user, "profile"],
+      enabled: account && !!user,
+      retry: false,
+    },
+  });
   const scoped = router.pathname !== "/overview";
   const editing =
-    router.pathname.endsWith("/[workflowId]") ||
-    router.pathname.endsWith("/[workflowId]/runs") ||
-    router.pathname.includes("/[workflowId]/runs/[publicId]") ||
-    typeof router.query.workflowId === "string";
+    !account &&
+    (router.pathname.endsWith("/[workflowId]") ||
+      router.pathname.endsWith("/[workflowId]/runs") ||
+      router.pathname.includes("/[workflowId]/runs/[publicId]") ||
+      typeof router.query.workflowId === "string");
   const broadcastPage = router.pathname.endsWith("/broadcasts/[broadcastId]");
   const subscriberActivity = router.pathname.endsWith(
     "/subscribers/[subscriberPublicId]/activity",
@@ -172,7 +195,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     result.data?.status === 200 &&
     !items.length &&
     !router.query.workspacePublicId;
-  const creating = showCreate ?? (router.isReady && firstWorkspace);
+  const creating = showCreate ?? (router.isReady && firstWorkspace && !account);
   useEffect(() => {
     const close = () => setCreating(false);
     router.events.on("routeChangeComplete", close);
@@ -182,6 +205,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     ? items.find((item) => item.publicId === router.query.workspacePublicId)
     : items[0];
   const workspaceId = workspace?.publicId ?? "";
+  const accountSearch = accountSearchParams(router.query, workspaceId);
   const environments = useListEnvironments(workspaceId, {
     query: {
       enabled: router.isReady && Boolean(workspaceId),
@@ -280,6 +304,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
       router.isReady &&
       envId &&
       !creating &&
+      !account &&
       (!scoped || slug === "logs" || legacyRequests || legacyActivity)
     )
       void router.replace(sectionUrl);
@@ -289,6 +314,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     slug,
     envId,
     creating,
+    account,
     sectionUrl,
     legacyRequests,
     legacyActivity,
@@ -367,7 +393,9 @@ function Workspace({ user, email }: { user: string; email: string }) {
                     href={destination(item.name)}
                     scroll={false}
                     aria-label={item.name}
-                    aria-current={section === item.name ? "page" : undefined}
+                    aria-current={
+                      !account && section === item.name ? "page" : undefined
+                    }
                     title={collapsed ? item.name : undefined}
                     onMouseEnter={() => {
                       if (
@@ -379,7 +407,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
                           index: previous.index + 1,
                         }));
                     }}
-                    className={`group flex h-[34px] w-full items-center gap-2 rounded-md p-1.5 font-medium hover:bg-light-200 dark:hover:bg-dark-200 ${section === item.name ? "bg-border/60" : ""} ${collapsed ? "md:justify-center" : ""}`}
+                    className={`group flex h-[34px] w-full items-center gap-2 rounded-md p-1.5 font-medium hover:bg-light-200 dark:hover:bg-dark-200 ${!account && section === item.name ? "bg-border/60" : ""} ${collapsed ? "md:justify-center" : ""}`}
                     onClick={closeSideNav}
                   >
                     <span
@@ -426,6 +454,12 @@ function Workspace({ user, email }: { user: string; email: string }) {
             ) : (
               <AccountMenu
                 email={email}
+                image={profile.data ? profile.data.data.image : image}
+                href={"/account/general" + accountSearch}
+                onNavigate={(event) => {
+                  guardLink(event);
+                  closeSideNav();
+                }}
                 collapsed={collapsed}
                 onSignOut={() => {
                   if (canLeave()) void authClient.signOut();
@@ -454,7 +488,20 @@ function Workspace({ user, email }: { user: string; email: string }) {
             onClose={() => setCreating(false)}
           />
         )}
-        {workspace || contextPending ? (
+        {account ? (
+          user && (
+            <AccountSettings
+              user={user}
+              connected={router.pathname === "/account/connected-apps"}
+              search={accountSearch}
+              profile={profile.data?.data}
+              failed={profile.isError}
+              retry={() => void profile.refetch()}
+              guardLink={guardLink}
+              onLeaveWarning={setSettingsWarning}
+            />
+          )
+        ) : workspace || contextPending ? (
           <>
             {!showSection && <DashboardHeader title={section} />}
             {showSection ? (

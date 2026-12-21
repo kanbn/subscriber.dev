@@ -65,7 +65,27 @@ export function UserScreen() {
   const handleSubmit = async () => {
     setEditMode("submitting");
     try {
-      await updateCurrentUser({ name: values.name, image: values.image });
+      const patch: { name?: string; image?: string | null } = {};
+      if (values.name !== (user?.name ?? "")) {
+        if (!values.name.trim()) {
+          setError("Enter your name.");
+          setEditMode("menu");
+          return;
+        }
+        patch.name = values.name.trim();
+      }
+      if (values.image !== (user?.image ?? ""))
+        patch.image = values.image.trim() || null;
+      if (Object.keys(patch).length) {
+        const result = await updateCurrentUser(patch);
+        if (result.status !== 200) {
+          setError(
+            "Couldn’t save your profile. Check your name and image URL.",
+          );
+          setEditMode("menu");
+          return;
+        }
+      }
       setEditMode("idle");
       setRefreshKey((k) => k + 1);
     } catch (err) {

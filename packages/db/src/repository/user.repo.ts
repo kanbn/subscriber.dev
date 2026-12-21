@@ -24,22 +24,31 @@ export const getById = async (db: dbClient, id: number) => {
 export const update = async (
   db: dbClient,
   publicId: string,
-  updates: { image?: string; name?: string },
+  updates: { image?: string | null; name?: string },
 ) => {
-  const [result] = await db
-    .update(users)
-    .set({
-      name: updates.name,
-      image: updates.image,
-    })
-    .where(eq(users.publicId, publicId))
-    .returning({
-      publicId: users.publicId,
-      name: users.name,
-      image: users.image,
-    });
+  return db.transaction(async (tx) => {
+    const [previous] = await tx
+      .select({ image: users.image })
+      .from(users)
+      .where(eq(users.publicId, publicId))
+      .for("update");
+    if (!previous) return undefined;
+    const [result] = await tx
+      .update(users)
+      .set({
+        name: updates.name,
+        image: updates.image,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.publicId, publicId))
+      .returning({
+        publicId: users.publicId,
+        name: users.name,
+        image: users.image,
+      });
 
-  return result;
+    return result && { profile: result, previousImage: previous.image };
+  });
 };
 
 export const listAgents = async (db: dbClient, userId: number) => {
