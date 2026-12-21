@@ -90,7 +90,7 @@ export const getSubscriberByEmail = async (
   return await db.query.subscribers.findFirst({
     where: and(
       eq(subscribers.environmentId, environmentId),
-      eq(subscribers.email, email),
+      sql`lower(${subscribers.email}) = lower(${email})`,
       isNull(subscribers.deletedAt),
     ),
   });
@@ -347,7 +347,9 @@ export const listSubscribers = async (
       eq(subscribers.environmentId, environmentId),
       isNull(subscribers.deletedAt),
       opts.publicId ? eq(subscribers.publicId, opts.publicId) : undefined,
-      opts.email ? eq(subscribers.email, opts.email) : undefined,
+      opts.email
+        ? sql`lower(${subscribers.email}) = lower(${opts.email})`
+        : undefined,
       opts.externalId ? eq(subscribers.externalId, opts.externalId) : undefined,
       opts.emailOptedIn !== undefined
         ? inArray(

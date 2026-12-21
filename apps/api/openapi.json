@@ -752,6 +752,99 @@
         ]
       }
     },
+    "/subscriber-imports": {
+      "get": {
+        "operationId": "subscriberImportHistory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportHistoryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Subscriber imports"
+        ]
+      },
+      "post": {
+        "operationId": "reserveSubscriberImport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCsvDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadCsvResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Subscriber imports"
+        ]
+      }
+    },
+    "/subscriber-imports/{publicId}": {
+      "post": {
+        "operationId": "changeSubscriberImport",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportActionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Subscriber imports"
+        ]
+      }
+    },
     "/subscribers": {
       "get": {
         "description": "Returns a paginated list of active subscribers in the environment",
@@ -4112,6 +4205,179 @@
         "required": [
           "url",
           "kind"
+        ]
+      },
+      "ImportHistoryDto": {
+        "type": "object",
+        "properties": {
+          "imports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "uploading",
+                    "checking",
+                    "ready",
+                    "importing",
+                    "completed",
+                    "cancelled",
+                    "failed",
+                    "expired"
+                  ]
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "invalid": {
+                  "type": "number"
+                },
+                "created": {
+                  "type": "number"
+                },
+                "processed": {
+                  "type": "number"
+                },
+                "optedIn": {
+                  "type": "number"
+                },
+                "optOuts": {
+                  "type": "number"
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "publicId",
+                "status",
+                "filename",
+                "total",
+                "invalid",
+                "created",
+                "processed",
+                "optedIn",
+                "optOuts",
+                "message",
+                "createdAt",
+                "expiresAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "imports"
+        ]
+      },
+      "UploadCsvDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "size": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 262144000
+          },
+          "fields": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "skip",
+                "email",
+                "name",
+                "firstName",
+                "lastName",
+                "phone",
+                "externalId",
+                "subscribed",
+                "unsubscribed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "filename",
+          "size",
+          "fields"
+        ]
+      },
+      "UploadCsvResponseDto": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "uploadUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "publicId",
+          "uploadUrl"
+        ]
+      },
+      "ImportActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "check",
+              "start",
+              "cancel"
+            ]
+          },
+          "confirmOptIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "ImportActionResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "checking",
+              "ready",
+              "importing",
+              "completed",
+              "cancelled",
+              "failed",
+              "expired"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "ListSubscribersResponseDto": {

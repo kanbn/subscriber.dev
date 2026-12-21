@@ -8,15 +8,9 @@ import {
   updateSubscriber,
   updateSubscriberPreferences,
 } from "@subscriber.dev/api-client/hooks";
+import { subscriberFields } from "@subscriber.dev/shared/subscriberCsv";
 
-export const subscriberFields = [
-  ["email", "Email"],
-  ["name", "Display name"],
-  ["firstName", "First name"],
-  ["lastName", "Last name"],
-  ["phone", "Phone"],
-  ["externalId", "External ID"],
-] as const;
+export { subscriberFields };
 
 type Contact = Partial<
   Record<(typeof subscriberFields)[number][0], string | null>

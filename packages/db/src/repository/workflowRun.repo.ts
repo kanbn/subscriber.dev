@@ -352,51 +352,60 @@ export const cancelPendingForSubscriber = (
   reason: string,
   scope?: RunScope,
 ) =>
-  db.transaction(async (tx) => {
-    const activeRuns = tx
-      .select({ id: workflowRuns.id })
-      .from(workflowRuns)
-      .where(
-        and(
-          eq(workflowRuns.subscriberId, subscriberId),
-          ...scopeFilters(scope),
-          eq(workflowRuns.status, "active"),
-        ),
-      );
-    // A claimed job may be the only remaining copy of a provider receipt.
-    // Preserve the token and the job so a late acceptance still records the send.
-    const steps = await tx
-      .update(workflowRunSteps)
-      .set({ status: "cancelled", errorMessage: reason, updatedAt: new Date() })
-      .where(
-        and(
-          inArray(workflowRunSteps.runId, activeRuns),
-          eq(workflowRunSteps.status, "pending"),
-        ),
-      )
-      .returning({
-        runId: workflowRunSteps.runId,
-        bullJobId: workflowRunSteps.bullJobId,
-        deliveryToken: workflowRunSteps.deliveryToken,
-      });
-    if (!steps.length) return { count: 0, jobIds: [] };
-    const cancelled = await tx
-      .update(workflowRuns)
-      .set({ status: "cancelled", completedAt: new Date() })
-      .where(
-        and(
-          inArray(workflowRuns.id, [...new Set(steps.map((s) => s.runId))]),
-          eq(workflowRuns.status, "active"),
-        ),
-      )
-      .returning({ id: workflowRuns.id });
-    return {
-      count: cancelled.length,
-      jobIds: steps.flatMap((s) =>
-        s.bullJobId && !s.deliveryToken ? [s.bullJobId] : [],
+  db.transaction((tx) =>
+    cancelPendingInTransaction(tx, [subscriberId], reason, scope),
+  );
+
+export async function cancelPendingInTransaction(
+  tx: Parameters<Parameters<dbClient["transaction"]>[0]>[0],
+  subscriberIds: number[],
+  reason: string,
+  scope?: RunScope,
+) {
+  const activeRuns = tx
+    .select({ id: workflowRuns.id })
+    .from(workflowRuns)
+    .where(
+      and(
+        inArray(workflowRuns.subscriberId, subscriberIds),
+        ...scopeFilters(scope),
+        eq(workflowRuns.status, "active"),
       ),
-    };
-  });
+    );
+  // A claimed job may be the only remaining copy of a provider receipt.
+  // Preserve the token and the job so a late acceptance still records the send.
+  const steps = await tx
+    .update(workflowRunSteps)
+    .set({ status: "cancelled", errorMessage: reason, updatedAt: new Date() })
+    .where(
+      and(
+        inArray(workflowRunSteps.runId, activeRuns),
+        eq(workflowRunSteps.status, "pending"),
+      ),
+    )
+    .returning({
+      runId: workflowRunSteps.runId,
+      bullJobId: workflowRunSteps.bullJobId,
+      deliveryToken: workflowRunSteps.deliveryToken,
+    });
+  if (!steps.length) return { count: 0, jobIds: [] };
+  const cancelled = await tx
+    .update(workflowRuns)
+    .set({ status: "cancelled", completedAt: new Date() })
+    .where(
+      and(
+        inArray(workflowRuns.id, [...new Set(steps.map((s) => s.runId))]),
+        eq(workflowRuns.status, "active"),
+      ),
+    )
+    .returning({ id: workflowRuns.id });
+  return {
+    count: cancelled.length,
+    jobIds: steps.flatMap((s) =>
+      s.bullJobId && !s.deliveryToken ? [s.bullJobId] : [],
+    ),
+  };
+}
 
 export const getRunByIdempotencyKey = async (
   db: dbClient,

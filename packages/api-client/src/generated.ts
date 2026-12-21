@@ -249,6 +249,110 @@ export interface BillingLinkResponseDto {
   kind: BillingLinkResponseDtoKind;
 }
 
+export type ImportHistoryDtoImportsItemStatus = typeof ImportHistoryDtoImportsItemStatus[keyof typeof ImportHistoryDtoImportsItemStatus];
+
+
+export const ImportHistoryDtoImportsItemStatus = {
+  uploading: 'uploading',
+  checking: 'checking',
+  ready: 'ready',
+  importing: 'importing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+  expired: 'expired',
+} as const;
+
+export type ImportHistoryDtoImportsItem = {
+  publicId: string;
+  status: ImportHistoryDtoImportsItemStatus;
+  filename: string;
+  total: number;
+  invalid: number;
+  created: number;
+  processed: number;
+  optedIn: number;
+  optOuts: number;
+  /** @nullable */
+  message: string | null;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export interface ImportHistoryDto {
+  imports: ImportHistoryDtoImportsItem[];
+}
+
+export type UploadCsvDtoFieldsItem = typeof UploadCsvDtoFieldsItem[keyof typeof UploadCsvDtoFieldsItem];
+
+
+export const UploadCsvDtoFieldsItem = {
+  skip: 'skip',
+  email: 'email',
+  name: 'name',
+  firstName: 'firstName',
+  lastName: 'lastName',
+  phone: 'phone',
+  externalId: 'externalId',
+  subscribed: 'subscribed',
+  unsubscribed: 'unsubscribed',
+} as const;
+
+export interface UploadCsvDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  filename: string;
+  /**
+     * @maximum 262144000
+     * @exclusiveMinimum 0
+     */
+  size: number;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  fields: UploadCsvDtoFieldsItem[];
+}
+
+export interface UploadCsvResponseDto {
+  publicId: string;
+  uploadUrl: string;
+}
+
+export type ImportActionDtoAction = typeof ImportActionDtoAction[keyof typeof ImportActionDtoAction];
+
+
+export const ImportActionDtoAction = {
+  check: 'check',
+  start: 'start',
+  cancel: 'cancel',
+} as const;
+
+export interface ImportActionDto {
+  action: ImportActionDtoAction;
+  confirmOptIn?: boolean;
+}
+
+export type ImportActionResponseDtoStatus = typeof ImportActionResponseDtoStatus[keyof typeof ImportActionResponseDtoStatus];
+
+
+export const ImportActionResponseDtoStatus = {
+  uploading: 'uploading',
+  checking: 'checking',
+  ready: 'ready',
+  importing: 'importing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+  expired: 'expired',
+} as const;
+
+export interface ImportActionResponseDto {
+  status: ImportActionResponseDtoStatus;
+}
+
 export type ListSubscribersResponseDtoSubscribersItemAttributes = {[key: string]: unknown} | null;
 
 export type ListSubscribersResponseDtoSubscribersItem = {
@@ -4511,6 +4615,305 @@ export const useCreateHostedBillingLink = <TError = unknown,
         TContext
       > => {
       return useMutation(getCreateHostedBillingLinkMutationOptions(options), queryClient);
+    }
+
+export type subscriberImportHistoryResponse200 = {
+  data: ImportHistoryDto
+  status: 200
+}
+
+export type subscriberImportHistoryResponseSuccess = (subscriberImportHistoryResponse200) & {
+  headers: Headers;
+};
+;
+
+export type subscriberImportHistoryResponse = (subscriberImportHistoryResponseSuccess)
+
+export const getSubscriberImportHistoryUrl = () => {
+
+
+
+
+  return `/subscriber-imports`
+}
+
+export const subscriberImportHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<subscriberImportHistoryResponse> => {
+
+  return customFetch<subscriberImportHistoryResponse>(getSubscriberImportHistoryUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSubscriberImportHistoryQueryKey = () => {
+    return [
+    `/subscriber-imports`
+    ] as const;
+    }
+
+
+export const getSubscriberImportHistoryQueryOptions = <TData = Awaited<ReturnType<typeof subscriberImportHistory>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSubscriberImportHistoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof subscriberImportHistory>>> = ({ signal }) => subscriberImportHistory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SubscriberImportHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof subscriberImportHistory>>>
+export type SubscriberImportHistoryQueryError = unknown
+
+
+export function useSubscriberImportHistory<TData = Awaited<ReturnType<typeof subscriberImportHistory>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof subscriberImportHistory>>,
+          TError,
+          Awaited<ReturnType<typeof subscriberImportHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSubscriberImportHistory<TData = Awaited<ReturnType<typeof subscriberImportHistory>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof subscriberImportHistory>>,
+          TError,
+          Awaited<ReturnType<typeof subscriberImportHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSubscriberImportHistory<TData = Awaited<ReturnType<typeof subscriberImportHistory>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useSubscriberImportHistory<TData = Awaited<ReturnType<typeof subscriberImportHistory>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof subscriberImportHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSubscriberImportHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type reserveSubscriberImportResponse201 = {
+  data: UploadCsvResponseDto
+  status: 201
+}
+
+export type reserveSubscriberImportResponseSuccess = (reserveSubscriberImportResponse201) & {
+  headers: Headers;
+};
+;
+
+export type reserveSubscriberImportResponse = (reserveSubscriberImportResponseSuccess)
+
+export const getReserveSubscriberImportUrl = () => {
+
+
+
+
+  return `/subscriber-imports`
+}
+
+export const reserveSubscriberImport = async (uploadCsvDto: UploadCsvDto, options?: Parameters<typeof customFetch>[1]): Promise<reserveSubscriberImportResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<reserveSubscriberImportResponse>(getReserveSubscriberImportUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadCsvDto)
+  }
+);}
+
+
+
+
+
+export const getReserveSubscriberImportMutationKey = () => ['reserveSubscriberImport'] as const;
+
+export const getReserveSubscriberImportMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reserveSubscriberImport>>, TError,ReserveSubscriberImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reserveSubscriberImport>>, TError,ReserveSubscriberImportMutationVariables, TContext> => {
+
+const mutationKey = getReserveSubscriberImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reserveSubscriberImport>>, ReserveSubscriberImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reserveSubscriberImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReserveSubscriberImportMutationResult = NonNullable<Awaited<ReturnType<typeof reserveSubscriberImport>>>
+    export type ReserveSubscriberImportMutationBody = UploadCsvDto
+    export type ReserveSubscriberImportMutationError = unknown
+    export type ReserveSubscriberImportMutationVariables = {data: UploadCsvDto}
+
+    export const useReserveSubscriberImport = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reserveSubscriberImport>>, TError,ReserveSubscriberImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reserveSubscriberImport>>,
+        TError,
+        ReserveSubscriberImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReserveSubscriberImportMutationOptions(options), queryClient);
+    }
+
+export type changeSubscriberImportResponse201 = {
+  data: ImportActionResponseDto
+  status: 201
+}
+
+export type changeSubscriberImportResponseSuccess = (changeSubscriberImportResponse201) & {
+  headers: Headers;
+};
+;
+
+export type changeSubscriberImportResponse = (changeSubscriberImportResponseSuccess)
+
+export const getChangeSubscriberImportUrl = (publicId: string,) => {
+
+
+
+
+  return `/subscriber-imports/${publicId}`
+}
+
+export const changeSubscriberImport = async (publicId: string,
+    importActionDto: ImportActionDto, options?: Parameters<typeof customFetch>[1]): Promise<changeSubscriberImportResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<changeSubscriberImportResponse>(getChangeSubscriberImportUrl(publicId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importActionDto)
+  }
+);}
+
+
+
+
+
+export const getChangeSubscriberImportMutationKey = () => ['changeSubscriberImport'] as const;
+
+export const getChangeSubscriberImportMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberImport>>, TError,ChangeSubscriberImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberImport>>, TError,ChangeSubscriberImportMutationVariables, TContext> => {
+
+const mutationKey = getChangeSubscriberImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSubscriberImport>>, ChangeSubscriberImportMutationVariables> = (props) => {
+          const {publicId,data} = props ?? {};
+
+          return  changeSubscriberImport(publicId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSubscriberImportMutationResult = NonNullable<Awaited<ReturnType<typeof changeSubscriberImport>>>
+    export type ChangeSubscriberImportMutationBody = ImportActionDto
+    export type ChangeSubscriberImportMutationError = unknown
+    export type ChangeSubscriberImportMutationVariables = {publicId: string;data: ImportActionDto}
+
+    export const useChangeSubscriberImport = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberImport>>, TError,ChangeSubscriberImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSubscriberImport>>,
+        TError,
+        ChangeSubscriberImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeSubscriberImportMutationOptions(options), queryClient);
     }
 
 export type listSubscribersResponse200 = {

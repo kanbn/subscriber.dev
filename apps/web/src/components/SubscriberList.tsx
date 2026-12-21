@@ -1,12 +1,14 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TbDots, TbEdit, TbTrash } from "react-icons/tb";
 import { twMerge } from "tailwind-merge";
 
 import {
+  subscriberImportHistory,
   useGetSubscriberDetails,
   useListSubscribers,
 } from "@subscriber.dev/api-client/hooks";
@@ -18,6 +20,7 @@ import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 import { SubscriberDialog } from "./SubscriberDialog";
 
+const SubscriberImport = dynamic(() => import("./SubscriberImport"));
 const pageSize = 25;
 
 export function SubscriberList({
@@ -36,9 +39,56 @@ export function SubscriberList({
   activity: boolean;
 }) {
   const [search, setSearch] = useState("");
+  const [importing, setImporting] = useState(false);
   const [localAction, setAction] = useState<SubscriberAction | null>(null);
   const cache = useQueryClient();
   const router = useRouter();
+  const history = useQuery({
+    queryKey: ["dashboard", user, environment, "imports"],
+    enabled: !!environment,
+    queryFn: async ({ signal }) =>
+      (
+        await subscriberImportHistory({
+          signal,
+          headers: { "x-environment-id": environment },
+        })
+      ).data.imports,
+    refetchInterval: (query) =>
+      ["uploading", "checking", "importing"].includes(
+        query.state.data?.[0]?.status ?? "",
+      )
+        ? 2500
+        : false,
+    retry: 1,
+  });
+  const refresh = useCallback(async () => {
+    await Promise.all(
+      [
+        [environment, "subscribers"],
+        [environment, "tags"],
+        [environment, "subscriber-activity"],
+        [environment, "analytics"],
+        [workspace, "billing"],
+      ].map((parts) =>
+        cache.invalidateQueries({
+          queryKey: ["dashboard", user, ...parts],
+        }),
+      ),
+    );
+  }, [cache, environment, user, workspace]);
+  const latest = history.data?.[0];
+  const lastImport = useRef("");
+  useEffect(() => {
+    if (!latest) return;
+    const signature = latest.publicId + latest.status;
+    if (
+      lastImport.current !== signature &&
+      latest.processed > 0 &&
+      latest.status !== "importing"
+    )
+      void refresh();
+    lastImport.current = signature;
+  }, [latest, refresh]);
   const openedFromList = useRef<string | null>(null);
   const detail = useGetSubscriberDetails(
     encodeURIComponent(subscriberId ?? ""),
@@ -84,13 +134,28 @@ export function SubscriberList({
   return (
     <>
       <ListSearchHeader title="Subscribers" setSearch={setSearch}>
-        <button
-          className={listCreateClass}
-          disabled={!environment}
-          onClick={() => setAction({ kind: "add" })}
-        >
-          Add subscriber
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            className="shrink-0 rounded-md border px-3 py-2 text-xs hover:bg-border/40"
+            disabled={!environment}
+            onClick={() => setImporting(true)}
+          >
+            {latest?.status === "ready"
+              ? "Review import"
+              : latest?.status === "importing"
+                ? "Importing…"
+                : latest?.status === "checking"
+                  ? "Checking…"
+                  : "Import"}
+          </button>
+          <button
+            className={listCreateClass}
+            disabled={!environment}
+            onClick={() => setAction({ kind: "add" })}
+          >
+            Add subscriber
+          </button>
+        </div>
       </ListSearchHeader>
       <SubscriberResults
         key={search}
@@ -103,6 +168,18 @@ export function SubscriberList({
         onAction={setAction}
         search={search}
       />
+      {importing && !action && (
+        <SubscriberImport
+          key={environment}
+          environment={environment}
+          history={history.data}
+          unavailable={history.isError}
+          reload={async () => {
+            await history.refetch();
+          }}
+          onClose={() => setImporting(false)}
+        />
+      )}
       {action && (
         <SubscriberDialog
           key={JSON.stringify([action.kind, subscriberId])}
@@ -112,21 +189,7 @@ export function SubscriberList({
           user={user}
           environment={environment}
           onClose={close}
-          onSaved={async () => {
-            await Promise.all(
-              [
-                [environment, "subscribers"],
-                [environment, "tags"],
-                [environment, "subscriber-activity"],
-                [environment, "analytics"],
-                [workspace, "billing"],
-              ].map((parts) =>
-                cache.invalidateQueries({
-                  queryKey: ["dashboard", user, ...parts],
-                }),
-              ),
-            );
-          }}
+          onSaved={refresh}
         />
       )}
     </>

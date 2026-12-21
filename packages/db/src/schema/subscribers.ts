@@ -1,4 +1,4 @@
-import { isNull, relations } from "drizzle-orm";
+import { isNull, relations, sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
@@ -71,6 +71,9 @@ export const subscribers = pgTable(
     uniqueIndex("subscribers_environment_email")
       .on(table.environmentId, table.email)
       .where(isNull(table.deletedAt)),
+    uniqueIndex("subscribers_environment_email_lower")
+      .on(table.environmentId, sql`lower(${table.email})`)
+      .where(isNull(table.deletedAt)),
     index("subscribers_environmentId_idx").on(table.environmentId),
     index("subscribers_email_idx").on(table.email),
     index("subscribers_externalId_idx").on(table.externalId),
@@ -99,7 +102,9 @@ export const subscriberPreferences = pgTable(
       .notNull()
       .references(() => subscribers.id, { onDelete: "cascade" }),
     email: boolean("email").notNull().default(true),
-    fromUnsubscribeLink: boolean("fromUnsubscribeLink").notNull().default(false),
+    fromUnsubscribeLink: boolean("fromUnsubscribeLink")
+      .notNull()
+      .default(false),
     version: bigint("version", { mode: "number" }).notNull(),
     createdAt: timestamp("createdAt").notNull().defaultNow(),
   },

@@ -19,6 +19,8 @@ const INTERNAL_PATHS = [
   "/unsubscribe",
   "/bounces/inbound",
   "/subscribers/{subscriberId}/details",
+  "/subscriber-imports",
+  "/subscriber-imports/{publicId}",
 ];
 
 const errorResponseSchema = {
