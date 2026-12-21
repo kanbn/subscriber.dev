@@ -89,6 +89,7 @@ export function registerSubscribersCommand(program: Command): void {
       "--search <text>",
       "case-insensitive partial match across email, phone, external ID, first name, last name, and name",
     )
+    .option("--list <listId>", "filter to email subscribers on a list")
     .option("--opted-in", "filter to subscribers opted into email")
     .option("--opted-out", "filter to subscribers opted out of email")
     .option("--limit <limit>", "max results (1-100)")
@@ -100,6 +101,7 @@ export function registerSubscribersCommand(program: Command): void {
           environment?: string;
           email?: string;
           externalId?: string;
+          list?: string;
           search?: string;
           optedIn?: boolean;
           optedOut?: boolean;
@@ -118,6 +120,7 @@ export function registerSubscribersCommand(program: Command): void {
           const response = await listSubscribers({
             email: opts.email,
             externalId: opts.externalId,
+            listId: opts.list,
             q: opts.search,
             emailOptedIn,
             limit: opts.limit ? Number(opts.limit) : undefined,

@@ -2,6 +2,8 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import {
+  lists,
+  listSubscriptionEvents,
   removedSubscriberTags,
   sentEmails,
   subscriberPreferences,
@@ -21,6 +23,8 @@ interface ActivityRow extends Record<string, unknown> {
     | "workflow_cancelled"
     | "email_enabled"
     | "email_disabled"
+    | "list_subscribed"
+    | "list_unsubscribed"
     | "tag_added"
     | "tag_removed";
   occurredAtMs: number;
@@ -73,6 +77,11 @@ export async function listSubscriberActivity(
     union all
     select case when email then 'email_enabled' else 'email_disabled' end,
       "createdAt",id,null,null,null,null,null,null,null from preferences where previous<>email
+    union all
+    select case when c.subscribed then 'list_subscribed' else 'list_unsubscribed' end,
+      c."createdAt" at time zone 'UTC',c.id,null,null,null,l.name,case when l."archivedAt" is null then l."publicId" end,null,null
+    from ${listSubscriptionEvents} c join ${lists} l on l.id=c."listId"
+    where c."subscriberId"=${subscriberId} and l."environmentId"=${environmentId} and c.channel='email'
     union all
     select 'tag_added',"createdAt",id,null,null,null,null,null,null,tag from ${subscriberTags}
       where "subscriberId"=${subscriberId} and "environmentId"=${environmentId}

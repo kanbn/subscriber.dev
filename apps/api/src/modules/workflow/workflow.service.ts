@@ -18,6 +18,7 @@ import type {
   WorkflowChannels,
 } from "@subscriber.dev/db/schema";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
+import { topics } from "@subscriber.dev/db/repository/list.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
@@ -38,8 +39,10 @@ import type {
 import { isUniqueViolation } from "../../common/isUniqueViolation.js";
 import { BillingService } from "../billing/billing.service.js";
 import { isSourceReady, isTriggerEvent } from "../inbound/inboundSource.js";
+import { listEvents } from "../inbound/listEvents.js";
 import { INBOUND_SOURCES } from "../inbound/sources/index.js";
 import {
+  audienceList,
   buildAudienceCondition,
   countAudienceSubscribers,
   resolveAudienceSubscriberIds,
@@ -77,6 +80,12 @@ export function mergeChannels(
     else if (settings !== undefined) merged[channel] = settings;
   }
   return merged as WorkflowChannels;
+}
+
+function inboundSource(name: string) {
+  return Object.hasOwn(INBOUND_SOURCES, name)
+    ? INBOUND_SOURCES[name]
+    : undefined;
 }
 
 interface EnvironmentRef {
@@ -118,6 +127,12 @@ interface UpdateWorkflowData {
 }
 
 interface TriggerWorkflowData {
+  listEvent?: {
+    workflowId: number;
+    listId: string;
+    revision: string;
+    subscribed: boolean;
+  };
   key: string;
   subscriber: {
     publicId?: string;
@@ -236,6 +251,18 @@ export class WorkflowService {
     private readonly billing: BillingService,
   ) {}
 
+  private async listLabels(
+    db: dbClient,
+    env: number,
+    triggers: WorkflowTriggerRow[],
+  ) {
+    if (!triggers.some((t) => t.source === "lists"))
+      return new Map<string, string>();
+    return new Map(
+      listEvents(await topics(db, env)).map((e) => [e.name, e.label]),
+    );
+  }
+
   private toWorkflowDto(
     workflow: {
       publicId: string;
@@ -253,6 +280,7 @@ export class WorkflowService {
     triggers: WorkflowTriggerRow[],
     connectedSources: Set<string>,
     environmentPublicId: string,
+    labels: Map<string, string>,
   ) {
     const aliases = webhookAliases(steps);
     return {
@@ -276,7 +304,7 @@ export class WorkflowService {
         type: s.type,
         delayMs: s.delayMs,
       })),
-      triggers: this.toTriggerDtos(triggers, "start", connectedSources),
+      triggers: this.toTriggerDtos(triggers, "start", connectedSources, labels),
       exitConditions: this.toTriggerDtos(triggers, "exit", connectedSources),
       createdAt: workflow.createdAt.toISOString(),
       updatedAt: workflow.updatedAt.toISOString(),
@@ -364,6 +392,9 @@ export class WorkflowService {
         subject: input.subject,
         body: input.body,
         layout: input.layout ?? "default",
+        ...(audienceList(input.audience)
+          ? { listId: audienceList(input.audience) }
+          : {}),
         previewText: input.previewText,
       },
       fromName: input.fromName,
@@ -814,6 +845,7 @@ export class WorkflowService {
     triggers: WorkflowTriggerRow[],
     action: WorkflowTriggerRow["action"],
     connectedSources: Set<string>,
+    labels = new Map<string, string>(),
   ) {
     return triggers
       .filter((t) => t.action === action)
@@ -821,9 +853,14 @@ export class WorkflowService {
         source: t.source,
         event: t.event,
         label:
-          INBOUND_SOURCES[t.source]?.events.find((e) => e.name === t.event)
-            ?.label ?? t.event,
-        active: connectedSources.has(t.source),
+          t.source === "lists"
+            ? (labels.get(t.event) ?? "Archived list")
+            : (inboundSource(t.source)?.events.find((e) => e.name === t.event)
+                ?.label ?? t.event),
+        active:
+          t.source === "lists"
+            ? labels.has(t.event)
+            : connectedSources.has(t.source),
       }));
   }
 
@@ -853,7 +890,8 @@ export class WorkflowService {
       );
     }
     for (const trigger of triggers) {
-      const source = INBOUND_SOURCES[trigger.source];
+      if (trigger.source === "lists") continue;
+      const source = inboundSource(trigger.source);
       if (!source) {
         throw new BadRequestException(
           `Unknown trigger source "${trigger.source}". Available: ${Object.keys(INBOUND_SOURCES).join(", ")}`,
@@ -932,11 +970,41 @@ export class WorkflowService {
     });
   }
 
+  private async validateLists(
+    db: dbClient,
+    env: number,
+    data: Pick<UpdateWorkflowData, "steps" | "triggers" | "exitConditions">,
+    stored: WorkflowStepRow[] = [],
+  ) {
+    if (data.exitConditions?.some((t) => t.source === "lists"))
+      throw new BadRequestException("List events are start triggers only.");
+    const ids = new Set<string>();
+    for (const step of stored)
+      if (step.type === "email" && typeof step.config.listId === "string")
+        ids.add(step.config.listId);
+    for (const step of data.steps ?? [])
+      if (step.type === "email" && step.listId) ids.add(step.listId);
+    for (const t of data.triggers ?? []) {
+      if (t.source !== "lists") continue;
+      const match = /^(?:subscribed|unsubscribed):([a-z0-9]{12})$/.exec(
+        t.event,
+      );
+      if (!match?.[1]) throw new BadRequestException("Unknown list event.");
+      ids.add(match[1]);
+    }
+    if (!ids.size) return;
+    for (const list of await topics(db, env)) ids.delete(list.publicId);
+    if (ids.size)
+      throw new BadRequestException(
+        "Choose an active list in this environment.",
+      );
+  }
   async createWorkflow(
     db: dbClient,
     environment: EnvironmentRef,
     data: CreateWorkflowData,
   ) {
+    await this.validateLists(db, environment.id, data);
     if (data.status !== "draft") this.assertCompleteSteps(data.steps);
     const environmentId = environment.id;
     const connectedSources = await this.connectedSources(db, environmentId);
@@ -976,6 +1044,7 @@ export class WorkflowService {
       triggers,
       connectedSources,
       environment.publicId,
+      await this.listLabels(db, environment.id, triggers),
     );
   }
 
@@ -1015,6 +1084,7 @@ export class WorkflowService {
       triggers,
       connectedSources,
       environment.publicId,
+      await this.listLabels(db, environment.id, triggers),
     );
   }
 
@@ -1038,6 +1108,7 @@ export class WorkflowService {
       workflowRepo.listTriggersForWorkflows(db, ids),
       this.connectedSources(db, environmentId),
     ]);
+    const labels = await this.listLabels(db, environmentId, triggers);
     const workflowSteps = groupByWorkflow(steps);
     const workflowTriggers = groupByWorkflow(triggers);
     const workflows = rows.map((workflow) => ({
@@ -1048,6 +1119,7 @@ export class WorkflowService {
         workflowTriggers.get(workflow.id) ?? [],
         connectedSources,
         environment.publicId,
+        labels,
       ),
     }));
 
@@ -1081,6 +1153,7 @@ export class WorkflowService {
         triggers,
         connectedSources,
         environment.publicId,
+        await this.listLabels(db, environmentId, triggers),
       ),
       sentCount: counts.sent,
       failedCount: counts.failed,
@@ -1141,10 +1214,24 @@ export class WorkflowService {
         : undefined,
       updatedBy: data.updatedBy,
     };
+    const activating = data.status === "active" && existing.status !== "active";
     const stored =
-      data.steps || (draft && data.status)
+      data.steps || (draft && data.status) || activating
         ? await workflowRepo.listStepsForWorkflow(db, existing.id)
         : [];
+    await this.validateLists(
+      db,
+      environmentId,
+      {
+        ...data,
+        triggers:
+          data.triggers ??
+          (activating
+            ? current.filter((t) => t.action === "start")
+            : undefined),
+      },
+      activating && !data.steps ? stored : [],
+    );
     const next = data.steps
       ? this.restoreRedactedWebhookUrls(data.steps, stored)
       : undefined;
@@ -1181,6 +1268,7 @@ export class WorkflowService {
       result.triggers,
       connectedSources,
       environment.publicId,
+      await this.listLabels(db, environment.id, result.triggers),
     );
   }
 
@@ -1217,6 +1305,9 @@ export class WorkflowService {
     );
     if (!workflow) throw new NotFoundException("Workflow not found");
 
+    const event = input.listEvent;
+    if (event && workflow.id !== event.workflowId)
+      throw new NotFoundException("Workflow no longer available");
     if (workflow.status === "draft")
       return { triggered: false as const, reason: "workflow_draft" };
     if (workflow.status === "paused") {
@@ -1248,7 +1339,24 @@ export class WorkflowService {
     try {
       const { run } = await createRunForSubscriber(db, this.queue, {
         workflowId: workflow.id,
-        steps,
+        steps: event
+          ? steps.map((step) =>
+              step.type !== "email"
+                ? step
+                : {
+                    ...step,
+                    config: {
+                      ...step.config,
+                      listId: event.listId,
+                      listRevision: event.revision,
+                      blockListEmail:
+                        !event.subscribed ||
+                        (!!step.config.listId &&
+                          step.config.listId !== event.listId),
+                    },
+                  },
+            )
+          : steps,
         environmentId,
         subscriberId: subscriber.id,
         payload: input.payload,

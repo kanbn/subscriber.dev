@@ -20,6 +20,8 @@ export class ListSubscriberActivityResponseDto extends createZodDto(
           "workflow_cancelled",
           "email_enabled",
           "email_disabled",
+          "list_subscribed",
+          "list_unsubscribed",
           "tag_added",
           "tag_removed",
         ]),
@@ -29,7 +31,7 @@ export class ListSubscriberActivityResponseDto extends createZodDto(
         hasPreview: z.boolean(),
         source: z
           .object({
-            type: z.enum(["workflow", "broadcast"]),
+            type: z.enum(["workflow", "broadcast", "list"]),
             name: z.string(),
             publicId: z
               .string()

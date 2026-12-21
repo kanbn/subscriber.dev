@@ -26,6 +26,7 @@ import { z } from "zod";
 import type { EnvironmentForUser } from "@subscriber.dev/db/repository/subscriber.repo";
 import { createDrizzleClient } from "@subscriber.dev/db/client";
 import * as repo from "@subscriber.dev/db/repository/importJob.repo";
+import { topics } from "@subscriber.dev/db/repository/list.repo";
 import { importStates } from "@subscriber.dev/db/schema";
 import { csvFields, maxCsvBytes } from "@subscriber.dev/shared/subscriberCsv";
 
@@ -46,6 +47,7 @@ class UploadCsvDto extends createZodDto(
       .max(255)
       .refine((value) => !value.includes("\0")),
     size: z.int().positive().max(maxCsvBytes),
+    listId: z.string().min(1).optional(),
     fields: z
       .array(z.enum(csvFields.map(([key]) => key)))
       .min(1)
@@ -63,6 +65,7 @@ const summary = z.object({
   invalid: z.number(),
   created: z.number(),
   processed: z.number(),
+  listId: z.string().nullish(),
   optedIn: z.number(),
   optOuts: z.number(),
   message: z.string().nullable(),
@@ -83,7 +86,9 @@ class ImportActionResponseDto extends createZodDto(
 ) {}
 
 async function* errorFile(job: repo.ImportJob) {
-  yield "line,error,email,external_id,name,first_name,last_name,phone,unsubscribed\r\n";
+  yield "line,error,email,external_id,name,first_name,last_name,phone,unsubscribed" +
+    (job.listId ? ",listStatus" : "") +
+    "\r\n";
   let after = 0;
   for (;;) {
     const page = await repo.errors(createDrizzleClient(), job, after);
@@ -102,6 +107,15 @@ async function* errorFile(job: repo.ImportJob) {
           : data.optOut
             ? "yes"
             : "no",
+        ...(job.listId
+          ? [
+              error?.includes("subscription status")
+                ? ""
+                : data.listOptOut
+                  ? "unsubscribed"
+                  : "subscribed",
+            ]
+          : []),
       ];
       yield line +
         "," +
@@ -149,6 +163,15 @@ export class ImportsController {
     @CurrentUser() user: User,
     @Body() body: UploadCsvDto,
   ): Promise<UploadCsvResponseDto> {
+    if (body.fields.includes("listStatus") && !body.listId)
+      throw new BadRequestException("Choose a list for List status.");
+    if (
+      body.listId &&
+      !(await topics(createDrizzleClient(), env.id)).some(
+        (l) => l.publicId === body.listId,
+      )
+    )
+      throw new NotFoundException("List unavailable.");
     const storage = privateStorage();
     const job = (
       await repo.reserve(createDrizzleClient(), {
@@ -177,7 +200,7 @@ export class ImportsController {
     if (!job) throw new NotFoundException();
     if (
       body.action === "start" &&
-      job.optedIn > 0 &&
+      (job.optedIn > 0 || job.listId) &&
       body.confirmOptIn !== true
     )
       throw new BadRequestException(

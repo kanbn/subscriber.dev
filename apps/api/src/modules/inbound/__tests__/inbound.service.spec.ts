@@ -15,6 +15,9 @@ vi.mock("@subscriber.dev/db/repository/environmentIntegrations.repo", () => ({
   listByEnvironment: vi.fn(),
 }));
 
+vi.mock("@subscriber.dev/db/repository/list.repo", () => ({
+  topics: () => Promise.resolve([]),
+}));
 const db = {} as dbClient;
 function integration(type: string, config: Record<string, unknown> = {}) {
   return {

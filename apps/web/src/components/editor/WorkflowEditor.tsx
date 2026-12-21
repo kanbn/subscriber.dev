@@ -32,6 +32,7 @@ import { PageHead } from "~/components/PageHead";
 import { useErrorToast } from "~/components/Toast";
 import { WorkflowEditorSkeleton } from "~/components/WorkflowEditorSkeleton";
 import { errorMessage } from "../errorMessage";
+import { ListPicker } from "../Lists";
 import { RecentWorkflowRuns } from "../RecentWorkflowRuns";
 import {
   EditorSettings,
@@ -516,6 +517,7 @@ function WorkflowPane({
                   subject: item.subject ?? "",
                   body: item.body ?? "",
                   layout: item.layout ?? "default",
+                  listId: item.listId,
                   previewText: item.previewText,
                 }
               : {
@@ -968,6 +970,16 @@ function WorkflowPane({
                   </button>
                   <span>{sendsAt(workflow, step)}</span>
                 </div>
+              )}
+              {isEmail && (
+                <ListPicker
+                  user={user}
+                  environment={environmentId}
+                  disabled={disabled}
+                  empty="No list requirement"
+                  value={step.listId}
+                  change={(listId) => editStep({ listId })}
+                />
               )}
               {isNew && (
                 <fieldset

@@ -316,6 +316,13 @@
       "when": 1797877071440,
       "tag": "20261221181751_AddWorkspaceInvitations",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797885545798,
+      "tag": "20261221203905_AddChannelLists",
+      "breakpoints": true
     }
   ]
 }

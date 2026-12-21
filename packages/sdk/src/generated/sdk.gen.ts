@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { buildClientParams, type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client/index.js';
-import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsDashboardErrors, GetAnalyticsDashboardResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdActivityErrors, GetSubscribersBySubscriberIdActivityResponses, GetSubscribersBySubscriberIdEmailsByEmailIdErrors, GetSubscribersBySubscriberIdEmailsByEmailIdResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsPreviewErrors, PostBroadcastsPreviewRecipientsErrors, PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewResponses, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdDuplicateErrors, PostWorkflowsByWorkflowIdDuplicateResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses } from './types.gen.js';
+import type { AudienceCondition, DeleteBroadcastsByBroadcastIdErrors, DeleteBroadcastsByBroadcastIdResponses, DeleteIntegrationsByTypeErrors, DeleteIntegrationsByTypeResponses, DeleteListsByListIdErrors, DeleteListsByListIdResponses, DeleteSubscribersBySubscriberIdErrors, DeleteSubscribersBySubscriberIdResponses, DeleteSubscribersBySubscriberIdTagsByTagErrors, DeleteSubscribersBySubscriberIdTagsByTagResponses, DeleteWorkflowsByWorkflowIdErrors, DeleteWorkflowsByWorkflowIdResponses, GetAnalyticsDashboardErrors, GetAnalyticsDashboardResponses, GetAnalyticsErrors, GetAnalyticsResponses, GetBroadcastsByBroadcastIdErrors, GetBroadcastsByBroadcastIdResponses, GetBroadcastsErrors, GetBroadcastsResponses, GetInboundEventsErrors, GetInboundEventsResponses, GetIntegrationsByTypeErrors, GetIntegrationsByTypeResponses, GetIntegrationsErrors, GetIntegrationsResponses, GetKeysMeErrors, GetKeysMeResponses, GetListsErrors, GetListsResponses, GetListsSubscriptionsBySubscriberIdErrors, GetListsSubscriptionsBySubscriberIdResponses, GetRequestLogsErrors, GetRequestLogsResponses, GetSetupErrors, GetSetupResponses, GetSubscribersBySubscriberIdActivityErrors, GetSubscribersBySubscriberIdActivityResponses, GetSubscribersBySubscriberIdEmailsByEmailIdErrors, GetSubscribersBySubscriberIdEmailsByEmailIdResponses, GetSubscribersBySubscriberIdErrors, GetSubscribersBySubscriberIdResponses, GetSubscribersErrors, GetSubscribersResponses, GetSubscribersTagsErrors, GetSubscribersTagsResponses, GetTriggerSourcesErrors, GetTriggerSourcesResponses, GetWorkflowsByWorkflowIdErrors, GetWorkflowsByWorkflowIdResponses, GetWorkflowsByWorkflowIdRunsErrors, GetWorkflowsByWorkflowIdRunsResponses, GetWorkflowsErrors, GetWorkflowsResponses, GetWorkflowsRunsErrors, GetWorkflowsRunsResponses, GetWorkspacesByWorkspaceIdBillingErrors, GetWorkspacesByWorkspaceIdBillingResponses, PatchBroadcastsByBroadcastIdErrors, PatchBroadcastsByBroadcastIdResponses, PatchIntegrationsByTypeErrors, PatchIntegrationsByTypePrimaryErrors, PatchIntegrationsByTypePrimaryResponses, PatchIntegrationsByTypeResponses, PatchSubscribersBySubscriberIdErrors, PatchSubscribersBySubscriberIdPreferencesErrors, PatchSubscribersBySubscriberIdPreferencesResponses, PatchSubscribersBySubscriberIdResponses, PatchWorkflowsByWorkflowIdErrors, PatchWorkflowsByWorkflowIdResponses, PostBroadcastsByBroadcastIdCancelErrors, PostBroadcastsByBroadcastIdCancelResponses, PostBroadcastsByBroadcastIdPauseErrors, PostBroadcastsByBroadcastIdPauseResponses, PostBroadcastsByBroadcastIdPreviewErrors, PostBroadcastsByBroadcastIdPreviewResponses, PostBroadcastsByBroadcastIdResumeErrors, PostBroadcastsByBroadcastIdResumeResponses, PostBroadcastsByBroadcastIdSendErrors, PostBroadcastsByBroadcastIdSendResponses, PostBroadcastsErrors, PostBroadcastsPreviewErrors, PostBroadcastsPreviewRecipientsErrors, PostBroadcastsPreviewRecipientsResponses, PostBroadcastsPreviewResponses, PostBroadcastsResponses, PostEmailsPreviewErrors, PostEmailsPreviewResponses, PostEmailsTestErrors, PostEmailsTestResponses, PostListsErrors, PostListsResponses, PostSubscribersBulkErrors, PostSubscribersBulkResponses, PostSubscribersBySubscriberIdTagsErrors, PostSubscribersBySubscriberIdTagsResponses, PostSubscribersErrors, PostSubscribersResponses, PostUploadsErrors, PostUploadsResponses, PostUploadsVideoErrors, PostUploadsVideoResponses, PostWorkflowsByWorkflowIdDuplicateErrors, PostWorkflowsByWorkflowIdDuplicateResponses, PostWorkflowsErrors, PostWorkflowsResponses, PostWorkflowsTriggerErrors, PostWorkflowsTriggerResponses, PutListsByListIdErrors, PutListsByListIdResponses, PutListsByListIdSubscriptionsErrors, PutListsByListIdSubscriptionsResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -88,6 +88,135 @@ export class Billing extends HeyApiClient {
     }
 }
 
+export class Lists extends HeyApiClient {
+    /**
+     * List email subscription counts
+     */
+    public get<ThrowOnError extends boolean = true>(options?: Options<never, ThrowOnError>): RequestResult<GetListsResponses, GetListsErrors, ThrowOnError> {
+        return (options?.client ?? this.client).get<GetListsResponses, GetListsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists',
+            ...options
+        });
+    }
+    
+    /**
+     * Create a list
+     */
+    public create<ThrowOnError extends boolean = true>(parameters: {
+        name: string;
+        description?: string;
+        visible?: boolean;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PostListsResponses, PostListsErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'body', key: 'name' },
+                    { in: 'body', key: 'description' },
+                    { in: 'body', key: 'visible' }
+                ] }]);
+        return (options?.client ?? this.client).post<PostListsResponses, PostListsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * Archive a list and block delivery
+     */
+    public archive<ThrowOnError extends boolean = true>(parameters: {
+        listId: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<DeleteListsByListIdResponses, DeleteListsByListIdErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'listId' }] }]);
+        return (options?.client ?? this.client).delete<DeleteListsByListIdResponses, DeleteListsByListIdErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists/{listId}',
+            ...options,
+            ...params
+        });
+    }
+    
+    /**
+     * Replace list details
+     */
+    public update<ThrowOnError extends boolean = true>(parameters: {
+        listId: string;
+        name: string;
+        description?: string;
+        visible?: boolean;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PutListsByListIdResponses, PutListsByListIdErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'path', key: 'listId' },
+                    { in: 'body', key: 'name' },
+                    { in: 'body', key: 'description' },
+                    { in: 'body', key: 'visible' }
+                ] }]);
+        return (options?.client ?? this.client).put<PutListsByListIdResponses, PutListsByListIdErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists/{listId}',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+    
+    /**
+     * Read email subscriptions and recent list changes
+     */
+    public getSubscriptions<ThrowOnError extends boolean = true>(parameters: {
+        subscriberId: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<GetListsSubscriptionsBySubscriberIdResponses, GetListsSubscriptionsBySubscriberIdErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [{ in: 'path', key: 'subscriberId' }] }]);
+        return (options?.client ?? this.client).get<GetListsSubscriptionsBySubscriberIdResponses, GetListsSubscriptionsBySubscriberIdErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists/subscriptions/{subscriberId}',
+            ...options,
+            ...params
+        });
+    }
+    
+    /**
+     * Subscribe or unsubscribe one contact without changing global preferences
+     */
+    public setSubscription<ThrowOnError extends boolean = true>(parameters: {
+        listId: string;
+        subscriberId?: string;
+        externalId?: string;
+        channel?: 'email';
+        subscribed: boolean;
+        revision?: string;
+    }, options?: Options<never, ThrowOnError>): RequestResult<PutListsByListIdSubscriptionsResponses, PutListsByListIdSubscriptionsErrors, ThrowOnError> {
+        const params = buildClientParams([parameters], [{ args: [
+                    { in: 'path', key: 'listId' },
+                    { in: 'body', key: 'subscriberId' },
+                    { in: 'body', key: 'externalId' },
+                    { in: 'body', key: 'channel' },
+                    { in: 'body', key: 'subscribed' },
+                    { in: 'body', key: 'revision' }
+                ] }]);
+        return (options?.client ?? this.client).put<PutListsByListIdSubscriptionsResponses, PutListsByListIdSubscriptionsErrors, ThrowOnError>({
+            security: [{ name: 'X-API-Key', type: 'apiKey' }],
+            url: '/lists/{listId}/subscriptions',
+            ...options,
+            ...params,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers,
+                ...params.headers
+            }
+        });
+    }
+}
+
 export class Subscribers extends HeyApiClient {
     /**
      * List subscribers
@@ -101,6 +230,8 @@ export class Subscribers extends HeyApiClient {
         email?: string;
         externalId?: string;
         q?: string;
+        listId?: string;
+        listStatus?: 'subscribed' | 'unsubscribed';
         emailOptedIn?: 'true' | 'false';
     }, options?: Options<never, ThrowOnError>): RequestResult<GetSubscribersResponses, GetSubscribersErrors, ThrowOnError> {
         const params = buildClientParams([parameters], [{ args: [
@@ -110,6 +241,8 @@ export class Subscribers extends HeyApiClient {
                     { in: 'query', key: 'email' },
                     { in: 'query', key: 'externalId' },
                     { in: 'query', key: 'q' },
+                    { in: 'query', key: 'listId' },
+                    { in: 'query', key: 'listStatus' },
                     { in: 'query', key: 'emailOptedIn' }
                 ] }]);
         return (options?.client ?? this.client).get<GetSubscribersResponses, GetSubscribersErrors, ThrowOnError>({
@@ -787,6 +920,7 @@ export class Workflows extends HeyApiClient {
              * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
              */
             layout?: 'default' | 'none';
+            listId?: string;
             /**
              * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
              */
@@ -952,6 +1086,7 @@ export class Workflows extends HeyApiClient {
              * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
              */
             layout?: 'default' | 'none';
+            listId?: string;
             /**
              * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
              */
@@ -1407,6 +1542,11 @@ export class Api extends HeyApiClient {
     private _billing?: Billing;
     get billing(): Billing {
         return this._billing ??= new Billing({ client: this.client });
+    }
+    
+    private _lists?: Lists;
+    get lists(): Lists {
+        return this._lists ??= new Lists({ client: this.client });
     }
     
     private _subscribers?: Subscribers;

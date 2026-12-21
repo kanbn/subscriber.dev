@@ -21,6 +21,7 @@ const INTERNAL_PATHS = [
   "/workspaces/{workspaceId}/invitations",
   "/workspaces/{workspaceId}/invitations/{invitationId}",
   "/workspace-invitations/{invitationId}",
+  "/unsubscribe/preferences",
   "/unsubscribe",
   "/bounces/inbound",
   "/subscribers/{subscriberId}/details",

@@ -9,6 +9,7 @@ import {
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
 
+import { enrollImported } from "./list.repo.js";
 import { cancelPendingInTransaction } from "./workflowRun.repo.js";
 
 interface Match {
@@ -26,6 +27,7 @@ export function importSubscribers(
   rows: ImportRow[],
   expected?: (string | null)[],
   revisions?: (string | null)[],
+  listId?: string | null,
 ) {
   return db.transaction(async (tx) => {
     if (expected)
@@ -194,6 +196,24 @@ export function importSubscribers(
     }
     if (preferences.length)
       await tx.insert(subscriberPreferences).values(preferences);
+    if (listId) {
+      const accepted = new Set(
+        changes
+          .filter((r) => !r.optOut && !r.listOptOut)
+          .map((r) => r.publicId),
+      );
+      const eligible = [...people, ...created]
+        .filter((p) => accepted.has(p.publicId))
+        .map((p) => p.id);
+      const declined = new Set(
+        changes.filter((r) => r.listOptOut).map((r) => r.publicId),
+      );
+      const removed = [...people, ...created]
+        .filter((p) => declined.has(p.publicId))
+        .map((p) => p.id);
+      if (!(await enrollImported(tx, environmentId, listId, eligible, removed)))
+        throw new Error("The selected list is unavailable.");
+    }
     return { matches, applied: true, jobIds };
   });
 }

@@ -995,6 +995,267 @@
         ]
       }
     },
+    "/lists": {
+      "get": {
+        "operationId": "getLists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "List email subscription counts",
+        "tags": [
+          "Lists"
+        ]
+      },
+      "post": {
+        "operationId": "createList",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Create a list",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/{listId}": {
+      "put": {
+        "operationId": "updateList",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Replace list details",
+        "tags": [
+          "Lists"
+        ]
+      },
+      "delete": {
+        "operationId": "archiveList",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Archive a list and block delivery",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/subscriptions/{subscriberId}": {
+      "get": {
+        "operationId": "getListSubscriptions",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "Read email subscriptions and recent list changes",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/{listId}/subscriptions": {
+      "put": {
+        "operationId": "setListSubscription",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Subscribe or unsubscribe one contact without changing global preferences",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/unsubscribe/preferences": {
+      "post": {
+        "operationId": "emailPreferences",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceViewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Preference"
+        ]
+      }
+    },
     "/subscriber-imports": {
       "get": {
         "operationId": "subscriberImportHistory",
@@ -1153,6 +1414,27 @@
             "description": "Case-insensitive partial match across email, phone, externalId, firstName, lastName, and name",
             "schema": {
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "listId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "listStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "subscribed",
+                "unsubscribed"
+              ],
               "type": "string"
             }
           },
@@ -4587,6 +4869,288 @@
           "kind"
         ]
       },
+      "ListsDto": {
+        "type": "object",
+        "properties": {
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "subscribed": {
+                  "type": "number"
+                },
+                "unsubscribed": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "description",
+                "visible",
+                "subscribed",
+                "unsubscribed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lists"
+        ]
+      },
+      "ListInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "default": "",
+            "type": "string",
+            "maxLength": 500
+          },
+          "visible": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "ListInfoDto": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "publicId",
+          "name",
+          "description",
+          "visible"
+        ]
+      },
+      "SubscriptionsDto": {
+        "type": "object",
+        "properties": {
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "subscribed": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "revision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "description",
+                "visible",
+                "subscribed",
+                "revision"
+              ]
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "subscribed": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "channel",
+                "source",
+                "subscribed",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lists",
+          "history"
+        ]
+      },
+      "SubscriptionInputDto": {
+        "type": "object",
+        "properties": {
+          "subscriberId": {
+            "description": "Subscriber public ID. Supply this or externalId.",
+            "type": "string",
+            "minLength": 1
+          },
+          "externalId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "default": "email",
+            "type": "string",
+            "const": "email"
+          },
+          "subscribed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "Required to reverse a previous opt-out. Supply only after obtaining fresh consent.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "subscribed"
+        ],
+        "additionalProperties": false
+      },
+      "SubscriptionDto": {
+        "type": "object",
+        "properties": {
+          "subscribed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subscribed",
+          "revision"
+        ]
+      },
+      "PreferenceRequestDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unsubscribe": {
+            "type": "string",
+            "minLength": 1
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "PreferenceViewDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "subscribed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "description",
+                "subscribed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "email",
+          "target",
+          "lists"
+        ]
+      },
       "ImportHistoryDto": {
         "type": "object",
         "properties": {
@@ -4625,6 +5189,12 @@
                 },
                 "processed": {
                   "type": "number"
+                },
+                "listId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "optedIn": {
                   "type": "number"
@@ -4679,6 +5249,10 @@
             "exclusiveMinimum": 0,
             "maximum": 262144000
           },
+          "listId": {
+            "type": "string",
+            "minLength": 1
+          },
           "fields": {
             "minItems": 1,
             "maxItems": 100,
@@ -4694,7 +5268,8 @@
                 "phone",
                 "externalId",
                 "subscribed",
-                "unsubscribed"
+                "unsubscribed",
+                "listStatus"
               ]
             }
           }
@@ -4899,6 +5474,8 @@
                     "workflow_cancelled",
                     "email_enabled",
                     "email_disabled",
+                    "list_subscribed",
+                    "list_unsubscribed",
                     "tag_added",
                     "tag_removed"
                   ]
@@ -4932,7 +5509,8 @@
                           "type": "string",
                           "enum": [
                             "workflow",
-                            "broadcast"
+                            "broadcast",
+                            "list"
                           ]
                         },
                         "name": {
@@ -5996,11 +6574,16 @@
           "type": {
             "type": "string",
             "const": "optedIn"
+          },
+          "listId": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "type"
-        ]
+        ],
+        "additionalProperties": false
       },
       "TagCondition": {
         "type": "object",
@@ -6017,7 +6600,8 @@
         "required": [
           "type",
           "tag"
-        ]
+        ],
+        "additionalProperties": false
       },
       "AttributeCondition": {
         "type": "object",
@@ -6046,7 +6630,8 @@
           "type",
           "field",
           "op"
-        ]
+        ],
+        "additionalProperties": false
       },
       "AndCondition": {
         "type": "object",
@@ -6066,7 +6651,8 @@
         "required": [
           "type",
           "clauses"
-        ]
+        ],
+        "additionalProperties": false
       },
       "OrCondition": {
         "type": "object",
@@ -6086,7 +6672,8 @@
         "required": [
           "type",
           "clauses"
-        ]
+        ],
+        "additionalProperties": false
       },
       "NotCondition": {
         "type": "object",
@@ -6102,7 +6689,8 @@
         "required": [
           "type",
           "clause"
-        ]
+        ],
+        "additionalProperties": false
       },
       "BroadcastResponseDto": {
         "type": "object",
@@ -6906,6 +7494,10 @@
                         "none"
                       ]
                     },
+                    "listId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "previewText": {
                       "description": "Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.",
                       "type": "string",
@@ -7097,6 +7689,9 @@
                     "default",
                     "none"
                   ]
+                },
+                "listId": {
+                  "type": "string"
                 },
                 "previewText": {
                   "description": "Email steps only.",
@@ -7302,6 +7897,9 @@
                           "default",
                           "none"
                         ]
+                      },
+                      "listId": {
+                        "type": "string"
                       },
                       "previewText": {
                         "description": "Email steps only.",
@@ -7755,6 +8353,9 @@
                     "none"
                   ]
                 },
+                "listId": {
+                  "type": "string"
+                },
                 "previewText": {
                   "description": "Email steps only.",
                   "type": "string"
@@ -8011,6 +8612,10 @@
                         "default",
                         "none"
                       ]
+                    },
+                    "listId": {
+                      "type": "string",
+                      "minLength": 1
                     },
                     "previewText": {
                       "description": "Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.",

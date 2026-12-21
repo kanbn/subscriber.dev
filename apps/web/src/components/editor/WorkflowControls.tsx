@@ -213,7 +213,9 @@ export function WorkflowEvents({
     },
   });
   const connected =
-    query.data?.data.sources.filter((source) => source.connected) ?? [];
+    query.data?.data.sources.filter(
+      (source) => source.connected && (trigger || source.source !== "lists"),
+    ) ?? [];
   const source =
     connected.find((item) => item.source === provider) ?? connected[0];
   const available =

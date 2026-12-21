@@ -21,11 +21,12 @@ import {
 
 import { BroadcastRecipients } from "./BroadcastRecipients";
 import { DashboardSelect } from "./DashboardSelect";
+import { ListPicker } from "./Lists";
 import { monoStack } from "./Marketing";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 
 type Rule = TagCondition | AttributeCondition;
-const optedIn = { type: "optedIn" } as const;
+
 const input = "min-w-0 rounded-md border bg-background px-3 py-2";
 function isRule(condition: AudienceCondition): condition is Rule {
   return condition.type === "tag" || condition.type === "attribute";
@@ -34,7 +35,9 @@ function isRule(condition: AudienceCondition): condition is Rule {
 function describeAudience(audience: AudienceCondition): string {
   switch (audience.type) {
     case "optedIn":
-      return "All opted-in subscribers";
+      return audience.listId
+        ? "Subscribed to list " + audience.listId
+        : "All opted-in subscribers";
     case "tag":
       return "Tagged “" + audience.tag + "”";
     case "attribute":
@@ -144,7 +147,17 @@ export function BroadcastAudience({
   const tagRules = rules.filter((rule) => rule.type === "tag");
   const attributes = rules.filter((rule) => rule.type === "attribute");
   const selected = tagRules.map((rule) => rule.tag).filter(Boolean);
-  function update(next: Rule[], matchAny = any) {
+  const primary = value.type === "and" ? value.clauses[0] : value;
+  const listId = primary?.type === "optedIn" ? primary.listId : undefined;
+  function update(
+    next: Rule[],
+    matchAny = any,
+    selectedList: string | null = listId ?? null,
+  ) {
+    const optedIn = {
+      type: "optedIn",
+      ...(selectedList ? { listId: selectedList } : {}),
+    } as const;
     onChange(
       next.length
         ? {
@@ -176,6 +189,16 @@ export function BroadcastAudience({
   const custom = original && !parseAudience(original);
   return (
     <>
+      {parsed && (
+        <ListPicker
+          environment={environment}
+          user={user}
+          value={listId}
+          empty="All opted-in subscribers"
+          disabled={readOnly}
+          change={(id) => update(rules, any, id ?? null)}
+        />
+      )}
       <div className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <label htmlFor="broadcast-audience">Audience</label>
@@ -207,7 +230,10 @@ export function BroadcastAudience({
             id="broadcast-audience"
             label="Audience"
             options={[
-              ["all", "All opted-in subscribers"],
+              [
+                "all",
+                listId ? "Everyone on this list" : "All opted-in subscribers",
+              ],
               ["tags", "Filter by tag"],
               ["attributes", "Filter by attribute"],
               ...(tagRules.length && attributes.length

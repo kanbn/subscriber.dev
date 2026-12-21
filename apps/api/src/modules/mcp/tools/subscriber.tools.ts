@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { Tool } from "@rekog/mcp-nest";
 import { z } from "zod";
 
+import * as lists from "@subscriber.dev/db/repository/list.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 
 import { BulkUpsertSubscribersSchema } from "../../subscriber/dto/bulk-upsert-subscribers.dto.js";
@@ -25,6 +30,137 @@ const BulkUpsertSubscribersInputSchema = BulkUpsertSubscribersSchema.extend({
 @Injectable()
 export class SubscriberTools {
   constructor(private readonly subscriberService: SubscriberService) {}
+
+  @Tool({
+    name: "list_lists",
+    description:
+      "List subscription topics and email subscription counts. Use list_subscribers with listId to inspect members.",
+    parameters: z.object({ environmentId: z.string() }),
+    annotations: { readOnlyHint: true },
+  })
+  async listLists(
+    args: { environmentId: string },
+    _context: unknown,
+    request: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const db = requireMcpDb(request);
+    const env = await requireEnvironment(
+      db,
+      requireMcpUser(request).id,
+      args.environmentId,
+    );
+    return { lists: await lists.all(db, env.id) };
+  }
+  @Tool({
+    name: "get_list_subscriptions",
+    description: "Read a subscriber's list preferences and latest revisions.",
+    parameters: z.object({
+      environmentId: z.string(),
+      subscriberId: z.string(),
+    }),
+    annotations: { readOnlyHint: true },
+  })
+  async getListSubscriptions(
+    args: { environmentId: string; subscriberId: string },
+    _context: unknown,
+    request: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const db = requireMcpDb(request);
+    const env = await requireEnvironment(
+      db,
+      requireMcpUser(request).id,
+      args.environmentId,
+    );
+    const person = await subscriberRepo.getSubscriberByPublicId(
+      db,
+      env.id,
+      args.subscriberId,
+    );
+    if (!person) throw new NotFoundException("Subscriber not found");
+    return { lists: await lists.subscriptions(db, env.id, person.id) };
+  }
+  @Tool({
+    name: "create_list",
+    description:
+      "Create an empty subscription list. Confirm its name and visibility first.",
+    parameters: z.object({
+      environmentId: z.string(),
+      name: z.string().trim().min(1).max(100),
+      description: z.string().max(500).default(""),
+      visible: z.boolean().default(true),
+    }),
+  })
+  async createList(
+    args: {
+      environmentId: string;
+      name: string;
+      description: string;
+      visible: boolean;
+    },
+    _context: unknown,
+    request: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const db = requireMcpDb(request);
+    const env = await requireEnvironment(
+      db,
+      requireMcpUser(request).id,
+      args.environmentId,
+    );
+    return lists.save(db, env.id, {
+      name: args.name,
+      description: args.description,
+      visible: args.visible,
+    });
+  }
+  @Tool({
+    name: "set_list_subscription",
+    description:
+      "Set email consent for one list. Only subscribe with permission. Never retry an opt-out conflict automatically. Require fresh, explicit consent and the latest revision to resubscribe.",
+    parameters: z.object({
+      environmentId: z.string(),
+      subscriberId: z.string().min(1),
+      listId: z.string().min(1),
+      subscribed: z.boolean(),
+      revision: z.string().optional(),
+    }),
+  })
+  async setListSubscription(
+    args: {
+      environmentId: string;
+      listId: string;
+      subscriberId: string;
+      subscribed: boolean;
+      revision?: string;
+    },
+    _context: unknown,
+    request: { user?: unknown; db?: unknown } | undefined,
+  ) {
+    const db = requireMcpDb(request);
+    const env = await requireEnvironment(
+      db,
+      requireMcpUser(request).id,
+      args.environmentId,
+    );
+    const result = await lists.change(
+      db,
+      env.id,
+      args.listId,
+      {
+        subscriberId: args.subscriberId,
+        channel: "email",
+        subscribed: args.subscribed,
+        revision: args.revision,
+      },
+      "mcp",
+    );
+    if (result === "missing")
+      throw new NotFoundException("List or subscriber not found");
+    if (result === "conflict")
+      throw new ConflictException(
+        "Check for fresh consent before resubscribing.",
+      );
+    return result;
+  }
 
   @Tool({
     name: "list_subscribers",
@@ -54,6 +190,8 @@ export class SubscriberTools {
       offset: args.offset,
       email: args.email,
       externalId: args.externalId,
+      listId: args.listId,
+      listStatus: args.listStatus,
       emailOptedIn: args.emailOptedIn,
       q: args.q,
     });

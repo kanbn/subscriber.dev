@@ -28,7 +28,7 @@ export const reserve = (
   input: Pick<
     ImportJob,
     "filename" | "size" | "fields" | "environmentId" | "createdBy"
-  >,
+  > & { listId?: string },
 ) =>
   db.transaction(async (tx) => {
     const created = await tx
@@ -84,7 +84,7 @@ export async function transition(
         eq(jobs.status, job.status),
         eq(jobs.attempt, job.attempt),
         status === "importing" && !confirmOptIn
-          ? eq(jobs.optedIn, 0)
+          ? and(eq(jobs.optedIn, 0), isNull(jobs.listId))
           : undefined,
         status === "checking" || status === "importing"
           ? gt(jobs.expiresAt, new Date())
@@ -142,6 +142,15 @@ export async function stage(db: dbClient, job: ImportJob, batch: Candidate[]) {
     await tx.insert(rows).values(
       batch.map((r, i) => ({
         ...r,
+        // A list-only opt-out supplies no global consent for a new subscriber.
+        data:
+          r.data.listOptOut &&
+          !matches[i]?.publicId &&
+          !job.fields.some(
+            (field) => field === "subscribed" || field === "unsubscribed",
+          )
+            ? { ...r.data, optOut: true }
+            : r.data,
         importId: job.id,
         expected: matches[i]?.publicId ?? null,
         revision: matches[i]?.revision ?? null,
@@ -241,6 +250,7 @@ export async function applyNext(db: dbClient, job: ImportJob) {
       batch.map((r) => r.data),
       batch.map((r) => r.expected),
       batch.map((r) => r.revision),
+      job.listId,
     );
     if (!result.applied) {
       await tx

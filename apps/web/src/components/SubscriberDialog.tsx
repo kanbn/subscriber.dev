@@ -9,6 +9,7 @@ import { deleteSubscriber } from "@subscriber.dev/api-client/hooks";
 import type { SavedSubscriber } from "./subscriberChanges";
 import { useErrorToast } from "~/components/Toast";
 import { errorMessage } from "./errorMessage";
+import { SubscriberLists } from "./Lists";
 import { SubscriberActivity } from "./SubscriberActivity";
 import {
   subscriberFields as fields,
@@ -284,6 +285,13 @@ export function SubscriberDialog({
               onChange={setTags}
               disabled={busy || closing || activity}
             />
+            {subscriber && (
+              <SubscriberLists
+                subscriberId={subscriber.publicId}
+                environment={environment}
+                user={user}
+              />
+            )}
             <div className="mt-1 border-t pt-4">
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="email-subscription">Email subscription</label>

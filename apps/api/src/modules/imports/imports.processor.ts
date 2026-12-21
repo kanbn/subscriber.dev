@@ -70,6 +70,7 @@ export async function validateFile(
       headers = values;
       const issues = mappingIssues({ headers, fields: job.fields });
       if (
+        (!job.listId && job.fields.includes("listStatus")) ||
         headers.length !== job.fields.length ||
         headers.some((h) => !h.trim()) ||
         issues.length

@@ -16,6 +16,7 @@ import {
 import type { SubscriberAction } from "./SubscriberDialog";
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 import { EmptyTableRow } from "./EmptyTableRow";
+import { ListsPanel, useLists } from "./Lists";
 import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 import { SubscriberDialog } from "./SubscriberDialog";
@@ -43,6 +44,13 @@ export function SubscriberList({
   const [localAction, setAction] = useState<SubscriberAction | null>(null);
   const cache = useQueryClient();
   const router = useRouter();
+  const lists = useLists({ user, environment });
+  const listMode = typeof router.query.list === "string";
+  const listId = typeof router.query.list === "string" ? router.query.list : "";
+  const selectedList = lists.data?.find((l) => l.publicId === listId);
+  const listStatus =
+    router.query.status === "unsubscribed" ? "unsubscribed" : "subscribed";
+  const listHref = href + "?list=";
   const history = useQuery({
     queryKey: ["dashboard", user, environment, "imports"],
     enabled: !!environment,
@@ -65,6 +73,7 @@ export function SubscriberList({
     await Promise.all(
       [
         [environment, "subscribers"],
+        [environment, "lists"],
         [environment, "tags"],
         [environment, "subscriber-activity"],
         [environment, "analytics"],
@@ -133,43 +142,119 @@ export function SubscriberList({
   }
   return (
     <>
-      <ListSearchHeader title="Subscribers" setSearch={setSearch}>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            className="shrink-0 rounded-md border px-3 py-2 text-xs hover:bg-border/40"
-            disabled={!environment}
-            onClick={() => setImporting(true)}
-          >
-            {latest?.status === "ready"
-              ? "Review import"
-              : latest?.status === "importing"
-                ? "Importing…"
-                : latest?.status === "checking"
-                  ? "Checking…"
-                  : "Import"}
-          </button>
-          <button
-            className={listCreateClass}
-            disabled={!environment}
-            onClick={() => setAction({ kind: "add" })}
-          >
-            Add subscriber
-          </button>
-        </div>
+      <ListSearchHeader
+        key={listId + String(listMode)}
+        title="Subscribers"
+        setSearch={setSearch}
+      >
+        {(!listMode || selectedList) && (
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              className="shrink-0 rounded-md border px-3 py-2 text-xs hover:bg-border/40"
+              disabled={!environment}
+              onClick={() => setImporting(true)}
+            >
+              {latest?.status === "ready"
+                ? "Review import"
+                : latest?.status === "importing"
+                  ? "Importing…"
+                  : latest?.status === "checking"
+                    ? "Checking…"
+                    : "Import"}
+            </button>
+            {!listMode && (
+              <button
+                className={listCreateClass}
+                disabled={!environment}
+                onClick={() => setAction({ kind: "add" })}
+              >
+                Add subscriber
+              </button>
+            )}
+          </div>
+        )}
       </ListSearchHeader>
-      <SubscriberResults
-        key={search}
-        environment={environment}
-        user={user}
-        href={href}
-        onOpen={(id) => {
-          openedFromList.current = id;
-        }}
-        onAction={setAction}
-        search={search}
-      />
+      <nav
+        aria-label="Subscribers"
+        className="mb-6 flex gap-5 border-b text-xs"
+      >
+        {(["All subscribers", "Lists"] as const).map((label, i) => (
+          <Link
+            key={label}
+            href={i ? listHref : href}
+            onClick={() => setSearch("")}
+            aria-current={!!i === listMode ? "page" : undefined}
+            className={
+              "border-b px-1 pb-3 " +
+              (!!i === listMode
+                ? "border-foreground font-medium"
+                : "border-transparent text-muted-foreground hover:text-foreground")
+            }
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {listMode &&
+        (listId && !selectedList ? (
+          <p className="text-xs">
+            {lists.isPending ? "Loading list…" : "This list is unavailable."}
+          </p>
+        ) : (
+          <ListsPanel
+            user={user}
+            environment={environment}
+            search={search}
+            detail={selectedList}
+            open={(l) => {
+              setSearch("");
+              void router.push(listHref + l.publicId);
+            }}
+          />
+        ))}
+      {selectedList && (
+        <div className="mb-4 flex items-center gap-4 text-xs">
+          <Link
+            href={listHref}
+            className="text-muted-foreground hover:underline"
+            onClick={() => setSearch("")}
+          >
+            ← Lists
+          </Link>
+          <select
+            aria-label="Subscription status"
+            className="rounded border bg-background px-2 py-1"
+            value={listStatus}
+            onChange={(e) =>
+              void router.replace(
+                listHref + listId + "&status=" + e.target.value,
+              )
+            }
+          >
+            <option value="subscribed">Subscribed</option>
+            <option value="unsubscribed">Unsubscribed</option>
+          </select>
+        </div>
+      )}
+      {(!listMode || selectedList) && (
+        <SubscriberResults
+          listId={selectedList?.publicId}
+          listStatus={listStatus}
+          key={JSON.stringify([search, listId, listStatus])}
+          environment={environment}
+          user={user}
+          href={href}
+          onOpen={(id) => {
+            openedFromList.current = id;
+          }}
+          onAction={setAction}
+          search={search}
+        />
+      )}
       {importing && !action && (
         <SubscriberImport
+          user={user}
+          initialList={selectedList?.publicId}
           key={environment}
           environment={environment}
           history={history.data}
@@ -197,6 +282,8 @@ export function SubscriberList({
 }
 
 function SubscriberResults({
+  listId,
+  listStatus,
   href,
   onOpen,
   environment,
@@ -207,13 +294,21 @@ function SubscriberResults({
   environment: string;
   user: string;
   search: string;
+  listId?: string;
+  listStatus: "subscribed" | "unsubscribed";
   href: string;
   onOpen: (id: string) => void;
   onAction: (action: SubscriberAction) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const result = useListSubscribers(
-    { limit: pageSize + 1, offset, q: search || undefined },
+    {
+      listId,
+      listStatus: listId ? listStatus : undefined,
+      limit: pageSize + 1,
+      offset,
+      q: search || undefined,
+    },
     {
       request: { headers: { "x-environment-id": environment } },
       query: {
@@ -223,6 +318,8 @@ function SubscriberResults({
           user,
           environment,
           "subscribers",
+          listId,
+          listStatus,
           search,
           offset,
         ],

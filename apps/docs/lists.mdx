@@ -1,0 +1,106 @@
+---
+title: Lists
+description: "Let subscribers choose the topics they receive and sync their choices from your app."
+---
+
+Create a list for each topic people can subscribe to, such as a newsletter or product updates. Each list belongs to one environment. A subscriber can join several lists without counting multiple times towards your plan.
+
+## Create a list
+
+Go to **Subscribers → Lists → Create list**. Give it a name and an optional description. Keep **Show in subscriber preferences** selected if people should see this topic on their email preferences page. To integrate with your app, open the list menu and choose **Copy list ID**. Renaming the list preserves this ID.
+
+Open a list to add an existing subscriber by email, or open a subscriber and change their subscription under **Lists**. Changes save immediately. The subscriber's **Activity** records each change.
+
+A list subscription has three states for each channel. Email is the first supported channel.
+
+| State | Receives email targeting this list? |
+| --- | --- |
+| No membership | No |
+| Subscribed | Yes, if email is also enabled globally |
+| Unsubscribed | No, including after routine syncs or CSV imports |
+
+The list counts show membership. Preview a broadcast for the number eligible to receive it. **Global email opt-outs always take precedence.** Changing a list never re-enables global email.
+
+## Sync from your app
+
+Use the API key for the same environment as your list. Reading lists and membership requires `subscribers:read`. Writing lists and subscriptions requires `subscribers:write`.
+
+First [create the subscriber](/subscribers) if necessary. Identify an existing contact by either `externalId` from your app or `subscriberId`, the subscriber’s public ID. Only send a positive status when you have permission for this topic.
+
+<Tabs>
+  <Tab title="TypeScript">
+    ```ts
+    import { Subscriber } from "@subscriber.dev/sdk";
+
+    const client = new Subscriber(process.env.SUBSCRIBER_API_KEY);
+    const { data } = await client.lists.setSubscription({
+      listId: "YOUR_LIST_ID",
+      externalId: "user_123",
+      channel: "email",
+      subscribed: false,
+    });
+    ```
+  </Tab>
+  <Tab title="REST">
+    ```bash
+    curl -X PUT "https://api.subscriber.dev/lists/$LIST/subscriptions" \
+      -H "x-api-key: $KEY" -H "Content-Type: application/json" \
+      -d '{"externalId":"user_123","channel":"email","subscribed":false}'
+    ```
+  </Tab>
+  <Tab title="CLI">
+    ```bash
+    subscriber lists list
+    subscriber lists subscriptions "$SUBSCRIBER"
+    subscriber lists unsubscribe "$LIST" "$SUBSCRIBER"
+    subscriber subscribers list --list "$LIST"
+    ```
+  </Tab>
+</Tabs>
+
+Repeated writes of the same status return the same revision. Other lists are untouched. To read memberships and recent changes, use `GET /lists/subscriptions/{subscriberId}`. To filter contacts, use `GET /subscribers?listId=LIST_ID&listStatus=unsubscribed`. Omitting `listStatus` returns members subscribed to that list.
+
+<Warning>
+  A previous opt-out returns HTTP 409 when a sync tries to subscribe someone again. Never fetch a revision and retry automatically. After the person explicitly opts back in, send `subscribed: true` with the `revision` of the opt-out they are reversing. If the revision has changed, review the latest choice.
+</Warning>
+
+## Import and export
+
+Choose **Import** from a list and check the destination before starting. Only import contacts with permission for this topic. You can specify both statuses independently.
+
+```csv
+email,externalId,subscribed,listStatus
+lee@example.com,user_1,yes,subscribed
+sam@example.com,user_2,yes,unsubscribed
+jo@example.com,user_3,no,unsubscribed
+```
+
+Here Sam can receive other emails, while Jo has opted out globally. The `subscribed` column controls global consent. `listStatus` requires a destination list. With no list status column, the import adds eligible contacts to the selected list. It preserves prior opt-outs. A new contact marked unsubscribed from the list without a global consent column also starts with global email disabled.
+
+Imports record activity without starting workflows. Choose **Export CSV** in the list menu to download both statuses.
+
+## Send a broadcast
+
+Select the list in the broadcast editor, then narrow it further with tags or attributes. Check the preview before sending. For the API, use this audience:
+
+```json
+{ "type": "optedIn", "listId": "YOUR_LIST_ID" }
+```
+
+To combine filters, put this condition first in an `and` group. A broadcast can target one list. Membership is checked again at delivery, including during a send spread over several hours.
+
+<Warning>
+  An audience without a list can include subscribers who opted out of individual topics. Always select the relevant list for a topic-specific email.
+</Warning>
+
+## Automate list changes
+
+In a draft workflow, choose **Triggers → Lists** and pick a subscription event. The API uses source `lists` with event `subscribed:LIST_ID` or `unsubscribed:LIST_ID`. You can also choose a list on an individual email step with `listId`.
+
+A subscription-triggered email requires the same active subscription at delivery. Leaving and rejoining won't restart old delayed emails. An unsubscribe-triggered run skips all email steps. Use a webhook step to update your application with the list ID, subscriber identity, status and revision. The template object `list` contains `publicId`, `subscriberId`, `externalId`, `channel`, `subscribed`, `revision` and `createdAt`. Before applying a delayed webhook, compare its revision with the current subscription.
+
+## Unsubscribe and archive
+
+The unsubscribe link and one-click action on a list email apply to that list. Recipients can also opt out of other visible lists or stop all email. Public links can only reduce consent. Older links and messages sent without a list retain global unsubscribe behaviour.
+
+**Archive list** stops future delivery to that list, including pending email steps. Subscriber records and consent history remain available.

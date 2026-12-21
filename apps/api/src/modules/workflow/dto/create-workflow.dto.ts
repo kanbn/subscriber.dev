@@ -65,6 +65,7 @@ const EmailWorkflowStepSchema = z.object({
       'HTML (or plain text) email body, rendered as a Liquid template (https://liquidjs.com). Supports {{ subscriber.firstName }} etc. interpolation from subscriber fields and custom attributes (an attribute called company is {{ subscriber.company }}), and trigger payload fields at the top level (payload {"plan": "pro"} is {{ plan }}), plus {{unsubscribeUrl}} for this subscriber\'s unsubscribe link. Values are HTML-escaped; use {{ value | raw }} to insert trusted HTML. Also supports {% if %}/{% else %}/{% endif %} conditionals, e.g. {% if subscriber.firstName %}Hey {{ subscriber.firstName }}{% else %}Hey there{% endif %}. With the default layout, write just the content (<p>, <h1>, <h2>, <a>, <ul>, <img>, <hr>, <blockquote>…) — fonts, spacing and the centred column are applied for you. Add class="button" to a link to render it as a call-to-action button.',
     ),
   layout: emailLayoutSchema,
+  listId: z.string().min(1).optional(),
   previewText: emailPreviewTextSchema,
 });
 
@@ -169,6 +170,7 @@ export const WorkflowStepResponseSchema = z.object({
     .describe(
       'Email steps only. Steps saved before layouts existed have no value and use "default".',
     ),
+  listId: z.string().optional(),
   previewText: z.string().optional().describe("Email steps only."),
   url: z
     .string()

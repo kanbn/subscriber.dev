@@ -35,6 +35,8 @@ const events = {
   workflow_started: [TbPlayerPlay, "Workflow started"],
   workflow_completed: [TbCircleCheck, "Workflow completed"],
   workflow_cancelled: [TbBan, "Workflow cancelled"],
+  list_subscribed: [TbBell, "Subscribed to list"],
+  list_unsubscribed: [TbBellOff, "Unsubscribed from list"],
   tag_added: [TbTag, "Tag added"],
   tag_removed: [TbTagOff, "Tag removed"],
   email_enabled: [TbBell, "Email enabled"],
@@ -66,7 +68,11 @@ function Entry({
   const source = event.source;
   const sourceHref = source?.publicId
     ? environmentHref +
-      (source.type === "broadcast" ? "/broadcasts/" : "/workflows/") +
+      (source.type === "list"
+        ? "/subscribers?list="
+        : source.type === "broadcast"
+          ? "/broadcasts/"
+          : "/workflows/") +
       encodeURIComponent(source.publicId)
     : null;
   const sourceLabel =

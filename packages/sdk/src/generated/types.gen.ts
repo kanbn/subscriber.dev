@@ -174,6 +174,67 @@ export type BillingLinkResponse = {
     kind: 'checkout' | 'portal' | 'changed';
 };
 
+export type Lists = {
+    lists: Array<{
+        publicId: string;
+        name: string;
+        description: string;
+        visible: boolean;
+        subscribed: number;
+        unsubscribed: number;
+    }>;
+};
+
+export type ListInputRequest = {
+    name: string;
+    description?: string;
+    visible?: boolean;
+};
+
+export type ListInfo = {
+    publicId: string;
+    name: string;
+    description: string;
+    visible: boolean;
+};
+
+export type Subscriptions = {
+    lists: Array<{
+        publicId: string;
+        name: string;
+        description: string;
+        visible: boolean;
+        subscribed: boolean | null;
+        revision: string | null;
+    }>;
+    history: Array<{
+        name: string;
+        channel: string;
+        source: string;
+        subscribed: boolean;
+        createdAt: string;
+    }>;
+};
+
+export type SubscriptionInputRequest = {
+    /**
+     * Subscriber public ID. Supply this or externalId.
+     */
+    subscriberId?: string;
+    externalId?: string;
+    channel?: 'email';
+    subscribed: boolean;
+    /**
+     * Required to reverse a previous opt-out. Supply only after obtaining fresh consent.
+     */
+    revision?: string;
+};
+
+export type Subscription = {
+    subscribed: boolean;
+    revision: string;
+};
+
 export type ListSubscribersResponse = {
     subscribers: Array<{
         publicId: string;
@@ -250,13 +311,13 @@ export type ListTagsResponse = {
 
 export type ListSubscriberActivityResponse = {
     activity: Array<{
-        type: 'email_sent' | 'email_bounced' | 'workflow_started' | 'workflow_completed' | 'workflow_cancelled' | 'email_enabled' | 'email_disabled' | 'tag_added' | 'tag_removed';
+        type: 'email_sent' | 'email_bounced' | 'workflow_started' | 'workflow_completed' | 'workflow_cancelled' | 'email_enabled' | 'email_disabled' | 'list_subscribed' | 'list_unsubscribed' | 'tag_added' | 'tag_removed';
         occurredAt: string;
         emailPublicId: string | null;
         subject: string | null;
         hasPreview: boolean;
         source: {
-            type: 'workflow' | 'broadcast';
+            type: 'workflow' | 'broadcast' | 'list';
             name: string;
             /**
              * Public ID of the source, or null when unavailable or deleted.
@@ -663,6 +724,7 @@ export type CreateWorkflowRequest = {
          * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
          */
         layout?: 'default' | 'none';
+        listId?: string;
         /**
          * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
          */
@@ -741,6 +803,7 @@ export type WorkflowResponse = {
          * Email steps only. Steps saved before layouts existed have no value and use "default".
          */
         layout?: 'default' | 'none';
+        listId?: string;
         /**
          * Email steps only.
          */
@@ -826,6 +889,7 @@ export type ListWorkflowsResponse = {
              * Email steps only. Steps saved before layouts existed have no value and use "default".
              */
             layout?: 'default' | 'none';
+            listId?: string;
             /**
              * Email steps only.
              */
@@ -964,6 +1028,7 @@ export type WorkflowDetailResponse = {
          * Email steps only. Steps saved before layouts existed have no value and use "default".
          */
         layout?: 'default' | 'none';
+        listId?: string;
         /**
          * Email steps only.
          */
@@ -1070,6 +1135,7 @@ export type UpdateWorkflowRequest = {
          * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
          */
         layout?: 'default' | 'none';
+        listId?: string;
         /**
          * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
          */
@@ -1435,6 +1501,7 @@ export type AudienceCondition = OptedInCondition | TagCondition | AttributeCondi
 
 export type OptedInCondition = {
     type: 'optedIn';
+    listId?: string;
 };
 
 export type TagCondition = {
@@ -1529,6 +1596,190 @@ export type GetWorkspacesByWorkspaceIdBillingResponses = {
 
 export type GetWorkspacesByWorkspaceIdBillingResponse = GetWorkspacesByWorkspaceIdBillingResponses[keyof GetWorkspacesByWorkspaceIdBillingResponses];
 
+export type GetListsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/lists';
+};
+
+export type GetListsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetListsError = GetListsErrors[keyof GetListsErrors];
+
+export type GetListsResponses = {
+    200: Lists;
+};
+
+export type GetListsResponse = GetListsResponses[keyof GetListsResponses];
+
+export type PostListsData = {
+    body: {
+        name: string;
+        description?: string;
+        visible?: boolean;
+    };
+    path?: never;
+    query?: never;
+    url: '/lists';
+};
+
+export type PostListsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PostListsError = PostListsErrors[keyof PostListsErrors];
+
+export type PostListsResponses = {
+    201: ListInfo;
+};
+
+export type PostListsResponse = PostListsResponses[keyof PostListsResponses];
+
+export type DeleteListsByListIdData = {
+    body?: never;
+    path: {
+        listId: string;
+    };
+    query?: never;
+    url: '/lists/{listId}';
+};
+
+export type DeleteListsByListIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type DeleteListsByListIdError = DeleteListsByListIdErrors[keyof DeleteListsByListIdErrors];
+
+export type DeleteListsByListIdResponses = {
+    204: void;
+};
+
+export type DeleteListsByListIdResponse = DeleteListsByListIdResponses[keyof DeleteListsByListIdResponses];
+
+export type PutListsByListIdData = {
+    body: {
+        name: string;
+        description?: string;
+        visible?: boolean;
+    };
+    path: {
+        listId: string;
+    };
+    query?: never;
+    url: '/lists/{listId}';
+};
+
+export type PutListsByListIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PutListsByListIdError = PutListsByListIdErrors[keyof PutListsByListIdErrors];
+
+export type PutListsByListIdResponses = {
+    200: ListInfo;
+};
+
+export type PutListsByListIdResponse = PutListsByListIdResponses[keyof PutListsByListIdResponses];
+
+export type GetListsSubscriptionsBySubscriberIdData = {
+    body?: never;
+    path: {
+        subscriberId: string;
+    };
+    query?: never;
+    url: '/lists/subscriptions/{subscriberId}';
+};
+
+export type GetListsSubscriptionsBySubscriberIdErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type GetListsSubscriptionsBySubscriberIdError = GetListsSubscriptionsBySubscriberIdErrors[keyof GetListsSubscriptionsBySubscriberIdErrors];
+
+export type GetListsSubscriptionsBySubscriberIdResponses = {
+    200: Subscriptions;
+};
+
+export type GetListsSubscriptionsBySubscriberIdResponse = GetListsSubscriptionsBySubscriberIdResponses[keyof GetListsSubscriptionsBySubscriberIdResponses];
+
+export type PutListsByListIdSubscriptionsData = {
+    body: {
+        /**
+         * Subscriber public ID. Supply this or externalId.
+         */
+        subscriberId?: string;
+        externalId?: string;
+        channel?: 'email';
+        subscribed: boolean;
+        /**
+         * Required to reverse a previous opt-out. Supply only after obtaining fresh consent.
+         */
+        revision?: string;
+    };
+    path: {
+        listId: string;
+    };
+    query?: never;
+    url: '/lists/{listId}/subscriptions';
+};
+
+export type PutListsByListIdSubscriptionsErrors = {
+    /**
+     * Missing or invalid API key
+     */
+    401: ErrorResponse;
+    /**
+     * Rate limited. Wait a second and retry.
+     */
+    429: ErrorResponse;
+};
+
+export type PutListsByListIdSubscriptionsError = PutListsByListIdSubscriptionsErrors[keyof PutListsByListIdSubscriptionsErrors];
+
+export type PutListsByListIdSubscriptionsResponses = {
+    200: Subscription;
+};
+
+export type PutListsByListIdSubscriptionsResponse = PutListsByListIdSubscriptionsResponses[keyof PutListsByListIdSubscriptionsResponses];
+
 export type GetSubscribersData = {
     body?: never;
     path?: never;
@@ -1551,6 +1802,8 @@ export type GetSubscribersData = {
          * Case-insensitive partial match across email, phone, externalId, firstName, lastName, and name
          */
         q?: string;
+        listId?: string;
+        listStatus?: 'subscribed' | 'unsubscribed';
         /**
          * Filter by the subscriber's latest email preference (true = opted in, false = opted out)
          */
@@ -2608,6 +2861,7 @@ export type PostWorkflowsData = {
              * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
              */
             layout?: 'default' | 'none';
+            listId?: string;
             /**
              * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
              */
@@ -2836,6 +3090,7 @@ export type PatchWorkflowsByWorkflowIdData = {
              * "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is.
              */
             layout?: 'default' | 'none';
+            listId?: string;
             /**
              * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
              */

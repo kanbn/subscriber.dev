@@ -3,6 +3,7 @@ import { DelayedError } from "bullmq";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
+import * as listRepo from "@subscriber.dev/db/repository/list.repo";
 import * as setupRepo from "@subscriber.dev/db/repository/setup.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
@@ -48,6 +49,9 @@ vi.mock("@subscriber.dev/db/repository/workflowRun.repo", () => ({
   completeRunIfAllStepsTerminal: vi.fn(),
 }));
 
+vi.mock("@subscriber.dev/db/repository/list.repo", () => ({
+  eligible: vi.fn(),
+}));
 vi.mock("@subscriber.dev/db/repository/subscriber.repo", () => ({
   getSubscriberById: vi.fn(),
   getLatestPreferences: vi.fn(),
@@ -706,6 +710,31 @@ describe("process", () => {
     expect(html).toMatch(/Unsubscribe<\/a><\/p><\/body><\/html>$/);
   });
 
+  it("rechecks list membership at delivery and signs both unsubscribe links for this list", async () => {
+    vi.mocked(workflowRunRepo.getRunStepById).mockResolvedValue({
+      ...mockRunStep,
+      configSnapshot: { subject: "Hi", body: "Hello", listId: "newsletter" },
+    } as unknown as Awaited<ReturnType<typeof workflowRunRepo.getRunStepById>>);
+    vi.mocked(listRepo.eligible).mockResolvedValue(false);
+    await processor.process(makeJob());
+    expect(sendRawEmail).not.toHaveBeenCalled();
+    expect(workflowRunRepo.updateRunStepStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      "skipped",
+      "Subscriber is not subscribed to this list",
+    );
+    expect(createEmailUnsubscribeLink).toHaveBeenCalledWith(
+      10,
+      "sub_alice",
+      "newsletter",
+    );
+    expect(createOneClickUnsubscribeUrl).toHaveBeenCalledWith(
+      10,
+      "sub_alice",
+      "newsletter",
+    );
+  });
   it("skips sending and marks skipped when the subscriber opted out of email", async () => {
     vi.mocked(subscriberRepo.getLatestPreferences).mockResolvedValue({
       email: false,

@@ -103,6 +103,12 @@ export class SubscriberController {
     type: String,
     description: "Filter to the subscriber with this exact external ID",
   })
+  @ApiQuery({ name: "listId", required: false, type: String })
+  @ApiQuery({
+    name: "listStatus",
+    required: false,
+    enum: ["subscribed", "unsubscribed"],
+  })
   @ApiQuery({
     name: "emailOptedIn",
     required: false,
@@ -131,6 +137,8 @@ export class SubscriberController {
       publicId: query.publicId,
       email: query.email,
       externalId: query.externalId,
+      listId: query.listId,
+      listStatus: query.listStatus,
       emailOptedIn: query.emailOptedIn,
       q: query.q,
     });

@@ -99,3 +99,24 @@ describe("Subscriber", () => {
     vi.unstubAllEnvs();
   });
 });
+
+it("keeps a list opt-out distinct from global preferences when syncing by external ID", async () => {
+  const fetch = mockFetch(200, { subscribed: false, revision: "change" });
+  const client = new Subscriber("sk_env_test", { fetch });
+  await client.lists.setSubscription({
+    listId: "newsletter",
+    externalId: "customer",
+    channel: "email",
+    subscribed: false,
+  });
+  const request = fetch.mock.calls[0]?.[0] as Request;
+  expect(request.url).toBe(
+    "https://api.subscriber.dev/lists/newsletter/subscriptions",
+  );
+  expect(request.method).toBe("PUT");
+  expect(await request.json()).toEqual({
+    externalId: "customer",
+    channel: "email",
+    subscribed: false,
+  });
+});

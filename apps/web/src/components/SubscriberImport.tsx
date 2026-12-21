@@ -21,6 +21,7 @@ import {
 
 import { useUnsavedChanges } from "~/hooks/useUnsavedChanges";
 import { DashboardSelect } from "./DashboardSelect";
+import { ListPicker, useLists } from "./Lists";
 import { listCreateClass } from "./ListSearchHeader";
 import { monoStack } from "./Marketing";
 import { parseSubscriberFile } from "./parseSubscriberFile";
@@ -58,6 +59,8 @@ function status(item: Item) {
 }
 
 export default function SubscriberImport({
+  user,
+  initialList,
   environment,
   history,
   unavailable,
@@ -65,11 +68,15 @@ export default function SubscriberImport({
   onClose,
 }: {
   environment: string;
+  user: string;
+  initialList?: string;
   history?: Item[];
   unavailable: boolean;
   reload: () => Promise<void>;
   onClose: () => void;
 }) {
+  const [listId, setListId] = useState(initialList);
+  const lists = useLists({ environment, user });
   const [confirmed, setConfirmed] = useState<string>();
   const [openedAt] = useState(() => Date.now());
   const picker = useRef<HTMLInputElement>(null);
@@ -83,7 +90,12 @@ export default function SubscriberImport({
   const active = history?.find((item) =>
     ["checking", "uploading", "ready", "importing"].includes(item.status),
   );
-  const issues = useMemo(() => (file ? mappingIssues(file) : []), [file]);
+  const issues = useMemo(() => {
+    if (!file) return [];
+    if (file.fields.includes("listStatus") && !listId)
+      return ["Choose a list for the List status column."];
+    return mappingIssues(file);
+  }, [file, listId]);
   const request = { headers: { "x-environment-id": environment } };
   useUnsavedChanges(
     pending === "Uploading…",
@@ -123,7 +135,12 @@ export default function SubscriberImport({
     let uploaded = false;
     try {
       const { data } = await reserveSubscriberImport(
-        { filename: source.name, size: source.size, fields: file.fields },
+        {
+          listId,
+          filename: source.name,
+          size: source.size,
+          fields: file.fields,
+        },
         request,
       );
       reserved = data.publicId;
@@ -286,7 +303,17 @@ export default function SubscriberImport({
                     {format(active.optedIn)} new subscribers will be opted in.
                     Existing opt-outs are preserved.
                   </p>
-                  {active.optedIn > 0 && (
+                  {active.listId && (
+                    <p>
+                      Also add eligible contacts to{" "}
+                      <strong>
+                        {lists.data?.find((l) => l.publicId === active.listId)
+                          ?.name ?? active.listId}
+                      </strong>
+                      . List opt-outs are preserved.
+                    </p>
+                  )}
+                  {(active.optedIn > 0 || active.listId) && (
                     <label className="flex items-start gap-2 rounded-md border p-3">
                       <input
                         type="checkbox"
@@ -301,9 +328,11 @@ export default function SubscriberImport({
                       />
                       <span>
                         I have permission to send marketing emails to{" "}
-                        {active.optedIn === 1
-                          ? "this new contact"
-                          : "all " + format(active.optedIn) + " new contacts"}
+                        {active.listId
+                          ? "these contacts about this list"
+                          : active.optedIn === 1
+                            ? "this new contact"
+                            : "all " + format(active.optedIn) + " new contacts"}
                         .
                       </span>
                     </label>
@@ -346,6 +375,14 @@ export default function SubscriberImport({
                   event.target.value = "";
                   if (input) void choose(input);
                 }}
+              />
+              <ListPicker
+                environment={environment}
+                user={user}
+                value={listId}
+                change={setListId}
+                empty="No list"
+                disabled={busy}
               />
               {file ? (
                 <>
@@ -499,7 +536,8 @@ export default function SubscriberImport({
                   className={listCreateClass}
                   disabled={
                     busy ||
-                    (active.optedIn > 0 && confirmed !== active.publicId)
+                    ((active.optedIn > 0 || !!active.listId) &&
+                      confirmed !== active.publicId)
                   }
                   onClick={() => void change(active, "start")}
                 >
