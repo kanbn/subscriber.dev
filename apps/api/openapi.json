@@ -3614,6 +3614,80 @@
         ]
       }
     },
+    "/managed-sending": {
+      "get": {
+        "operationId": "getManagedSending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Managed sending"
+        ]
+      },
+      "put": {
+        "operationId": "saveManagedSender",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagedSenderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Managed sending"
+        ]
+      }
+    },
+    "/managed-sending/verify": {
+      "post": {
+        "operationId": "verifyManagedSender",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Managed sending"
+        ]
+      }
+    },
     "/uploads": {
       "post": {
         "description": "Uploads a PNG, JPEG, GIF or WebP image (up to 5 MB) and returns its public URL to use in an email.",
@@ -9108,6 +9182,166 @@
         "required": [
           "integrations"
         ]
+      },
+      "ManagedStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unapproved",
+              "approved",
+              "pending",
+              "active",
+              "suspended"
+            ]
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "fromEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fromName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkFailed": {
+            "type": "boolean"
+          },
+          "reserved": {
+            "type": "number"
+          },
+          "dmarc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthlyLimit": {
+            "type": "number"
+          },
+          "used": {
+            "type": "number"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "CNAME",
+                    "MX",
+                    "TXT"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "value",
+                "verified"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ManagedSenderDto": {
+        "type": "object",
+        "properties": {
+          "fromEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "fromName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[^<>\\r\\n,;\"]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254,
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fromEmail",
+          "fromName",
+          "replyTo"
+        ],
+        "additionalProperties": false
       },
       "UploadResponseDto": {
         "type": "object",

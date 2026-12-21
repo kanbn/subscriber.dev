@@ -833,7 +833,7 @@ function Editor({
                       <p className="mt-2 text-red-600 dark:text-red-400">
                         Remaining sends this month:{" "}
                         {preview.data?.remainingSends?.toLocaleString("en-US")}.
-                        Reduce the audience or upgrade before sending.
+                        Reduce the audience or contact support before sending.
                       </p>
                     )}
                     {preview.data?.planChange && (

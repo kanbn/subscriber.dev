@@ -133,6 +133,7 @@ export default function Settings({
         )
       ) : (
         <Page
+          workspace={workspace}
           environment={environment}
           user={user}
           environmentName={environmentName}

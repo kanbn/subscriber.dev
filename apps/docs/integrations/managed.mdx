@@ -1,0 +1,29 @@
+---
+title: Managed sending
+description: "Ask support to manage email delivery for a verified domain."
+---
+
+Go to **Settings → Integrations → Managed sending → Contact support**. Tell us your sending domain, typical and peak monthly volume and how people opted in. Support will review the request and agree pricing and a monthly allowance with you before enabling setup. You need access to your DNS provider. You don't need a separate sending account.
+
+## Set up your sender
+
+1. Once approved, open Integrations in the approved environment as a workspace admin. Check that the domain matches the one you requested. Contact support to change it.
+2. If you're switching from an existing provider, pause scheduled sends and workflows first. Disconnect other email providers in that environment. Emails attempted during setup can fail. Managed sending uses a single route and has no fallback.
+3. Enter a From address on the approved domain, such as `news@mail.example.com` for `mail.example.com`. Add an optional name and a reply-to address with a monitored inbox. Choose **Set up domain**.
+4. Copy each DNS record into your DNS provider. If your provider automatically appends your domain, enter just the part preceding it. Keep proxying off for CNAMEs.
+
+| Record | What to enter |
+| --- | --- |
+| Three CNAMEs | Copy each unique name and value for DKIM signing. |
+| MX | Use the dedicated bounce subdomain shown. If your provider separates priority from the mail server, enter 10 as the priority and the hostname as the server. |
+| TXT | Copy the SPF value for the same bounce subdomain. |
+
+Leave your normal inbox MX records unchanged. We check for DMARC on the exact sending domain. If no record is found, check whether your parent domain already provides a policy before adding one.
+
+## Check delivery
+
+Choose **Verify records** or wait for the automatic check. DNS changes can take time to appear. Once the status is **Active**, send a test to your verified account address before resuming workflows or broadcasts. Keep the DNS records in place. We recheck active domains periodically.
+
+The workspace shares one monthly allowance across its approved environments. Usage resets at the start of each calendar month in UTC and includes tests. Queuing a broadcast reserves one send per recipient. Paused broadcasts keep their reservations across months. Cancelling releases unused reservations. Definite provider rejections do not count toward usage. If delivery is uncertain, the attempt counts to avoid duplicate sends. Requests over your allowance are blocked. Contact support for an increase.
+
+Hard bounces and complaints suppress the address across the workspace. If sending is suspended, contact support to review the cause. Changes to a subscriber's preferences cannot clear a managed suppression.

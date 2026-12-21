@@ -8,6 +8,7 @@ import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBr
 
 import type { WorkflowStepJobData } from "./workflow.constants.js";
 import { BillingService } from "../billing/billing.service.js";
+import { ManagedDelay } from "../managed/delivery.js";
 import { handleRunStepJobFailed, processRunStepJob } from "./processRunStep.js";
 import { AcceptedEmailError } from "./sendEmailStep.js";
 import { BROADCAST_STEPS_QUEUE_NAME } from "./workflow.constants.js";
@@ -85,6 +86,13 @@ export class BroadcastStepsProcessor extends WorkerHost {
         (environmentId) => this.billing.showsPoweredBy(db, environmentId),
       );
     } catch (error) {
+      if (error instanceof ManagedDelay) {
+        await job.moveToDelayed(
+          Date.now() + error.delayMs + Math.floor(Math.random() * 200),
+          token,
+        );
+        throw new DelayedError();
+      }
       if (!(error instanceof AcceptedEmailError)) throw error;
       // Keep the claim even if Redis fails. An orphaned claim expires as
       // unknown rather than authorising another send.

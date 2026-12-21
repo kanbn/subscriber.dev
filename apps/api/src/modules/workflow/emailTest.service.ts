@@ -93,13 +93,18 @@ export class EmailTestService {
         await this.footer(db, environmentId),
       );
       const subject = `[Test] ${email.subject}`;
-      await sendWithIntegrations(db, environmentId, {
-        to,
-        ...email,
-        subject,
-        fromName: content.fromName,
-        replyTo: content.replyTo,
-      });
+      await sendWithIntegrations(
+        db,
+        environmentId,
+        {
+          to,
+          ...email,
+          subject,
+          fromName: content.fromName,
+          replyTo: content.replyTo,
+        },
+        { testRecipient: user?.emailVerified ? user.email : undefined },
+      );
       return { to, subject };
     } catch (error) {
       throw new BadRequestException(

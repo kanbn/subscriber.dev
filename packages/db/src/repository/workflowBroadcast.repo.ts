@@ -28,6 +28,8 @@ import {
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
 
+import { holdAudience } from "./managedSending.repo.js";
+
 export const getBroadcastById = async (db: dbClient, id: number) => {
   return await db.query.workflowBroadcasts.findFirst({
     where: and(
@@ -637,6 +639,8 @@ export const createCampaign = (
       .returning();
     if (!row) throw new Error("Could not create broadcast");
     if (subscriberIds)
+      await holdAudience(tx, environmentId, row.id, subscriberIds);
+    if (subscriberIds)
       await tx
         .insert(broadcastDispatches)
         .values({ broadcastId: row.id, subscriberIds });
@@ -753,6 +757,7 @@ export const sendDraft = (
       .where(and(unchanged(row), eq(workflowBroadcasts.status, "draft")))
       .returning();
     if (!updated) return false;
+    await holdAudience(tx, row.environmentId, row.id, subscriberIds);
     await tx
       .insert(broadcastDispatches)
       .values({ broadcastId: row.id, subscriberIds });

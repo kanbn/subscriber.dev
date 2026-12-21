@@ -25,7 +25,12 @@ vi.mock("../sendEmailStep.js", async (importOriginal) => ({
 }));
 
 const db = {} as dbClient;
-const user = { id: 1, email: "henry@acme.com", name: "Henry Ball" } as User;
+const user = {
+  id: 1,
+  emailVerified: true,
+  email: "henry@acme.com",
+  name: "Henry Ball",
+} as User;
 const service = new EmailTestService({
   showsPoweredBy: () => Promise.resolve(false),
 } as unknown as BillingService);
@@ -63,6 +68,7 @@ describe("send", () => {
       db,
       1,
       expect.objectContaining({ to: "ada@acme.com" }),
+      { testRecipient: user.email },
     );
   });
 });

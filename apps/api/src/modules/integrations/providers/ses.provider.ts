@@ -2,7 +2,11 @@ import { createVerify } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import { z } from "zod";
 
-import type { BounceEvent, IntegrationProvider } from "./types.js";
+import type {
+  BounceEvent,
+  IntegrationProvider,
+  OutboundEmail,
+} from "./types.js";
 import { InvalidWebhookError } from "../../inbound/inboundSource.js";
 import { webhookUrl, withWebhookToken } from "../../inbound/webhookToken.js";
 
@@ -76,6 +80,7 @@ function snsUrl(value: string | undefined): URL {
   return url;
 }
 
+export class CertificateUnavailable extends Error {}
 function certificate(certUrl: string | undefined): Promise<string> {
   const url = snsUrl(certUrl);
   if (!url.pathname.endsWith(".pem")) {
@@ -84,12 +89,14 @@ function certificate(certUrl: string | undefined): Promise<string> {
   const key = url.toString();
   let pending = certificates.get(key);
   if (!pending) {
-    pending = fetch(url, { signal: AbortSignal.timeout(10_000) }).then(
-      async (response) => {
+    pending = fetch(url, { signal: AbortSignal.timeout(10_000) })
+      .then(async (response) => {
         if (!response.ok) throw new Error("Couldn't fetch SNS certificate");
         return response.text();
-      },
-    );
+      })
+      .catch(() => {
+        throw new CertificateUnavailable("SNS certificate unavailable");
+      });
     pending.catch(() => certificates.delete(key));
     certificates.set(key, pending);
   }
@@ -187,6 +194,38 @@ async function sesError(response: Response): Promise<string> {
   return body?.message ?? body?.Message ?? `HTTP ${response.status}`;
 }
 
+export function sesPayload(config: SesConfig, message: OutboundEmail) {
+  const fromName = message.fromName ?? config.fromName;
+  const replyTo = message.replyTo ?? config.replyTo;
+  return {
+    FromEmailAddress: fromName
+      ? `${fromName} <${config.fromEmail}>`
+      : config.fromEmail,
+    Destination: { ToAddresses: [message.to] },
+    ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
+    ...(config.configurationSetName
+      ? { ConfigurationSetName: config.configurationSetName }
+      : {}),
+    Content: {
+      Simple: {
+        Subject: { Data: message.subject, Charset: "UTF-8" },
+        Body: {
+          Html: { Data: message.html, Charset: "UTF-8" },
+          Text: { Data: message.text, Charset: "UTF-8" },
+        },
+        ...(message.headers
+          ? {
+              Headers: Object.entries(message.headers).map(([Name, Value]) => ({
+                Name,
+                Value,
+              })),
+            }
+          : {}),
+      },
+    },
+  };
+}
+
 export const sesProvider: IntegrationProvider<SesConfig, SesSecret> = {
   type: "ses",
   configSchema,
@@ -226,37 +265,10 @@ export const sesProvider: IntegrationProvider<SesConfig, SesSecret> = {
     eventsToEnable: ["Bounce", "Complaint"],
   }),
   send: async (config, secret, message) => {
-    const fromName = message.fromName ?? config.fromName;
-    const replyTo = message.replyTo ?? config.replyTo;
     const response = await client(config, secret)("/outbound-emails", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        FromEmailAddress: fromName
-          ? `${fromName} <${config.fromEmail}>`
-          : config.fromEmail,
-        Destination: { ToAddresses: [message.to] },
-        ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
-        ...(config.configurationSetName
-          ? { ConfigurationSetName: config.configurationSetName }
-          : {}),
-        Content: {
-          Simple: {
-            Subject: { Data: message.subject, Charset: "UTF-8" },
-            Body: {
-              Html: { Data: message.html, Charset: "UTF-8" },
-              Text: { Data: message.text, Charset: "UTF-8" },
-            },
-            ...(message.headers
-              ? {
-                  Headers: Object.entries(message.headers).map(
-                    ([Name, Value]) => ({ Name, Value }),
-                  ),
-                }
-              : {}),
-          },
-        },
-      }),
+      body: JSON.stringify(sesPayload(config, message)),
     });
     if (!response.ok) {
       throw new Error(`SES send failed: ${await sesError(response)}`);

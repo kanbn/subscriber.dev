@@ -19,7 +19,7 @@ export class SetupService {
         key: "email_provider" as const,
         title: "Connect an email provider",
         done: facts.integrationTypes.some(
-          (type) => type in INTEGRATION_PROVIDERS,
+          (type) => type === "managed" || type in INTEGRATION_PROVIDERS,
         ),
       },
       {

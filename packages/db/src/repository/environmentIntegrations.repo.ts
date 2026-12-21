@@ -16,6 +16,10 @@ export function withIntegrationLock<T>(
   write: (tx: IntegrationDb) => Promise<T>,
 ) {
   return db.transaction(async (tx) => {
+    if (type !== "stripe")
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${"provider:" + environmentId},0))`,
+      );
     const key = `integration:${environmentId}:${type}`;
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,

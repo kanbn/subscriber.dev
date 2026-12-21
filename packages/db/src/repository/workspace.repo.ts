@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import * as billingRepo from "@subscriber.dev/db/repository/billing.repo";
+import * as managed from "@subscriber.dev/db/repository/managedSending.repo";
 import {
   environments,
   workspaceMembers,
@@ -39,6 +40,12 @@ export function deleteAsAdmin(
 
     const billing = await billingRepo.getBillingForWorkspace(tx, workspace.id);
     // Run the cascades first. A billing failure rolls back all local deletes.
+    await managed.enqueueCleanup(
+      tx,
+      workspace.id,
+      publicId,
+      "workspace-deletion",
+    );
     await tx.delete(workspaces).where(eq(workspaces.id, workspace.id));
     if (billing) await endBilling(billing.stripeCustomerId);
     return "deleted" as const;

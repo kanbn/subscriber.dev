@@ -2256,6 +2256,59 @@ export interface ListIntegrationsResponseDto {
   integrations: ListIntegrationsResponseDtoIntegrationsItem[];
 }
 
+export type ManagedStatusDtoStatus = typeof ManagedStatusDtoStatus[keyof typeof ManagedStatusDtoStatus];
+
+
+export const ManagedStatusDtoStatus = {
+  unapproved: 'unapproved',
+  approved: 'approved',
+  pending: 'pending',
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type ManagedStatusDtoRecordsItemType = typeof ManagedStatusDtoRecordsItemType[keyof typeof ManagedStatusDtoRecordsItemType];
+
+
+export const ManagedStatusDtoRecordsItemType = {
+  CNAME: 'CNAME',
+  MX: 'MX',
+  TXT: 'TXT',
+} as const;
+
+export type ManagedStatusDtoRecordsItem = {
+  name: string;
+  type: ManagedStatusDtoRecordsItemType;
+  value: string;
+  verified: boolean;
+};
+
+export interface ManagedStatusDto {
+  status: ManagedStatusDtoStatus;
+  canManage?: boolean;
+  domain?: string;
+  fromEmail?: string | null;
+  fromName?: string | null;
+  replyTo?: string | null;
+  checkedAt?: string | null;
+  checkFailed?: boolean;
+  reserved?: number;
+  dmarc?: string | null;
+  monthlyLimit?: number;
+  used?: number;
+  records?: ManagedStatusDtoRecordsItem[];
+}
+
+export interface ManagedSenderDto {
+  /**
+     * @maxLength 254
+     * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+     */
+  fromEmail: string;
+  fromName: string | null;
+  replyTo: string | null;
+}
+
 export interface UploadResponseDto {
   /** Public URL of the uploaded image. */
   url: string;
@@ -6672,6 +6725,119 @@ export const listIntegrations = async ( options?: Parameters<typeof cliFetch>[1]
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getManagedSendingResponse200 = {
+  data: ManagedStatusDto
+  status: 200
+}
+
+export type getManagedSendingResponseSuccess = (getManagedSendingResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getManagedSendingResponse = (getManagedSendingResponseSuccess)
+
+export const getGetManagedSendingUrl = () => {
+
+
+
+
+  return `/managed-sending`
+}
+
+export const getManagedSending = async ( options?: Parameters<typeof cliFetch>[1]): Promise<getManagedSendingResponse> => {
+
+  return cliFetch<getManagedSendingResponse>(getGetManagedSendingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveManagedSenderResponse200 = {
+  data: ManagedStatusDto
+  status: 200
+}
+
+export type saveManagedSenderResponseSuccess = (saveManagedSenderResponse200) & {
+  headers: Headers;
+};
+;
+
+export type saveManagedSenderResponse = (saveManagedSenderResponseSuccess)
+
+export const getSaveManagedSenderUrl = () => {
+
+
+
+
+  return `/managed-sending`
+}
+
+export const saveManagedSender = async (managedSenderDto: ManagedSenderDto, options?: Parameters<typeof cliFetch>[1]): Promise<saveManagedSenderResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<saveManagedSenderResponse>(getSaveManagedSenderUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(managedSenderDto)
+  }
+);}
+
+
+
+export type verifyManagedSenderResponse200 = {
+  data: ManagedStatusDto
+  status: 200
+}
+
+export type verifyManagedSenderResponseSuccess = (verifyManagedSenderResponse200) & {
+  headers: Headers;
+};
+;
+
+export type verifyManagedSenderResponse = (verifyManagedSenderResponseSuccess)
+
+export const getVerifyManagedSenderUrl = () => {
+
+
+
+
+  return `/managed-sending/verify`
+}
+
+export const verifyManagedSender = async ( options?: Parameters<typeof cliFetch>[1]): Promise<verifyManagedSenderResponse> => {
+
+  return cliFetch<verifyManagedSenderResponse>(getVerifyManagedSenderUrl(),
+  {
+    ...options,
+    method: 'POST'
 
 
   }
