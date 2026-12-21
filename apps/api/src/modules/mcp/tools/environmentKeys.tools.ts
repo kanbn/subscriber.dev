@@ -7,6 +7,7 @@ import { ENVIRONMENT_KEY_SCOPES } from "@subscriber.dev/shared/environmentKeys";
 import { track } from "../../../posthog.js";
 import { CreateEnvironmentKeySchema } from "../../environmentKeys/dto/environmentKey.dto.js";
 import { EnvironmentKeysService } from "../../environmentKeys/environmentKeys.service.js";
+import { requireAdmin } from "../../workspace/requireAdmin.js";
 import { requireEnvironment } from "../mcp-environment.util.js";
 import { requireMcpDb, requireMcpUser } from "../mcp-user.util.js";
 
@@ -38,6 +39,7 @@ export class EnvironmentKeysTools {
     const db = requireMcpDb(rawRequest);
     const { environmentId, ...input } = args;
     const environment = await requireEnvironment(db, user.id, environmentId);
+    await requireAdmin(db, environment.workspaceId, user.id);
     const key = await this.environmentKeysService.create(
       db,
       environment.id,
@@ -71,6 +73,7 @@ export class EnvironmentKeysTools {
       user.id,
       args.environmentId,
     );
+    await requireAdmin(db, environment.workspaceId, user.id);
     return this.environmentKeysService.list(db, environment.id);
   }
 
@@ -93,6 +96,7 @@ export class EnvironmentKeysTools {
       user.id,
       args.environmentId,
     );
+    await requireAdmin(db, environment.workspaceId, user.id);
     await this.environmentKeysService.revoke(db, environment.id, args.keyId);
     return { revoked: true };
   }

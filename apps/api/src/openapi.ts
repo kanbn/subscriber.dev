@@ -16,6 +16,11 @@ const METHODS = [
 
 const INTERNAL_PATHS = [
   "/mcp",
+  "/workspaces/{workspaceId}/members",
+  "/workspaces/{workspaceId}/members/{person}",
+  "/workspaces/{workspaceId}/invitations",
+  "/workspaces/{workspaceId}/invitations/{invitationId}",
+  "/workspace-invitations/{invitationId}",
   "/unsubscribe",
   "/bounces/inbound",
   "/subscribers/{subscriberId}/details",

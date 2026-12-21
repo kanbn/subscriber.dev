@@ -33,6 +33,7 @@ import {
 import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { EnvironmentAccessGuard } from "../../common/guards/environment-access.guard.js";
 import { track } from "../../posthog.js";
+import { requireAdmin } from "../workspace/requireAdmin.js";
 import {
   CreatedEnvironmentKeyDto,
   CreateEnvironmentKeyDto,
@@ -64,6 +65,7 @@ export class EnvironmentKeysController {
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Body() input: CreateEnvironmentKeyDto,
   ): Promise<CreatedEnvironmentKeyDto> {
+    await requireAdmin(createDrizzleClient(), environment.workspaceId, user.id);
     const key = await this.environmentKeysService.create(
       createDrizzleClient(),
       environment.id,
@@ -86,8 +88,10 @@ export class EnvironmentKeysController {
   @ApiResponse({ status: 200, type: ListEnvironmentKeysResponseDto })
   @ApiResponse({ status: 404, description: "Environment not found" })
   async list(
+    @CurrentUser() user: User,
     @CurrentEnvironment() environment: EnvironmentForUser,
   ): Promise<ListEnvironmentKeysResponseDto> {
+    await requireAdmin(createDrizzleClient(), environment.workspaceId, user.id);
     return this.environmentKeysService.list(
       createDrizzleClient(),
       environment.id,
@@ -105,9 +109,11 @@ export class EnvironmentKeysController {
   @ApiResponse({ status: 204 })
   @ApiResponse({ status: 404, description: "Environment or API key not found" })
   async revoke(
+    @CurrentUser() user: User,
     @CurrentEnvironment() environment: EnvironmentForUser,
     @Param("keyId") keyId: string,
   ): Promise<void> {
+    await requireAdmin(createDrizzleClient(), environment.workspaceId, user.id);
     await this.environmentKeysService.revoke(
       createDrizzleClient(),
       environment.id,

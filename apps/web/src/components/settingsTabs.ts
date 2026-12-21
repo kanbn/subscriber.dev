@@ -1,5 +1,6 @@
 export const settingsLabels = {
   general: "General",
+  members: "Members",
   integrations: "Integrations",
   "api-keys": "API keys",
   environments: "Environments",

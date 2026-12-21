@@ -16,6 +16,7 @@ import { workspaceMembers, workspaces } from "@subscriber.dev/db/schema";
 import { createStripeClient } from "@subscriber.dev/stripe";
 
 import { track } from "../../posthog.js";
+import { requireAdmin } from "./requireAdmin.js";
 
 @Injectable()
 export class WorkspaceService {
@@ -154,6 +155,7 @@ export class WorkspaceService {
   ) {
     const trimmed = name.trim();
     if (!trimmed) throw new BadRequestException("Enter an environment name.");
+    await requireAdmin(db, workspaceId, userId);
     const result = await environmentRepo.saveEnvironment(
       db,
       workspaceId,
@@ -182,6 +184,7 @@ export class WorkspaceService {
     userId: number,
     data: workspaceRepo.WorkspaceSettings,
   ) {
+    await requireAdmin(db, workspaceId, userId);
     const workspace = await workspaceRepo.updateSettings(
       db,
       workspaceId,

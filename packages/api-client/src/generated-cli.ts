@@ -134,6 +134,65 @@ export interface RenameEnvironmentDto {
   name: string;
 }
 
+export type TeamDtoMembersItemRole = typeof TeamDtoMembersItemRole[keyof typeof TeamDtoMembersItemRole];
+
+
+export const TeamDtoMembersItemRole = {
+  admin: 'admin',
+  member: 'member',
+  guest: 'guest',
+} as const;
+
+export type TeamDtoMembersItem = {
+  publicId: string;
+  /** @nullable */
+  name: string | null;
+  email: string;
+  /** @nullable */
+  image: string | null;
+  role: TeamDtoMembersItemRole;
+  self: boolean;
+};
+
+export type TeamDtoInvitationsItem = {
+  publicId: string;
+  email: string;
+  expiresAt: string;
+};
+
+export interface TeamDto {
+  admin: boolean;
+  members: TeamDtoMembersItem[];
+  invitations: TeamDtoInvitationsItem[];
+}
+
+export interface InviteDto {
+  email: string;
+}
+
+export interface InviteResultDto {
+  publicId: string;
+  sent: boolean;
+}
+
+export type MemberActionDtoAction = typeof MemberActionDtoAction[keyof typeof MemberActionDtoAction];
+
+
+export const MemberActionDtoAction = {
+  admin: 'admin',
+  member: 'member',
+  remove: 'remove',
+} as const;
+
+export interface MemberActionDto {
+  action: MemberActionDtoAction;
+}
+
+export interface InvitedWorkspaceDto {
+  name: string;
+  publicId: string;
+}
+
 /**
  * The current plan, e.g. "growth".
  */
@@ -3335,6 +3394,273 @@ return cliFetch<renameEnvironmentResponse>(getRenameEnvironmentUrl(workspaceId,e
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(renameEnvironmentDto)
+  }
+);}
+
+
+
+export type getWorkspaceTeamResponse200 = {
+  data: TeamDto
+  status: 200
+}
+
+export type getWorkspaceTeamResponseSuccess = (getWorkspaceTeamResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getWorkspaceTeamResponse = (getWorkspaceTeamResponseSuccess)
+
+export const getGetWorkspaceTeamUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/members`
+}
+
+export const getWorkspaceTeam = async (workspaceId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getWorkspaceTeamResponse> => {
+
+  return cliFetch<getWorkspaceTeamResponse>(getGetWorkspaceTeamUrl(workspaceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inviteWorkspaceMemberResponse201 = {
+  data: InviteResultDto
+  status: 201
+}
+
+export type inviteWorkspaceMemberResponseSuccess = (inviteWorkspaceMemberResponse201) & {
+  headers: Headers;
+};
+;
+
+export type inviteWorkspaceMemberResponse = (inviteWorkspaceMemberResponseSuccess)
+
+export const getInviteWorkspaceMemberUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations`
+}
+
+export const inviteWorkspaceMember = async (workspaceId: string,
+    inviteDto: InviteDto, options?: Parameters<typeof cliFetch>[1]): Promise<inviteWorkspaceMemberResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<inviteWorkspaceMemberResponse>(getInviteWorkspaceMemberUrl(workspaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(inviteDto)
+  }
+);}
+
+
+
+export type resendWorkspaceInvitationResponse201 = {
+  data: InviteResultDto
+  status: 201
+}
+
+export type resendWorkspaceInvitationResponseSuccess = (resendWorkspaceInvitationResponse201) & {
+  headers: Headers;
+};
+;
+
+export type resendWorkspaceInvitationResponse = (resendWorkspaceInvitationResponseSuccess)
+
+export const getResendWorkspaceInvitationUrl = (workspaceId: string,
+    invitationId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations/${invitationId}`
+}
+
+export const resendWorkspaceInvitation = async (workspaceId: string,
+    invitationId: string, options?: Parameters<typeof cliFetch>[1]): Promise<resendWorkspaceInvitationResponse> => {
+
+  return cliFetch<resendWorkspaceInvitationResponse>(getResendWorkspaceInvitationUrl(workspaceId,invitationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type cancelWorkspaceInvitationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelWorkspaceInvitationResponseSuccess = (cancelWorkspaceInvitationResponse204) & {
+  headers: Headers;
+};
+;
+
+export type cancelWorkspaceInvitationResponse = (cancelWorkspaceInvitationResponseSuccess)
+
+export const getCancelWorkspaceInvitationUrl = (workspaceId: string,
+    invitationId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/invitations/${invitationId}`
+}
+
+export const cancelWorkspaceInvitation = async (workspaceId: string,
+    invitationId: string, options?: Parameters<typeof cliFetch>[1]): Promise<cancelWorkspaceInvitationResponse> => {
+
+  return cliFetch<cancelWorkspaceInvitationResponse>(getCancelWorkspaceInvitationUrl(workspaceId,invitationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type changeWorkspaceMemberResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeWorkspaceMemberResponseSuccess = (changeWorkspaceMemberResponse204) & {
+  headers: Headers;
+};
+;
+
+export type changeWorkspaceMemberResponse = (changeWorkspaceMemberResponseSuccess)
+
+export const getChangeWorkspaceMemberUrl = (workspaceId: string,
+    person: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}/members/${person}`
+}
+
+export const changeWorkspaceMember = async (workspaceId: string,
+    person: string,
+    memberActionDto: MemberActionDto, options?: Parameters<typeof cliFetch>[1]): Promise<changeWorkspaceMemberResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<changeWorkspaceMemberResponse>(getChangeWorkspaceMemberUrl(workspaceId,person),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(memberActionDto)
+  }
+);}
+
+
+
+export type getWorkspaceInvitationResponse200 = {
+  data: InvitedWorkspaceDto
+  status: 200
+}
+
+export type getWorkspaceInvitationResponseSuccess = (getWorkspaceInvitationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getWorkspaceInvitationResponse = (getWorkspaceInvitationResponseSuccess)
+
+export const getGetWorkspaceInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/workspace-invitations/${invitationId}`
+}
+
+export const getWorkspaceInvitation = async (invitationId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getWorkspaceInvitationResponse> => {
+
+  return cliFetch<getWorkspaceInvitationResponse>(getGetWorkspaceInvitationUrl(invitationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type acceptWorkspaceInvitationResponse200 = {
+  data: InvitedWorkspaceDto
+  status: 200
+}
+
+export type acceptWorkspaceInvitationResponseSuccess = (acceptWorkspaceInvitationResponse200) & {
+  headers: Headers;
+};
+;
+
+export type acceptWorkspaceInvitationResponse = (acceptWorkspaceInvitationResponseSuccess)
+
+export const getAcceptWorkspaceInvitationUrl = (invitationId: string,) => {
+
+
+
+
+  return `/workspace-invitations/${invitationId}`
+}
+
+export const acceptWorkspaceInvitation = async (invitationId: string, options?: Parameters<typeof cliFetch>[1]): Promise<acceptWorkspaceInvitationResponse> => {
+
+  return cliFetch<acceptWorkspaceInvitationResponse>(getAcceptWorkspaceInvitationUrl(invitationId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

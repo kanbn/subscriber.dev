@@ -309,6 +309,13 @@
       "when": 1797874172987,
       "tag": "20261221172932_AddBackgroundSubscriberImports",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797877071440,
+      "tag": "20261221181751_AddWorkspaceInvitations",
+      "breakpoints": true
     }
   ]
 }
