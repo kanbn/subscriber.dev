@@ -69,7 +69,7 @@ function Entry({
   const sourceHref = source?.publicId
     ? environmentHref +
       (source.type === "list"
-        ? "/subscribers?list="
+        ? "/subscribers/lists/"
         : source.type === "broadcast"
           ? "/broadcasts/"
           : "/workflows/") +

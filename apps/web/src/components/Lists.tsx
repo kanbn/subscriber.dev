@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Dialog,
   DialogPanel,
@@ -222,9 +223,14 @@ export function SubscriberLists(props: Scope & { subscriberId: string }) {
 type Panel =
   { kind: "create" } | { kind: "edit" | "archive" | "add"; list: List };
 export function ListsPanel(
-  props: Scope & { search: string; open: (list: List) => void; detail?: List },
+  props: Scope & {
+    search: string;
+    href: string;
+    onOpen: () => void;
+    detail?: List;
+  },
 ) {
-  const { environment, search, open, detail } = props;
+  const { environment, search, href, onOpen, detail } = props;
   const lists = useLists(props);
   const cache = useQueryClient();
   const [panel, setPanel] = useState<Panel>();
@@ -372,8 +378,9 @@ export function ListsPanel(
         <ul className="divide-y rounded-lg border">
           {items.map((l) => (
             <li className="flex items-center gap-3 px-4 py-3" key={l.publicId}>
-              <button
-                onClick={() => open(l)}
+              <Link
+                href={href + "/" + encodeURIComponent(l.publicId)}
+                onClick={onOpen}
                 className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left"
               >
                 <span className="min-w-0 flex-1 basis-40">
@@ -389,7 +396,7 @@ export function ListsPanel(
                   {l.subscribed.toLocaleString()} subscribed ·{" "}
                   {l.unsubscribed.toLocaleString()} unsubscribed
                 </span>
-              </button>
+              </Link>
               <Menu>
                 <MenuButton
                   className="rounded p-2 hover:bg-border/50"
@@ -398,6 +405,7 @@ export function ListsPanel(
                   <TbDots size={16} />
                 </MenuButton>
                 <MenuItems
+                  style={{ fontFamily: monoStack }}
                   anchor="bottom end"
                   className={menuContentClass + " [--anchor-gap:4px]"}
                 >

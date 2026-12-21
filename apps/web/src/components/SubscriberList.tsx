@@ -18,6 +18,7 @@ import { TableSkeletonRows } from "~/components/TableSkeletonRows";
 import { EmptyTableRow } from "./EmptyTableRow";
 import { ListsPanel, useLists } from "./Lists";
 import { listCreateClass, ListSearchHeader } from "./ListSearchHeader";
+import { monoStack } from "./Marketing";
 import { menuContentClass, menuItemClass } from "./menuStyles";
 import { SubscriberDialog } from "./SubscriberDialog";
 
@@ -45,12 +46,16 @@ export function SubscriberList({
   const cache = useQueryClient();
   const router = useRouter();
   const lists = useLists({ user, environment });
-  const listMode = typeof router.query.list === "string";
-  const listId = typeof router.query.list === "string" ? router.query.list : "";
+  const listDetail = router.pathname.endsWith("/subscribers/lists/[listId]");
+  const listMode = listDetail || router.pathname.endsWith("/subscribers/lists");
+  const listId =
+    listDetail && typeof router.query.listId === "string"
+      ? router.query.listId
+      : "";
   const selectedList = lists.data?.find((l) => l.publicId === listId);
   const listStatus =
     router.query.status === "unsubscribed" ? "unsubscribed" : "subscribed";
-  const listHref = href + "?list=";
+  const listHref = href + "/lists";
   const history = useQuery({
     queryKey: ["dashboard", user, environment, "imports"],
     enabled: !!environment,
@@ -206,10 +211,8 @@ export function SubscriberList({
             environment={environment}
             search={search}
             detail={selectedList}
-            open={(l) => {
-              setSearch("");
-              void router.push(listHref + l.publicId);
-            }}
+            href={listHref}
+            onOpen={() => setSearch("")}
           />
         ))}
       {selectedList && (
@@ -227,7 +230,12 @@ export function SubscriberList({
             value={listStatus}
             onChange={(e) =>
               void router.replace(
-                listHref + listId + "&status=" + e.target.value,
+                listHref +
+                  "/" +
+                  encodeURIComponent(listId) +
+                  (e.target.value === "unsubscribed"
+                    ? "?status=unsubscribed"
+                    : ""),
               )
             }
           >
@@ -413,6 +421,7 @@ function SubscriberResults({
                         <TbDots size={16} aria-hidden="true" />
                       </MenuButton>
                       <MenuItems
+                        style={{ fontFamily: monoStack }}
                         anchor="bottom end"
                         className={twMerge(
                           menuContentClass,
