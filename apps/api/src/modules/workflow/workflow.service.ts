@@ -19,6 +19,7 @@ import type {
 } from "@subscriber.dev/db/schema";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
 import { topics } from "@subscriber.dev/db/repository/list.repo";
+import { CapacityExceeded } from "@subscriber.dev/db/repository/managedSending.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
@@ -450,6 +451,10 @@ export class WorkflowService {
         input.idempotencyKey,
       );
     } catch (error) {
+      if (error instanceof CapacityExceeded)
+        throw new ConflictException(
+          "Managed sending capacity changed. Review the audience.",
+        );
       if (!input.idempotencyKey || !isUniqueViolation(error)) throw error;
       // Only an exact retry of the original draft can replay a lost response.
       if (!input.send) {
@@ -617,7 +622,17 @@ export class WorkflowService {
       broadcast.audienceQuery as AudienceCondition,
       expected,
     );
-    if (!(await workflowBroadcastRepo.sendDraft(db, broadcast, ids)))
+    if (
+      !(await workflowBroadcastRepo
+        .sendDraft(db, broadcast, ids)
+        .catch((error: unknown) => {
+          if (error instanceof CapacityExceeded)
+            throw new ConflictException(
+              "Managed sending capacity changed. Review the audience.",
+            );
+          throw error;
+        }))
+    )
       throw new ConflictException("Draft changed. Reload before sending.");
     await this.dispatchCampaign(db, broadcast.id);
     return this.getCampaign(db, environmentId, id);

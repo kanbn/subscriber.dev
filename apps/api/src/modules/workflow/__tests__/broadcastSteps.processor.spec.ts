@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as workflowBroadcastRepo from "@subscriber.dev/db/repository/workflowBroadcast.repo";
 
 import type { BillingService } from "../../billing/billing.service.js";
+import { ManagedDelay } from "../../managed/delivery.js";
 import { BroadcastStepsProcessor } from "../broadcastSteps.processor.js";
 import {
   handleRunStepJobFailed,
@@ -227,4 +228,18 @@ describe("onFailed", () => {
 
     expect(handleRunStepJobFailed).not.toHaveBeenCalled();
   });
+});
+
+it("releases the claim and delays managed jobs without burning retries", async () => {
+  vi.mocked(workflowBroadcastRepo.beginDelivery).mockResolvedValueOnce({
+    state: "send",
+    token: "claim",
+  });
+  vi.mocked(processRunStepJob).mockRejectedValueOnce(new ManagedDelay(500));
+  const job = { data: { runStepId: 42 }, moveToDelayed: vi.fn() };
+  await expect(processor.process(job as never, "lock")).rejects.toBeInstanceOf(
+    DelayedError,
+  );
+  expect(job.moveToDelayed).toHaveBeenCalledWith(expect.any(Number), "lock");
+  expect(workflowBroadcastRepo.finishDelivery).toHaveBeenCalled();
 });

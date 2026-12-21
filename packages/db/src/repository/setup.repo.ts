@@ -45,7 +45,9 @@ export const getSetupFacts = async (db: dbClient, environmentId: number) => {
     hasSentEmail(db, environmentId),
   ]);
   return {
-    integrationTypes: integrations.map((row) => row.type),
+    integrationTypes: integrations
+      .filter((i) => i.type !== "managed" || !!i.config.fromEmail)
+      .map((row) => row.type),
     stripeWebhook: integrations.some(
       (row) => row.type === "stripe" && !!row.config.webhookStatus,
     ),

@@ -3,7 +3,7 @@ title: Sending
 description: "How your emails go out, and how to keep them out of spam."
 ---
 
-Subscriber.dev doesn't send email itself. It hands each email to a provider you connect, such as Resend, Amazon SES or Postmark. You keep your own sending reputation and pay the provider directly.
+Connect your own provider and pay them directly, or [contact support about managed sending](/integrations/managed) to send through subscriber.dev.
 
 Each environment needs at least one provider. Without one, email steps fail with "No email integration configured".
 
@@ -17,7 +17,7 @@ Each environment needs at least one provider. Without one, email steps fail with
 | [Cloudflare Email](/integrations/cloudflare) | Bounces only |
 | [SMTP](/integrations/smtp), for any other provider | Not picked up |
 
-You can connect more than one, and the next is tried if one fails. See [Integrations](/integrations/overview#more-than-one-email-provider).
+When you bring your own providers, you can connect more than one, and the next is tried if one fails. See [Integrations](/integrations/overview#more-than-one-email-provider).
 
 ## Avoid the spam folder
 

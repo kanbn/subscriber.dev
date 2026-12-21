@@ -7,6 +7,7 @@ import {
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
+import * as managed from "@subscriber.dev/db/repository/managedSending.repo";
 import * as workflowRepo from "@subscriber.dev/db/repository/workflow.repo";
 
 import { decrypt, encrypt } from "../../common/encryption.js";
@@ -50,6 +51,11 @@ function toResponse(row: {
     priority: row.priority,
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+async function available(db: dbClient, env: number) {
+  const row = await managed.get(db, env);
+  return !!row && !row.plan.paused && managed.ready(row.domain);
 }
 
 @Injectable()
@@ -166,6 +172,10 @@ export class IntegrationsService {
           tx,
           environmentId,
         );
+        if (type !== "stripe" && existing.some((i) => i.type === "managed"))
+          throw new ConflictException(
+            "Contact support to switch away from managed sending.",
+          );
         const priorities = existing.map((i) => i.priority);
         const priorityIfNew =
           priorities.length > 0 ? Math.max(...priorities) + 1 : 1;
@@ -191,6 +201,8 @@ export class IntegrationsService {
     type: string,
     version?: string,
   ) {
+    if (type === "managed")
+      throw new ConflictException("Contact support to change managed sending.");
     const row = await environmentIntegrationsRepo.withIntegrationLock(
       db,
       environmentId,
@@ -221,6 +233,8 @@ export class IntegrationsService {
     );
     if (!row) throw new NotFoundException("Integration not configured");
 
+    if (type === "managed" && !(await available(db, environmentId)))
+      return toResponse({ ...row, config: {} });
     if (!Object.hasOwn(INBOUND_SOURCES, type)) return toResponse(row);
     return {
       ...toResponse(row),
@@ -237,6 +251,8 @@ export class IntegrationsService {
       db,
       environmentId,
     );
+    const marker = rows.find((i) => i.type === "managed");
+    if (marker && !(await available(db, environmentId))) marker.config = {};
     return { integrations: rows.map(toResponse) };
   }
 
@@ -246,6 +262,8 @@ export class IntegrationsService {
     type: string,
     version?: string,
   ) {
+    if (type === "managed")
+      throw new ConflictException("Contact support to change managed sending.");
     const row = await environmentIntegrationsRepo.withIntegrationLock(
       db,
       environmentId,

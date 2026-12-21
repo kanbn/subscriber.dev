@@ -13,6 +13,7 @@ import type { WorkspaceBilling } from "@subscriber.dev/db/repository/billing.rep
 import type { BillingInterval, Plan } from "@subscriber.dev/shared";
 import type { Stripe } from "@subscriber.dev/stripe";
 import * as billingRepo from "@subscriber.dev/db/repository/billing.repo";
+import { capacity } from "@subscriber.dev/db/repository/managedSending.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
 import {
@@ -628,7 +629,9 @@ export class BillingService {
     environmentId: number,
     audience: number,
   ) {
-    if (!this.isEnabled()) return { planChange: null, remainingSends: null };
+    const available = await capacity(db, environmentId);
+    if (!this.isEnabled())
+      return { planChange: null, remainingSends: available };
     const environment = await billingRepo.getEnvironmentById(db, environmentId);
     if (!environment) throw new NotFoundException("Environment not found");
     const { plan, paid } = this.activePlan(
@@ -647,7 +650,10 @@ export class BillingService {
           )
         : null;
     return {
-      remainingSends,
+      remainingSends:
+        available === null
+          ? remainingSends
+          : Math.min(available, remainingSends ?? available),
       planChange: broadcastPlanChange(
         plan,
         audience,
@@ -667,7 +673,7 @@ export class BillingService {
       await this.broadcastPreflight(db, environmentId, audience);
     if (remainingSends !== null && audience > remainingSends)
       throw new ConflictException(
-        `Only ${remainingSends.toLocaleString("en-US")} sends remain this month. Reduce the audience or upgrade before sending.`,
+        `Only ${remainingSends.toLocaleString("en-US")} sends remain this month. Reduce the audience or contact support before sending.`,
       );
     if (expected !== undefined && !isDeepStrictEqual(change, expected))
       throw new ConflictException(

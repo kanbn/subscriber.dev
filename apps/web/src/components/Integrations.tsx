@@ -4,6 +4,7 @@ import { FaAws } from "react-icons/fa6";
 import { SiCloudflare, SiResend, SiStripe } from "react-icons/si";
 import { TbMail, TbMailFilled } from "react-icons/tb";
 
+import type { WorkspaceDto } from "@subscriber.dev/api-client/hooks";
 import {
   getListIntegrationsQueryKey,
   useListIntegrations,
@@ -12,6 +13,7 @@ import {
 import type { Provider } from "./integrationFields";
 import { names } from "./integrationFields";
 import { IntegrationPanel } from "./IntegrationPanel";
+import ManagedSending from "./ManagedSending";
 
 const icons = {
   resend: SiResend,
@@ -41,10 +43,12 @@ export default function Integrations({
   user,
   environment,
   environmentName,
+  workspace,
 }: {
   user: string;
   environment: string;
   environmentName?: string;
+  workspace?: WorkspaceDto;
 }) {
   const [selected, setSelected] = useState<Provider>();
   const client = useQueryClient();
@@ -66,6 +70,7 @@ export default function Integrations({
     ),
     ...emailProviders.filter((type) => !connected.has(type)),
   ];
+  const managed = connected.has("managed");
   const primary = ordered.find((type) => connected.has(type));
   async function refresh() {
     await Promise.all(
@@ -163,14 +168,23 @@ export default function Integrations({
             <h2 className="text-sm font-medium tracking-tight">
               Email providers
             </h2>
-            {!primary && (
+            {!primary && !managed && (
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 Connect a provider to send emails from your own address.
               </p>
             )}
-            <ul className="mt-4 divide-y rounded-lg border">
-              {ordered.map(row)}
-            </ul>
+            {!managed && (
+              <ul className="mt-4 divide-y rounded-lg border">
+                {ordered.map(row)}
+              </ul>
+            )}
+            <ManagedSending
+              key={environment}
+              workspace={workspace}
+              user={user}
+              environment={environment}
+              otherProvider={!!primary}
+            />
           </section>
           <section>
             <h2 className="mb-4 text-sm font-medium tracking-tight">

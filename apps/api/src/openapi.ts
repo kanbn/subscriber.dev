@@ -16,6 +16,8 @@ const METHODS = [
 
 const INTERNAL_PATHS = [
   "/mcp",
+  "/managed-sending",
+  "/managed-sending/verify",
   "/workspaces/{workspaceId}/members",
   "/workspaces/{workspaceId}/members/{person}",
   "/workspaces/{workspaceId}/invitations",

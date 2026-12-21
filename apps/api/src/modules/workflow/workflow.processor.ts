@@ -8,6 +8,7 @@ import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo
 
 import type { WorkflowStepJobData } from "./workflow.constants.js";
 import { BillingService } from "../billing/billing.service.js";
+import { ManagedDelay } from "../managed/delivery.js";
 import {
   handleRunStepJobFailed,
   processRunStepJob,
@@ -57,6 +58,13 @@ export class WorkflowProcessor extends WorkerHost {
         (environmentId) => this.billing.showsPoweredBy(db, environmentId),
       );
     } catch (error) {
+      if (error instanceof ManagedDelay) {
+        await job.moveToDelayed(
+          Date.now() + error.delayMs + Math.floor(Math.random() * 200),
+          token,
+        );
+        throw new DelayedError();
+      }
       if (error instanceof WorkflowDeliveryInProgress) {
         await job.moveToDelayed(Date.now() + 30000, token);
         throw new DelayedError();

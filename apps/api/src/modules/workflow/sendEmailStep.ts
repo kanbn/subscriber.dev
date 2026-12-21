@@ -24,10 +24,12 @@ import {
   createOneClickUnsubscribeUrl,
 } from "@subscriber.dev/shared/utils";
 
+import type { IntegrationProvider } from "../integrations/providers/types.js";
 import type { EmailLayout } from "./dto/create-workflow.dto.js";
 import { decrypt, encrypt } from "../../common/encryption.js";
 import { track } from "../../posthog.js";
 import { INTEGRATION_PROVIDERS } from "../integrations/providers/index.js";
+import { ManagedSuppression, sendManaged } from "../managed/delivery.js";
 import { renderTemplate } from "./workflow.template.js";
 
 interface RunStepForSend {
@@ -179,6 +181,7 @@ export async function sendEmailStep(
           fromName: workflow?.channels?.email?.fromName,
           replyTo: workflow?.channels?.email?.replyTo,
         },
+        { runStepId: runStep.id, unsubscribeUrl },
       );
     } catch (error) {
       if (token)
@@ -205,6 +208,15 @@ export async function sendEmailStep(
       if (owner) track("first_email_sent", { via: "workflow", ...owner });
     }
   } catch (error) {
+    if (error instanceof ManagedSuppression) {
+      await workflowRunRepo.updateRunStepStatus(
+        db,
+        runStep.id,
+        "skipped",
+        error.message,
+      );
+      return;
+    }
     if (!(error instanceof NoEmailIntegrationError)) throw error;
     await workflowRunRepo.updateRunStepStatus(
       db,
@@ -317,21 +329,31 @@ export async function sendWithIntegrations(
     fromName?: string;
     replyTo?: string;
   },
+  context?:
+    | { runStepId: number; unsubscribeUrl: string | null }
+    | { testRecipient?: string },
 ): Promise<string | undefined> {
   const integrations = await environmentIntegrationsRepo.listByEnvironment(
     db,
     environmentId,
   );
-  const candidates = integrations.filter((i) => INTEGRATION_PROVIDERS[i.type]);
+  if (integrations.some((i) => i.type === "managed"))
+    return sendManaged(db, environmentId, message, context);
+  const candidates = integrations.filter((i) =>
+    Object.hasOwn(INTEGRATION_PROVIDERS, i.type),
+  );
   if (candidates.length === 0) throw new NoEmailIntegrationError();
 
   let lastError: unknown;
   for (const integration of candidates) {
-    const provider = INTEGRATION_PROVIDERS[integration.type]!;
+    const provider: IntegrationProvider =
+      INTEGRATION_PROVIDERS[integration.type];
     try {
+      if (!integration.encryptedSecret)
+        throw new Error("Missing email provider credentials");
       const providerConfig = provider.configSchema.parse(integration.config);
       const providerSecret = provider.secretSchema.parse(
-        JSON.parse(decrypt(integration.encryptedSecret!)),
+        JSON.parse(decrypt(integration.encryptedSecret)),
       );
       const result = await provider.send(
         providerConfig,

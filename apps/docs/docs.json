@@ -42,6 +42,7 @@
         "group": "Integrations",
         "pages": [
           "integrations/overview",
+          "integrations/managed",
           "integrations/resend",
           "integrations/postmark",
           "integrations/ses",
