@@ -38,8 +38,8 @@ export interface UserResponseDto {
 }
 
 export interface UpdateUserDto {
-  name?: string;
-  image?: string;
+  name?: string | '';
+  image?: string | '' | null;
 }
 
 export interface UpdateUserResponseDto {
@@ -2325,6 +2325,15 @@ includeDashboard?: 'true' | 'false';
 offset?: number;
 };
 
+export type UploadAvatarBody = {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name?: string;
+  file: Blob | File;
+};
+
 export type ListSubscribersParams = {
 /**
  * @minimum 1
@@ -2607,12 +2616,19 @@ export type updateCurrentUserResponse200 = {
   status: 200
 }
 
+export type updateCurrentUserResponse400 = {
+  data: void
+  status: 400
+}
+
 export type updateCurrentUserResponseSuccess = (updateCurrentUserResponse200) & {
   headers: Headers;
 };
-;
+export type updateCurrentUserResponseError = (updateCurrentUserResponse400) & {
+  headers: Headers;
+};
 
-export type updateCurrentUserResponse = (updateCurrentUserResponseSuccess)
+export type updateCurrentUserResponse = (updateCurrentUserResponseSuccess | updateCurrentUserResponseError)
 
 export const getUpdateCurrentUserUrl = () => {
 
@@ -2647,6 +2663,64 @@ return cliFetch<updateCurrentUserResponse>(getUpdateCurrentUserUrl(),
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(updateUserDto)
+  }
+);}
+
+
+
+export type uploadAvatarResponse201 = {
+  data: UpdateUserResponseDto
+  status: 201
+}
+
+export type uploadAvatarResponse400 = {
+  data: void
+  status: 400
+}
+
+export type uploadAvatarResponse413 = {
+  data: void
+  status: 413
+}
+
+export type uploadAvatarResponse503 = {
+  data: void
+  status: 503
+}
+
+export type uploadAvatarResponseSuccess = (uploadAvatarResponse201) & {
+  headers: Headers;
+};
+export type uploadAvatarResponseError = (uploadAvatarResponse400 | uploadAvatarResponse413 | uploadAvatarResponse503) & {
+  headers: Headers;
+};
+
+export type uploadAvatarResponse = (uploadAvatarResponseSuccess | uploadAvatarResponseError)
+
+export const getUploadAvatarUrl = () => {
+
+
+
+
+  return `/users/me/avatar`
+}
+
+/**
+ * @summary Upload a profile picture for the current account
+ */
+export const uploadAvatar = async (uploadAvatarBody: UploadAvatarBody, options?: Parameters<typeof cliFetch>[1]): Promise<uploadAvatarResponse> => {
+    const formData = new FormData();
+if(uploadAvatarBody.name !== undefined) {
+ formData.append(`name`, uploadAvatarBody.name);
+ }
+formData.append(`file`, uploadAvatarBody.file);
+
+  return cliFetch<uploadAvatarResponse>(getUploadAvatarUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
   }
 );}
 

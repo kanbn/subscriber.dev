@@ -101,7 +101,7 @@ describe("UserScreen edit", () => {
     expect(lastFrame()).toContain("Image URL: —");
   });
 
-  it("edits the default field and reflects it in the menu, without saving", async () => {
+  it("saves a name without submitting a blank avatar", async () => {
     const { lastFrame, stdin } = await loaded();
 
     await tick();
@@ -125,6 +125,20 @@ describe("UserScreen edit", () => {
       expect(lastFrame()).toContain("Name: Test User Updated");
     });
     expect(updateCurrentUser).not.toHaveBeenCalled();
+    vi.mocked(updateCurrentUser).mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      data: testUser,
+    });
+    for (const key of ["\u001b[B", "\u001b[B", "\r"]) {
+      await tick();
+      stdin.write(key);
+    }
+    await vi.waitFor(() =>
+      expect(updateCurrentUser).toHaveBeenCalledWith({
+        name: "Test User Updated",
+      }),
+    );
   });
 });
 
