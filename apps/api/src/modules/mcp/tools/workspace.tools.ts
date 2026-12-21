@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { Tool } from "@rekog/mcp-nest";
 import { z } from "zod";
 
-import { track } from "../../../posthog.js";
 import { CreateEnvironmentSchema } from "../../workspace/dto/create-environment.dto.js";
 import { CreateWorkspaceSchema } from "../../workspace/dto/create-workspace.dto.js";
 import { UpdateWorkspaceSchema } from "../../workspace/dto/update-workspace.dto.js";
@@ -42,22 +41,13 @@ export class WorkspaceTools {
     const user = requireMcpUser(rawRequest);
     const db = requireMcpDb(rawRequest);
 
-    const { workspaceId, ...result } =
-      await this.workspaceService.createWorkspace(db, user.id, {
-        name: args.name,
-      });
-    track("workspace_created", {
-      via: "mcp",
-      userId: user.id,
-      workspaceId,
-    });
-    return result;
+    return this.workspaceService.createWorkspace(db, user.id, args, "mcp");
   }
 
   @Tool({
     name: "update_workspace",
     description:
-      "Rename the workspace, set its postal address, shown in the footer of every email it sends, or turn the \"Powered by subscriber.dev\" footer line off on a paid plan. Marketing email usually includes the sender's physical address, so if list_workspaces shows postalAddress as null, offer to add one before sending broadcasts.",
+      'Rename the workspace, set its postal address, shown in the footer of every email it sends, or turn the "Powered by subscriber.dev" footer line off on a paid plan. Marketing email usually includes the sender\'s physical address, so if list_workspaces shows postalAddress as null, offer to add one before sending broadcasts.',
     parameters: UpdateWorkspaceSchema.extend({ workspaceId: z.string() }),
   })
   async updateWorkspace(

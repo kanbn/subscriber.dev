@@ -14,7 +14,9 @@ export function selectEnvironment(
   return match ?? (refreshed ? choices[0] : undefined);
 }
 
-export function environmentLabels(items: EnvironmentDto[]) {
+export function switcherLabels(
+  items: Pick<EnvironmentDto, "publicId" | "name" | "slug">[],
+) {
   const names = items.map((item) => item.name.trim().toLowerCase());
   const seen = new Set<string>();
   const duplicates = new Set<string>();

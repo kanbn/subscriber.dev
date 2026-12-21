@@ -7,6 +7,7 @@ export const WorkspaceSchema = z.object({
   slug: z.string(),
   postalAddress: z.string().nullable(),
   poweredBy: z.boolean(),
+  canDelete: z.boolean().optional(),
 });
 
 export const EnvironmentSchema = z.object({

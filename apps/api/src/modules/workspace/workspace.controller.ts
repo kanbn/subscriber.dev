@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -23,7 +24,6 @@ import { createDrizzleClient } from "@subscriber.dev/db/client";
 import type { User } from "../../common/interfaces/user.interface.js";
 import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
 import { AuthGuard } from "../../common/guards/auth.guard.js";
-import { track } from "../../posthog.js";
 import { UserService } from "../user/user.service.js";
 import {
   CreateEnvironmentDto,
@@ -76,16 +76,30 @@ export class WorkspaceController {
     const db = createDrizzleClient();
     await this.userService.getUser(db, user.id);
 
-    const { workspaceId, ...result } =
-      await this.workspaceService.createWorkspace(db, user.id, {
-        name: input.name,
-      });
-    track("workspace_created", {
-      via: "api",
-      userId: user.id,
+    return this.workspaceService.createWorkspace(db, user.id, input);
+  }
+
+  @Delete(":workspaceId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    operationId: "deleteWorkspace",
+    summary: "Permanently delete a workspace and cancel its subscription",
+  })
+  @ApiParam({ name: "workspaceId", type: "string" })
+  @ApiResponse({ status: 204, description: "Workspace deleted" })
+  @ApiResponse({ status: 403, description: "Workspace admin required" })
+  @ApiResponse({ status: 404, description: "Workspace not found" })
+  @ApiResponse({ status: 409, description: "Billing conflict" })
+  @ApiResponse({ status: 503, description: "Billing unavailable" })
+  async deleteWorkspace(
+    @CurrentUser() user: User,
+    @Param("workspaceId") workspaceId: string,
+  ): Promise<void> {
+    await this.workspaceService.deleteWorkspace(
+      createDrizzleClient(),
+      user.id,
       workspaceId,
-    });
-    return result;
+    );
   }
 
   @Patch(":workspaceId")

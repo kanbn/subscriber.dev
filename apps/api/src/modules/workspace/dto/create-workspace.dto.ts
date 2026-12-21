@@ -14,7 +14,7 @@ export const EnvironmentSchema = z.object({
 });
 
 export const CreateWorkspaceSchema = z.object({
-  name: z.string().min(1).max(255),
+  name: z.string().trim().min(1).max(255),
 });
 
 export const CreateWorkspaceResponseSchema = z.object({

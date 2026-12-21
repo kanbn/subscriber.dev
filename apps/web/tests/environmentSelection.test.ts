@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  environmentLabels,
   selectEnvironment,
+  switcherLabels,
 } from "../src/components/environmentSelection";
 
 const production = { publicId: "env1", name: "Production", slug: "prod" };
@@ -41,7 +41,7 @@ void test("explicit links take precedence and never silently switch environments
 
 void test("only colliding display names get a secondary identifier", () => {
   const other = { publicId: "env3", name: "Production", slug: "production" };
-  const choices = environmentLabels([production, staging, other]);
+  const choices = switcherLabels([production, staging, other]);
   assert.deepEqual(
     choices.map((item) => item.name),
     ["Production · prod", "Staging", "Production · production"],

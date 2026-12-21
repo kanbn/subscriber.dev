@@ -16,6 +16,7 @@ import { settingsLabels, settingsTabs } from "./settingsTabs";
 export default function Settings({
   tab,
   workspace,
+  workspaceLabel,
   onLeaveWarning,
   guardLink,
   href,
@@ -29,6 +30,7 @@ export default function Settings({
 }: {
   tab: SettingsTab;
   workspace?: WorkspaceDto;
+  workspaceLabel?: string;
   onLeaveWarning: (warning: string) => void;
   guardLink: (event: { preventDefault: () => void }) => void;
   href: (tab: SettingsTab) => string;
@@ -73,6 +75,7 @@ export default function Settings({
       ) : tab === "general" ? (
         workspace ? (
           <GeneralSettings
+            workspaceLabel={workspaceLabel}
             workspace={workspace}
             user={user}
             onLeaveWarning={onLeaveWarning}

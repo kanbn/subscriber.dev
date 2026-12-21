@@ -1,4 +1,4 @@
-import { Switch } from "@headlessui/react";
+import { Dialog, DialogPanel, DialogTitle, Switch } from "@headlessui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { TbCheck, TbCopy } from "react-icons/tb";
@@ -8,12 +8,16 @@ import type {
   UpdateWorkspaceDto,
   WorkspaceDto,
 } from "@subscriber.dev/api-client/hooks";
-import { updateWorkspace } from "@subscriber.dev/api-client/hooks";
+import {
+  deleteWorkspace,
+  updateWorkspace,
+} from "@subscriber.dev/api-client/hooks";
 
 import { useUnsavedChanges } from "~/hooks/useUnsavedChanges";
 import { useWorkspaceBilling } from "~/hooks/useWorkspaceBilling";
 import { errorMessage } from "./errorMessage";
 import { listCreateClass } from "./ListSearchHeader";
+import { monoStack } from "./Marketing";
 
 const section =
   "grid gap-5 border-b pb-7 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:gap-12";
@@ -77,11 +81,13 @@ function WorkspaceId({ value }: { value: string }) {
 
 export default function GeneralSettings({
   workspace,
+  workspaceLabel,
   user,
   onLeaveWarning,
 }: {
   workspace: WorkspaceDto;
   user: string;
+  workspaceLabel?: string;
   onLeaveWarning: (warning: string) => void;
 }) {
   const client = useQueryClient();
@@ -91,6 +97,11 @@ export default function GeneralSettings({
   );
   const paid = !!billing?.enabled && billing.plan !== "free";
   const [draft, setDraft] = useState<UpdateWorkspaceDto>({});
+  const [confirming, setConfirming] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -112,7 +123,7 @@ export default function GeneralSettings({
     : dirty
       ? "Discard unsaved workspace changes?"
       : "";
-  useUnsavedChanges(!!warning, warning);
+  useUnsavedChanges(!!warning && !deleting, warning);
   useEffect(() => {
     onLeaveWarning(warning);
     return () => onLeaveWarning("");
@@ -127,6 +138,44 @@ export default function GeneralSettings({
       delete next.postalAddress;
     if (next.poweredBy === workspace.poweredBy) delete next.poweredBy;
     setDraft(next);
+  }
+
+  async function remove() {
+    if (!acknowledged || saving || deleting || !workspace.canDelete) return;
+    setDeleting(true);
+    setDeleteError("");
+    const button = deleteButton.current;
+    try {
+      const result = await deleteWorkspace(workspace.publicId);
+      if (result.status !== 204) {
+        setDeleteError(
+          "Couldn’t delete the workspace. Check its status before retrying.",
+        );
+        setDeleting(false);
+        return;
+      }
+      try {
+        localStorage.removeItem(
+          `subscriber.environment:${user}:${workspace.publicId}`,
+        );
+      } catch {
+        // Storage may be disabled.
+      }
+      // A fresh dashboard drops cached data from every deleted environment.
+      if (button?.isConnected) window.location.replace("/overview");
+      else
+        void client.invalidateQueries({
+          queryKey: ["dashboard", user, "workspaces"],
+        });
+    } catch (cause) {
+      setDeleteError(
+        errorMessage(
+          cause,
+          "Couldn’t delete the workspace. Check its status before retrying.",
+        ),
+      );
+      setDeleting(false);
+    }
   }
 
   async function save() {
@@ -154,7 +203,9 @@ export default function GeneralSettings({
           previous && {
             ...previous,
             data: previous.data.map((item) =>
-              item.publicId === workspace.publicId ? result.data : item,
+              item.publicId === workspace.publicId
+                ? { ...item, ...result.data }
+                : item,
             ),
           },
       );
@@ -258,6 +309,21 @@ export default function GeneralSettings({
         </div>
       </section>
       <div className="flex flex-wrap items-center justify-end gap-3 pb-8">
+        {workspace.canDelete && (
+          <button
+            type="button"
+            ref={deleteButton}
+            disabled={saving || deleting}
+            className="mr-auto rounded-md border px-3 py-2 hover:bg-border/40"
+            onClick={() => {
+              setDeleteError("");
+              setAcknowledged(false);
+              setConfirming(true);
+            }}
+          >
+            Delete workspace
+          </button>
+        )}
         {error && (
           <p role="alert" className="mr-auto text-red-600 dark:text-red-400">
             {error}
@@ -285,6 +351,69 @@ export default function GeneralSettings({
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>
+      {confirming && workspace.canDelete && (
+        <Dialog
+          open
+          onClose={() => {
+            if (!deleting) setConfirming(false);
+          }}
+          className="fixed inset-0 z-50"
+        >
+          <div className="fixed inset-0 bg-black/40" aria-hidden />
+          <div className="fixed inset-0 grid place-items-center overflow-y-auto p-4">
+            <DialogPanel
+              style={{ fontFamily: monoStack }}
+              className="w-full max-w-[26rem] space-y-4 rounded-lg border bg-background p-5 text-xs text-foreground shadow-lg"
+            >
+              <DialogTitle className="text-sm font-semibold">
+                Delete workspace?
+              </DialogTitle>
+              <p className="leading-5 break-words">
+                This will permanently delete{" "}
+                <strong className="font-semibold">
+                  {workspaceLabel ?? workspace.name}
+                </strong>{" "}
+                and all its environments, subscribers, workflows and API keys.
+                Any active subscription will be cancelled.
+              </p>
+              <label className="flex cursor-pointer items-center gap-2 leading-5">
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  disabled={deleting}
+                  onChange={(event) => setAcknowledged(event.target.checked)}
+                  className="size-3.5 shrink-0 accent-foreground"
+                />
+                I understand this can’t be undone.
+              </label>
+              {deleteError && (
+                <p role="alert" className="text-red-600 dark:text-red-400">
+                  {deleteError}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  data-autofocus
+                  disabled={deleting}
+                  className="rounded-md border px-3 py-2 hover:bg-border/40"
+                  onClick={() => setConfirming(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!acknowledged || deleting}
+                  className="rounded-md bg-red-700 px-3 py-2 text-white enabled:hover:bg-red-800 disabled:opacity-50"
+                  onClick={() => void remove()}
+                >
+                  {deleting ? "Deleting…" : "Delete workspace"}
+                </button>
+              </div>
+            </DialogPanel>
+          </div>
+        </Dialog>
+      )}
     </form>
   );
 }

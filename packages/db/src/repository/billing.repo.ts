@@ -23,6 +23,18 @@ export type WorkspaceBilling = typeof workspaceBilling.$inferSelect;
 
 type CheckoutDb = Pick<dbClient, "query" | "insert">;
 
+// Deletion and checkout must never race, even before a billing row exists.
+export async function lockCheckout(
+  db: Pick<dbClient, "execute">,
+  workspaceId: number,
+) {
+  const key = `checkout:${workspaceId}`;
+  const result = await db.execute<{ acquired: boolean }>(
+    sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as acquired`,
+  );
+  return result.rows[0]?.acquired;
+}
+
 // A first checkout has no billing row to lock. Reject overlapping attempts
 // instead of queuing one that would immediately expire the first session.
 export function tryCheckout<T>(
@@ -31,11 +43,7 @@ export function tryCheckout<T>(
   run: (tx: CheckoutDb) => Promise<T>,
 ) {
   return db.transaction(async (tx) => {
-    const key = `checkout:${workspaceId}`;
-    const result = await tx.execute<{ acquired: boolean }>(
-      sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as acquired`,
-    );
-    return result.rows[0]?.acquired ? run(tx) : null;
+    return (await lockCheckout(tx, workspaceId)) ? run(tx) : null;
   });
 }
 

@@ -64,6 +64,7 @@ export type Workspace = {
     slug: string;
     postalAddress: string | null;
     poweredBy: boolean;
+    canDelete?: boolean;
 };
 
 export type CreateWorkspaceRequest = {

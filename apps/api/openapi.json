@@ -294,6 +294,45 @@
       }
     },
     "/workspaces/{workspaceId}": {
+      "delete": {
+        "operationId": "deleteWorkspace",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Workspace deleted"
+          },
+          "403": {
+            "description": "Workspace admin required"
+          },
+          "404": {
+            "description": "Workspace not found"
+          },
+          "409": {
+            "description": "Billing conflict"
+          },
+          "503": {
+            "description": "Billing unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Permanently delete a workspace and cancel its subscription",
+        "tags": [
+          "Workspaces"
+        ]
+      },
       "patch": {
         "operationId": "updateWorkspace",
         "parameters": [
@@ -3536,6 +3575,9 @@
             ]
           },
           "poweredBy": {
+            "type": "boolean"
+          },
+          "canDelete": {
             "type": "boolean"
           }
         },

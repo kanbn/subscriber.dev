@@ -1,85 +1,100 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import * as environmentRepo from "@subscriber.dev/db/repository/environment.repo";
 import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
-import {
-  environments,
-  workspaceMembers,
-  workspaces,
-} from "@subscriber.dev/db/schema";
-import { generateSlug, generateUID } from "@subscriber.dev/shared/utils";
+import { workspaceMembers, workspaces } from "@subscriber.dev/db/schema";
+import { createStripeClient } from "@subscriber.dev/stripe";
 
-import { isUniqueViolation } from "../../common/isUniqueViolation.js";
+import { track } from "../../posthog.js";
 
 @Injectable()
 export class WorkspaceService {
-  async createWorkspace(db: dbClient, userId: number, data: { name: string }) {
-    // Slugs are globally unique, so a taken name (or one with no usable
-    // characters) gets the workspace's publicId appended instead of failing.
-    const publicId = generateUID();
-    const baseSlug = generateSlug(data.name);
-    const insertWorkspace = (slug: string) =>
-      db
-        .insert(workspaces)
-        .values({
-          publicId,
-          name: data.name,
-          slug,
-          createdBy: userId,
-          updatedBy: userId,
-        })
-        .returning();
-
-    let workspace;
-    try {
-      [workspace] = await insertWorkspace(baseSlug || publicId);
-    } catch (error) {
-      if (!baseSlug || !isUniqueViolation(error)) throw error;
-      [workspace] = await insertWorkspace(`${baseSlug}-${publicId}`);
-    }
-
-    // Create default environment
-    const [environment] = await db
-      .insert(environments)
-      .values({
-        workspaceId: workspace.id,
-        name: "Production",
-        slug: "prod",
-        createdBy: userId,
-        updatedBy: userId,
-      })
-      .returning();
-
-    // Add user as admin member
-    await db.insert(workspaceMembers).values({
-      workspaceId: workspace.id,
+  async createWorkspace(
+    db: dbClient,
+    userId: number,
+    data: { name: string },
+    via: "api" | "mcp" = "api",
+  ) {
+    const name = data.name.trim();
+    if (!name) throw new BadRequestException("Enter a workspace name.");
+    const { workspaceId, ...result } = await workspaceRepo.createWorkspace(
+      db,
       userId,
-      role: "admin",
-      createdBy: userId,
-      updatedBy: userId,
-    });
+      name,
+    );
+    track("workspace_created", { via, userId, workspaceId });
+    return result;
+  }
 
-    return {
-      workspaceId: workspace.id,
-      workspace: {
-        publicId: workspace.publicId,
-        name: workspace.name,
-        slug: workspace.slug,
+  async deleteWorkspace(db: dbClient, userId: number, publicId: string) {
+    const result = await workspaceRepo.deleteAsAdmin(
+      db,
+      publicId,
+      userId,
+      async (customer) => {
+        try {
+          const stripe = createStripeClient();
+          const account = await stripe.customers.retrieve(customer);
+          if (account.deleted || account.metadata.workspaceId !== publicId)
+            throw new ConflictException(
+              "Couldn’t verify this workspace’s billing account. Contact support.",
+            );
+
+          // Close checkout before listing subscriptions. Webhooks may lag checkout.
+          for await (const session of stripe.checkout.sessions.list({
+            customer,
+            status: "open",
+          })) {
+            if (session.mode === "subscription")
+              await stripe.checkout.sessions.expire(session.id);
+          }
+          const subscriptions: string[] = [];
+          for await (const sub of stripe.subscriptions.list({
+            customer,
+            status: "all",
+          })) {
+            if (
+              sub.status === "canceled" ||
+              sub.status === "incomplete_expired"
+            )
+              continue;
+            if (sub.metadata.workspaceId !== publicId)
+              throw new ConflictException(
+                "Couldn’t verify this workspace’s subscription. Contact support.",
+              );
+            subscriptions.push(sub.id);
+          }
+          // Validate the complete list before cancelling anything.
+          for (const id of subscriptions) {
+            await stripe.subscriptions.cancel(id, {
+              invoice_now: false,
+              prorate: false,
+            });
+          }
+        } catch (error) {
+          if (error instanceof ConflictException) throw error;
+          throw new ServiceUnavailableException(
+            "Couldn’t close billing. The workspace was kept. Check billing before retrying.",
+          );
+        }
       },
-      environment: {
-        publicId: environment.publicId,
-        name: environment.name,
-        slug: environment.slug,
-      },
-    };
+    );
+    if (result === "missing")
+      throw new NotFoundException("Workspace not found");
+    if (result === "forbidden")
+      throw new ForbiddenException("Only admins can delete this workspace.");
+    if (result === "busy")
+      throw new ConflictException("Checkout in progress. Try again shortly.");
   }
 
   async getWorkspaceForUser(
@@ -185,6 +200,7 @@ export class WorkspaceService {
         slug: workspaces.slug,
         postalAddress: workspaces.postalAddress,
         poweredBy: workspaces.poweredBy,
+        canDelete: sql<boolean>`${workspaceMembers.role} = 'admin'`,
       })
       .from(workspaces)
       .innerJoin(

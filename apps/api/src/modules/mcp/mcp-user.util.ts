@@ -2,6 +2,8 @@ import { UnauthorizedException } from "@nestjs/common";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 
+import type { User } from "../../common/interfaces/user.interface.js";
+
 export function requireMcpUser(rawRequest: { user?: unknown } | undefined) {
   if (!rawRequest?.user) {
     throw new UnauthorizedException(
@@ -9,7 +11,7 @@ export function requireMcpUser(rawRequest: { user?: unknown } | undefined) {
     );
   }
 
-  return rawRequest.user as any;
+  return rawRequest.user as User;
 }
 
 export function requireMcpDb(rawRequest: { db?: unknown } | undefined) {

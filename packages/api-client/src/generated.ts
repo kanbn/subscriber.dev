@@ -80,6 +80,7 @@ export interface WorkspaceDto {
   slug: string;
   postalAddress: string | null;
   poweredBy: boolean;
+  canDelete?: boolean;
 }
 
 export interface CreateWorkspaceDto {
@@ -3411,6 +3412,115 @@ export const useCreateWorkspace = <TError = unknown,
         TContext
       > => {
       return useMutation(getCreateWorkspaceMutationOptions(options), queryClient);
+    }
+
+export type deleteWorkspaceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteWorkspaceResponse403 = {
+  data: void
+  status: 403
+}
+
+export type deleteWorkspaceResponse404 = {
+  data: void
+  status: 404
+}
+
+export type deleteWorkspaceResponse409 = {
+  data: void
+  status: 409
+}
+
+export type deleteWorkspaceResponse503 = {
+  data: void
+  status: 503
+}
+
+export type deleteWorkspaceResponseSuccess = (deleteWorkspaceResponse204) & {
+  headers: Headers;
+};
+export type deleteWorkspaceResponseError = (deleteWorkspaceResponse403 | deleteWorkspaceResponse404 | deleteWorkspaceResponse409 | deleteWorkspaceResponse503) & {
+  headers: Headers;
+};
+
+export type deleteWorkspaceResponse = (deleteWorkspaceResponseSuccess | deleteWorkspaceResponseError)
+
+export const getDeleteWorkspaceUrl = (workspaceId: string,) => {
+
+
+
+
+  return `/workspaces/${workspaceId}`
+}
+
+/**
+ * @summary Permanently delete a workspace and cancel its subscription
+ */
+export const deleteWorkspace = async (workspaceId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteWorkspaceResponse> => {
+
+  return customFetch<deleteWorkspaceResponse>(getDeleteWorkspaceUrl(workspaceId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteWorkspaceMutationKey = () => ['deleteWorkspace'] as const;
+
+export const getDeleteWorkspaceMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspace>>, TError,DeleteWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspace>>, TError,DeleteWorkspaceMutationVariables, TContext> => {
+
+const mutationKey = getDeleteWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWorkspace>>, DeleteWorkspaceMutationVariables> = (props) => {
+          const {workspaceId} = props ?? {};
+
+          return  deleteWorkspace(workspaceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWorkspace>>>
+
+    export type DeleteWorkspaceMutationError = void
+    export type DeleteWorkspaceMutationVariables = {workspaceId: string}
+
+    /**
+ * @summary Permanently delete a workspace and cancel its subscription
+ */
+export const useDeleteWorkspace = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWorkspace>>, TError,DeleteWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteWorkspace>>,
+        TError,
+        DeleteWorkspaceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteWorkspaceMutationOptions(options), queryClient);
     }
 
 export type updateWorkspaceResponse200 = {
