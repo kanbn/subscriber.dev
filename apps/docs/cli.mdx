@@ -66,7 +66,7 @@ See [Subscribers](/subscribers).
 | `subscribers get <subscriberId>` | Show one subscriber. |
 | `subscribers create` | Add a subscriber with `--email`, `--external-id`, `--first-name`, `--last-name`, `--name`, `--phone` and `--attributes <json>`. |
 | `subscribers update <subscriberId>` | Change the fields you pass, using the same options as `create`. `--attributes` replaces all existing attributes. |
-| `subscribers bulk --file <path>` | Create or update up to 500 subscribers from a JSON file. |
+| `subscribers bulk --file <path>` | Create or update up to 500 subscribers per JSON file. For larger lists, [upload a CSV](/subscribers#upload-a-csv). |
 | `subscribers tag <subscriberId>` | `--add <tag>` or `--remove <tag>`. |
 | `subscribers update-preferences <subscriberId>` | `--opted-in` or `--opted-out`. |
 | `subscribers delete <subscriberId>` | Delete a subscriber. |

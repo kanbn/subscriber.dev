@@ -67,7 +67,44 @@ Subscribers can also be added for you: a [Stripe trigger](/integrations/stripe) 
 
 ## Import subscribers
 
-Bulk import creates new subscribers and updates existing ones, up to 500 per request. Each row is matched by `publicId`, then `externalId`, then `email`; if nothing matches, it's created. One bad row doesn't stop the rest.
+### Upload a CSV
+
+Open **Subscribers** in the workspace and environment you want to import into. Select **Import** and choose a UTF-8 CSV file up to **250 MB**. There is no row limit. Include a header row, up to 100 columns and an email address or external ID for each subscriber.
+
+```csv subscribers.csv
+email,external_id,first_name,status
+jane@acme.com,user_123,Jane,subscribed
+sam@acme.com,user_456,Sam,unsubscribed
+```
+
+1. Review the suggested column mappings and the sample values. You can map email, external ID, display name, first name, last name, phone and email subscription status. Blank contact fields keep their existing values.
+2. Select **Check file**. Keep the tab open until the upload finishes. The file is then checked in the background, so you can leave the page. No subscribers change during this step.
+3. Return to **Subscribers** and select **Review import**. Check the counts for new and existing subscribers, opt-ins and invalid rows. Select **Download errors** to see the line numbers, mapped values and reasons for skipped rows.
+4. If the import would opt anyone in, confirm that you have permission to send those contacts marketing emails. Select **Import** with the valid row count to start. The import continues if you close the tab. Open **Import** on the Subscribers page to see recent imports and their results.
+
+#### Matching and duplicates
+
+Email matching ignores case. External IDs must match exactly. Imports can fill in missing identifiers but cannot replace an existing email or external ID. If multiple rows refer to one subscriber, the import skips all copies. Conflicting identifiers, invalid emails and unrecognised statuses also cause rows to be skipped.
+
+#### Email preferences
+
+<Warning>
+  Include opt-outs in your file. Without a mapped status, new contacts will be counted as opt-ins and you must confirm their permission before starting. If you cannot confirm permission, cancel and add a status for each contact. An import never resubscribes an existing subscriber who opted out.
+</Warning>
+
+Headers such as `Accepts Email Marketing` and `Do Not Email` are mapped automatically. You cannot skip or reverse a recognised consent column. If a header is ambiguous, check the values and rename it before uploading.
+
+Map a `status` column containing `subscribed` or `unsubscribed` to **Subscribed**. For yes/no, true/false or 1/0 values, choose the column direction carefully. A `yes` in **Unsubscribed** opts the subscriber out, as does a `no` in **Subscribed**. Every mapped status must have a recognised value. Opting out cancels pending workflow runs.
+
+#### Progress and retries
+
+Each environment can have one active import. You can cancel it at any time. Completed batches stay saved. If the worker restarts during import, it resumes from the last saved batch. To correct skipped rows, fix the original data and upload just those rows again.
+
+The original file, temporary rows and error report expire 24 hours after upload. Finish reviewing and importing within that window. The most recent 50 import summaries remain available in the dashboard.
+
+### Import JSON with the CLI or API
+
+Bulk import accepts up to 500 subscribers per request. Split larger JSON lists into separate requests. Each row is matched by `publicId`, then `externalId`, then `email`. If nothing matches, a new subscriber is created. One bad row doesn't stop the rest.
 
 ```json subscribers.json
 [
@@ -94,8 +131,6 @@ Bulk import creates new subscribers and updates existing ones, up to 500 per req
     The response has a result for each row (`created`, `updated` or `error`) and a summary count.
   </Tab>
 </Tabs>
-
-For more than 500, split the list into batches. Your agent can do this for you: give it a CSV export and ask it to import it.
 
 ## Tags
 

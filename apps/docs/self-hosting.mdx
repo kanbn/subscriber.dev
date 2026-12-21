@@ -57,11 +57,34 @@ These settings go in `.env`.
 | `POSTGRES_PASSWORD` | With Compose | Password for the bundled Postgres |
 | `POSTGRES_URL` | Yes | Connection string for Postgres. With Compose's bundled one, use `postgresql://subscriber:<POSTGRES_PASSWORD>@postgres:5432/subscriber_db` |
 | `REDIS_HOST`, `REDIS_PASSWORD` | Yes | Redis connection |
-| `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | For image uploads | Any S3-compatible storage, such as Cloudflare R2 or MinIO |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | For image uploads and CSV imports | Any S3-compatible storage, such as Cloudflare R2 or MinIO |
 | `S3_REGION` | No | The bucket's region. Defaults to `us-east-1`, which works for R2 and MinIO |
+| `IMPORTS_BUCKET` | For subscriber CSV imports | A separate private bucket on the same S3 endpoint |
 | `ASSETS_BUCKET`, `ASSETS_URL` | For image uploads | The bucket to upload to, and the public URL it's served from. Without these, uploads are turned off and you can still use image links |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | For sign-in | Sends sign-in links. This is separate from the providers your workflows send through |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No | Enables GitHub sign-in |
+
+## Check existing subscribers before upgrading
+
+The subscriber email index now enforces case-insensitive uniqueness for active subscribers in each environment. Before upgrading an existing deployment, check for duplicates.
+
+```sql
+SELECT "environmentId", lower(email), count(*)
+FROM subscribers
+WHERE "deletedAt" IS NULL AND email IS NOT NULL
+GROUP BY "environmentId", lower(email)
+HAVING count(*) > 1
+```
+
+Resolve any matches before upgrading. Preserve opt-outs when reconciling preferences. The migration stops if duplicates remain.
+
+## Configure subscriber imports
+
+Create a private bucket for subscriber data. Set `IMPORTS_BUCKET` on the API and keep public access disabled. Grant the API credentials permission to put, read and delete objects under `subscriber-imports/`. The public image bucket cannot be used for imports.
+
+The dashboard uploads files directly with a signed URL valid for 15 minutes. Use an S3 endpoint reachable from the browser and allow `PUT` requests with the `Content-Type` header from your dashboard origin in the bucket's CORS settings.
+
+The API runs the BullMQ worker using the existing Redis connection. It removes expired uploads and temporary rows after 24 hours. Add a one-day lifecycle rule for `subscriber-imports/` as a backup for orphaned uploads. If bucket versioning is enabled, expire noncurrent versions too.
 
 ## Point the CLI and MCP at your server
 

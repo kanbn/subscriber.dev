@@ -28,6 +28,11 @@
       "types": "./dist/environmentKeys.d.ts",
       "import": "./dist/environmentKeys.js",
       "default": "./src/environmentKeys.ts"
+    },
+    "./subscriberCsv": {
+      "types": "./dist/subscriberCsv.d.ts",
+      "import": "./dist/subscriberCsv.js",
+      "default": "./src/subscriberCsv.ts"
     }
   },
   "license": "AGPL-3.0",
@@ -51,6 +56,7 @@
   "prettier": "@subscriber.dev/prettier-config",
   "dependencies": {
     "jose": "^6.2.12",
-    "nanoid": "^6.0.2"
+    "nanoid": "^6.0.2",
+    "zod": "catalog:"
   }
 }

@@ -230,6 +230,110 @@ export interface BillingLinkResponseDto {
   kind: BillingLinkResponseDtoKind;
 }
 
+export type ImportHistoryDtoImportsItemStatus = typeof ImportHistoryDtoImportsItemStatus[keyof typeof ImportHistoryDtoImportsItemStatus];
+
+
+export const ImportHistoryDtoImportsItemStatus = {
+  uploading: 'uploading',
+  checking: 'checking',
+  ready: 'ready',
+  importing: 'importing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+  expired: 'expired',
+} as const;
+
+export type ImportHistoryDtoImportsItem = {
+  publicId: string;
+  status: ImportHistoryDtoImportsItemStatus;
+  filename: string;
+  total: number;
+  invalid: number;
+  created: number;
+  processed: number;
+  optedIn: number;
+  optOuts: number;
+  /** @nullable */
+  message: string | null;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export interface ImportHistoryDto {
+  imports: ImportHistoryDtoImportsItem[];
+}
+
+export type UploadCsvDtoFieldsItem = typeof UploadCsvDtoFieldsItem[keyof typeof UploadCsvDtoFieldsItem];
+
+
+export const UploadCsvDtoFieldsItem = {
+  skip: 'skip',
+  email: 'email',
+  name: 'name',
+  firstName: 'firstName',
+  lastName: 'lastName',
+  phone: 'phone',
+  externalId: 'externalId',
+  subscribed: 'subscribed',
+  unsubscribed: 'unsubscribed',
+} as const;
+
+export interface UploadCsvDto {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  filename: string;
+  /**
+     * @maximum 262144000
+     * @exclusiveMinimum 0
+     */
+  size: number;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  fields: UploadCsvDtoFieldsItem[];
+}
+
+export interface UploadCsvResponseDto {
+  publicId: string;
+  uploadUrl: string;
+}
+
+export type ImportActionDtoAction = typeof ImportActionDtoAction[keyof typeof ImportActionDtoAction];
+
+
+export const ImportActionDtoAction = {
+  check: 'check',
+  start: 'start',
+  cancel: 'cancel',
+} as const;
+
+export interface ImportActionDto {
+  action: ImportActionDtoAction;
+  confirmOptIn?: boolean;
+}
+
+export type ImportActionResponseDtoStatus = typeof ImportActionResponseDtoStatus[keyof typeof ImportActionResponseDtoStatus];
+
+
+export const ImportActionResponseDtoStatus = {
+  uploading: 'uploading',
+  checking: 'checking',
+  ready: 'ready',
+  importing: 'importing',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+  expired: 'expired',
+} as const;
+
+export interface ImportActionResponseDto {
+  status: ImportActionResponseDtoStatus;
+}
+
 export type ListSubscribersResponseDtoSubscribersItemAttributes = {[key: string]: unknown} | null;
 
 export type ListSubscribersResponseDtoSubscribersItem = {
@@ -3390,6 +3494,134 @@ export const createHostedBillingLink = async (workspaceId: string, options?: Par
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type subscriberImportHistoryResponse200 = {
+  data: ImportHistoryDto
+  status: 200
+}
+
+export type subscriberImportHistoryResponseSuccess = (subscriberImportHistoryResponse200) & {
+  headers: Headers;
+};
+;
+
+export type subscriberImportHistoryResponse = (subscriberImportHistoryResponseSuccess)
+
+export const getSubscriberImportHistoryUrl = () => {
+
+
+
+
+  return `/subscriber-imports`
+}
+
+export const subscriberImportHistory = async ( options?: Parameters<typeof cliFetch>[1]): Promise<subscriberImportHistoryResponse> => {
+
+  return cliFetch<subscriberImportHistoryResponse>(getSubscriberImportHistoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type reserveSubscriberImportResponse201 = {
+  data: UploadCsvResponseDto
+  status: 201
+}
+
+export type reserveSubscriberImportResponseSuccess = (reserveSubscriberImportResponse201) & {
+  headers: Headers;
+};
+;
+
+export type reserveSubscriberImportResponse = (reserveSubscriberImportResponseSuccess)
+
+export const getReserveSubscriberImportUrl = () => {
+
+
+
+
+  return `/subscriber-imports`
+}
+
+export const reserveSubscriberImport = async (uploadCsvDto: UploadCsvDto, options?: Parameters<typeof cliFetch>[1]): Promise<reserveSubscriberImportResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<reserveSubscriberImportResponse>(getReserveSubscriberImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadCsvDto)
+  }
+);}
+
+
+
+export type changeSubscriberImportResponse201 = {
+  data: ImportActionResponseDto
+  status: 201
+}
+
+export type changeSubscriberImportResponseSuccess = (changeSubscriberImportResponse201) & {
+  headers: Headers;
+};
+;
+
+export type changeSubscriberImportResponse = (changeSubscriberImportResponseSuccess)
+
+export const getChangeSubscriberImportUrl = (publicId: string,) => {
+
+
+
+
+  return `/subscriber-imports/${publicId}`
+}
+
+export const changeSubscriberImport = async (publicId: string,
+    importActionDto: ImportActionDto, options?: Parameters<typeof cliFetch>[1]): Promise<changeSubscriberImportResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<changeSubscriberImportResponse>(getChangeSubscriberImportUrl(publicId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importActionDto)
   }
 );}
 

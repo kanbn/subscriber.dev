@@ -1417,10 +1417,14 @@ export class WorkflowService {
       reason,
       scope,
     );
+    await this.removeCancelledJobs(jobIds);
+    return count;
+  }
+
+  async removeCancelledJobs(jobIds: string[]) {
     await Promise.all(
       jobIds.map((id) => this.queue.remove(id).catch(() => undefined)),
     );
-    return count;
   }
 
   async listEnvironmentBroadcasts(
