@@ -53,6 +53,7 @@ import {
 } from "./dto/subscriber-activity.dto.js";
 import {
   AddTagDto,
+  ChangeTagsDto,
   ListTagsResponseDto,
   TagResponseDto,
 } from "./dto/tag.dto.js";
@@ -205,6 +206,23 @@ export class SubscriberController {
     );
   }
 
+  // Unlike GET /subscribers/:subscriberId, this also works for public IDs such as "tags".
+  @Get(":subscriberId/details")
+  @RequiresScope("subscribers:read")
+  @ApiOperation({
+    operationId: "getSubscriberDetails",
+    summary: "Get subscriber details, including tags and email preferences",
+  })
+  @ApiParam({ name: "subscriberId", type: "string" })
+  @ApiResponse({ status: 200, type: GetSubscriberResponseDto })
+  @ApiResponse({ status: 404, description: "Subscriber not found" })
+  async getSubscriberDetails(
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("subscriberId") subscriberId: string,
+  ): Promise<GetSubscriberResponseDto> {
+    return this.getSubscriber(environment, subscriberId);
+  }
+
   @Get(":subscriberId")
   @RequiresScope("subscribers:read")
   @HttpCode(HttpStatus.OK)
@@ -265,7 +283,7 @@ export class SubscriberController {
       lastName: input.lastName,
       name: input.name,
       attributes: input.attributes ?? null,
-      emailPreference: input.preferences?.email ?? true,
+      emailPreference: input.preferences.email,
       createdBy: user?.id ?? null,
       createdVia: "api",
     });
@@ -405,6 +423,30 @@ export class SubscriberController {
       subscriberId: subscriber.id,
       email: input.email,
     });
+  }
+
+  @Patch(":subscriberId/tags")
+  @RequiresScope("subscribers:write")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    operationId: "changeSubscriberTags",
+    summary: "Apply subscriber tag changes together",
+  })
+  @ApiParam({ name: "subscriberId", type: "string" })
+  @ApiResponse({ status: 204, description: "Tags updated" })
+  async changeTags(
+    @CurrentUser() user: User | null,
+    @CurrentEnvironment() environment: EnvironmentForUser,
+    @Param("subscriberId") subscriberId: string,
+    @Body() input: ChangeTagsDto,
+  ): Promise<void> {
+    await this.subscriberService.changeTags(
+      createDrizzleClient(),
+      environment.id,
+      subscriberId,
+      input,
+      user?.id ?? null,
+    );
   }
 
   @Post(":subscriberId/tags")

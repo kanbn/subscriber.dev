@@ -1,34 +1,31 @@
 import Link from "next/link";
+import { Switch } from "@headlessui/react";
 import { useEffect, useRef, useState } from "react";
 import { TbX } from "react-icons/tb";
 
-import type {
-  CreateSubscriberDto,
-  ListSubscribersResponseDtoSubscribersItem as Subscriber,
-  UpdateSubscriberDto,
-} from "@subscriber.dev/api-client/hooks";
-import {
-  createSubscriber,
-  deleteSubscriber,
-  updateSubscriber,
-} from "@subscriber.dev/api-client/hooks";
+import type { ListSubscribersResponseDtoSubscribersItem as Subscriber } from "@subscriber.dev/api-client/hooks";
+import { deleteSubscriber } from "@subscriber.dev/api-client/hooks";
 
+import type { SavedSubscriber } from "./subscriberChanges";
 import { useErrorToast } from "~/components/Toast";
 import { errorMessage } from "./errorMessage";
 import { SubscriberActivity } from "./SubscriberActivity";
+import {
+  subscriberFields as fields,
+  saveSubscriber,
+} from "./subscriberChanges";
+import { SubscriberTags } from "./SubscriberTags";
 
 export type SubscriberAction =
   | { kind: "pending"; failed: boolean; retry: () => void }
   | { kind: "add" }
-  | { kind: "edit" | "delete"; subscriber: Subscriber };
-const fields = [
-  ["email", "Email"],
-  ["name", "Display name"],
-  ["firstName", "First name"],
-  ["lastName", "Last name"],
-  ["phone", "Phone"],
-  ["externalId", "External ID"],
-] as const;
+  | { kind: "delete"; subscriber: Subscriber }
+  | {
+      kind: "edit";
+      subscriber: Subscriber;
+      tags: string[];
+      subscribed: boolean | undefined;
+    };
 
 export function SubscriberDialog({
   action,
@@ -52,6 +49,19 @@ export function SubscriberDialog({
   const [busy, setBusy] = useState(false);
   const showError = useErrorToast();
   const subscriber = "subscriber" in action ? action.subscriber : undefined;
+  const [saved, setSaved] = useState<SavedSubscriber | undefined>(() =>
+    action.kind === "edit"
+      ? {
+          publicId: action.subscriber.publicId,
+          contact: action.subscriber,
+          tags: action.tags,
+          subscribed: action.subscribed,
+        }
+      : undefined,
+  );
+  const [tags, setTags] = useState(saved?.tags ?? []);
+  const [subscribed, setSubscribed] = useState(saved ? saved.subscribed : true);
+  const [partial, setPartial] = useState(false);
   const sidePanel = action.kind !== "delete";
   const title =
     action.kind === "pending"
@@ -93,6 +103,7 @@ export function SubscriberDialog({
     if (busy || closing || activity || action.kind === "pending") return;
     const form = new FormData(event.currentTarget);
     const request = { headers: { "x-environment-id": environment } };
+    const progress = { wrote: false };
     setBusy(true);
     try {
       if (action.kind === "delete") {
@@ -101,31 +112,29 @@ export function SubscriberDialog({
           request,
         );
       } else {
-        const create: CreateSubscriberDto = {};
-        const update: UpdateSubscriberDto = {};
-        for (const [key] of fields) {
-          const raw = form.get(key);
-          const value = typeof raw === "string" ? raw.trim() : "";
-          if (value) create[key] = value;
-          if (value !== (subscriber?.[key] ?? "")) update[key] = value || null;
-        }
-        if (action.kind === "add") {
-          if (!create.email && !create.externalId) {
-            showError("Enter an email address or an external ID.");
-            return;
-          }
-          await createSubscriber(create, request);
-        } else if (Object.keys(update).length) {
-          await updateSubscriber(
-            encodeURIComponent(action.subscriber.publicId),
-            update,
-            request,
-          );
-        }
+        const contact = Object.fromEntries(
+          fields.map(([key]) => {
+            const value = form.get(key);
+            return [key, typeof value === "string" ? value.trim() : ""];
+          }),
+        );
+        await saveSubscriber(
+          environment,
+          saved,
+          { contact, tags, subscribed },
+          (snapshot) => {
+            progress.wrote = true;
+            setSaved(snapshot);
+          },
+        );
       }
       await onSaved();
       close();
     } catch (cause) {
+      if (progress.wrote) {
+        setPartial(true);
+        await onSaved();
+      }
       showError(
         errorMessage(cause, "Couldn’t save this change. Please try again."),
       );
@@ -252,7 +261,7 @@ export function SubscriberDialog({
         ) : (
           <fieldset
             disabled={busy || closing || activity}
-            className={activity ? "hidden" : "grid gap-3"}
+            className={activity ? "hidden" : "grid min-w-0 gap-3"}
           >
             {fields.map(([key, label]) => (
               <label key={key} className="grid gap-1">
@@ -268,6 +277,54 @@ export function SubscriberDialog({
                 />
               </label>
             ))}
+            <SubscriberTags
+              user={user}
+              environment={environment}
+              selected={tags}
+              onChange={setTags}
+              disabled={busy || closing || activity}
+            />
+            <div className="mt-1 border-t pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="email-subscription">Email subscription</label>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">
+                    {subscribed === undefined
+                      ? "Unavailable"
+                      : subscribed
+                        ? "Subscribed"
+                        : "Unsubscribed"}
+                  </span>
+                  {subscribed !== undefined && (
+                    <Switch
+                      id="email-subscription"
+                      aria-label="Email subscription"
+                      checked={subscribed}
+                      onChange={setSubscribed}
+                      disabled={busy || closing || activity}
+                      className="group flex h-4 w-7 shrink-0 items-center rounded-full bg-muted-foreground/40 p-0.5 transition-colors disabled:opacity-50 data-checked:bg-foreground"
+                    >
+                      <span className="size-3 rounded-full bg-background shadow-sm transition-transform group-data-checked:translate-x-3" />
+                    </Switch>
+                  )}
+                </div>
+              </div>
+              {saved && saved.subscribed !== subscribed && (
+                <p className="mt-2 leading-5 text-muted-foreground">
+                  {subscribed
+                    ? "Only resubscribe someone who has opted back in."
+                    : "Unsubscribing will cancel pending runs for this subscriber."}
+                </p>
+              )}
+            </div>
+            {partial && (
+              <p role="status" className="text-muted-foreground">
+                {action.kind === "add"
+                  ? "Subscriber created."
+                  : "Some changes were saved."}{" "}
+                Save again to finish the remaining changes.
+              </p>
+            )}
           </fieldset>
         )}
         <div
@@ -285,7 +342,11 @@ export function SubscriberDialog({
             disabled={busy || closing}
             className={`rounded-md px-3 py-2 disabled:opacity-50 ${action.kind === "delete" ? "bg-red-700 text-white" : "bg-foreground text-background"}`}
           >
-            {busy ? "Saving…" : action.kind === "edit" ? "Save changes" : title}
+            {busy
+              ? "Saving…"
+              : action.kind === "edit" || partial
+                ? "Save changes"
+                : title}
           </button>
         </div>
       </form>

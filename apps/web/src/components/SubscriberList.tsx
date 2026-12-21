@@ -6,7 +6,10 @@ import { useRef, useState } from "react";
 import { TbDots, TbEdit, TbTrash } from "react-icons/tb";
 import { twMerge } from "tailwind-merge";
 
-import { useListSubscribers } from "@subscriber.dev/api-client/hooks";
+import {
+  useGetSubscriberDetails,
+  useListSubscribers,
+} from "@subscriber.dev/api-client/hooks";
 
 import type { SubscriberAction } from "./SubscriberDialog";
 import { TableSkeletonRows } from "~/components/TableSkeletonRows";
@@ -37,9 +40,8 @@ export function SubscriberList({
   const cache = useQueryClient();
   const router = useRouter();
   const openedFromList = useRef<string | null>(null);
-  // Public IDs are customer-defined and can collide with collection paths like /tags.
-  const detail = useListSubscribers(
-    { publicId: subscriberId, limit: 1 },
+  const detail = useGetSubscriberDetails(
+    encodeURIComponent(subscriberId ?? ""),
     {
       request: { headers: { "x-environment-id": environment } },
       query: {
@@ -52,14 +54,18 @@ export function SubscriberList({
     },
   );
   const selected =
-    detail.data?.status === 200
-      ? detail.data.data.subscribers.find(
-          (row) => row.publicId === subscriberId,
-        )
+    detail.data?.status === 200 &&
+    detail.data.data.subscriber.publicId === subscriberId
+      ? detail.data.data
       : undefined;
   const action: SubscriberAction | null = subscriberId
     ? selected
-      ? { kind: "edit", subscriber: selected }
+      ? {
+          kind: "edit",
+          subscriber: selected.subscriber,
+          tags: selected.subscriber.tags,
+          subscribed: selected.preferences?.email,
+        }
       : {
           kind: "pending",
           failed: detail.isError || detail.isSuccess,
@@ -99,7 +105,7 @@ export function SubscriberList({
       />
       {action && (
         <SubscriberDialog
-          key={subscriberId ?? action.kind}
+          key={JSON.stringify([action.kind, subscriberId])}
           action={action}
           activity={activity}
           subscribersHref={href}
@@ -110,6 +116,8 @@ export function SubscriberList({
             await Promise.all(
               [
                 [environment, "subscribers"],
+                [environment, "tags"],
+                [environment, "subscriber-activity"],
                 [environment, "analytics"],
                 [workspace, "billing"],
               ].map((parts) =>
