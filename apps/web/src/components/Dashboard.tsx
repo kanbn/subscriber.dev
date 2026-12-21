@@ -26,11 +26,12 @@ import {
   BroadcastSkeleton,
 } from "~/components/BroadcastEditor";
 import { BroadcastList } from "~/components/BroadcastList";
+import { CreateWorkspace } from "~/components/CreateWorkspace";
 import { DashboardHeader } from "~/components/DashboardHeader";
 import { DashboardLayout } from "~/components/DashboardLayout";
 import {
-  environmentLabels,
   selectEnvironment,
+  switcherLabels,
 } from "~/components/environmentSelection";
 import LottieIcon from "~/components/LottieIcon";
 import { monoStack } from "~/components/Marketing";
@@ -100,6 +101,7 @@ const menu = [
 
 function Workspace({ user, email }: { user: string; email: string }) {
   const router = useRouter();
+  const [showCreate, setCreating] = useState<boolean>();
   const [editorDirty, setEditorDirty] = useState(false);
   const [settingsWarning, setSettingsWarning] = useState("");
   const canLeave = () =>
@@ -166,6 +168,16 @@ function Workspace({ user, email }: { user: string; email: string }) {
     },
   });
   const items = result.data?.status === 200 ? result.data.data : [];
+  const firstWorkspace =
+    result.data?.status === 200 &&
+    !items.length &&
+    !router.query.workspacePublicId;
+  const creating = showCreate ?? (router.isReady && firstWorkspace);
+  useEffect(() => {
+    const close = () => setCreating(false);
+    router.events.on("routeChangeComplete", close);
+    return () => router.events.off("routeChangeComplete", close);
+  }, [router.events]);
   const workspace = router.query.workspacePublicId
     ? items.find((item) => item.publicId === router.query.workspacePublicId)
     : items[0];
@@ -190,7 +202,11 @@ function Workspace({ user, email }: { user: string; email: string }) {
       /* Default to the first environment. */
     }
   }
-  const labelledChoices = environmentLabels(choices);
+  const labelledWorkspaces = switcherLabels(items);
+  const labelledWorkspace = labelledWorkspaces.find(
+    (item) => item.publicId === workspaceId,
+  );
+  const labelledChoices = switcherLabels(choices);
   const environment = selectEnvironment(
     labelledChoices,
     requested,
@@ -263,6 +279,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     if (
       router.isReady &&
       envId &&
+      !creating &&
       (!scoped || slug === "logs" || legacyRequests || legacyActivity)
     )
       void router.replace(sectionUrl);
@@ -271,6 +288,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
     scoped,
     slug,
     envId,
+    creating,
     sectionUrl,
     legacyRequests,
     legacyActivity,
@@ -315,11 +333,15 @@ function Workspace({ user, email }: { user: string; email: string }) {
             <div className="mx-1 mb-4 hidden w-auto border-b border-light-300 md:block dark:border-dark-400" />
             {(workspace ?? result.isPending) && (
               <WorkspaceMenu
-                workspace={workspace}
-                availableWorkspaces={items}
+                workspace={labelledWorkspace}
+                availableWorkspaces={labelledWorkspaces}
                 environment={environment}
                 environments={labelledChoices}
                 isLoading={contextPending}
+                onCreateWorkspace={() => {
+                  closeSideNav();
+                  setCreating(true);
+                }}
                 switchEnvironment={(id) => {
                   if (
                     id !== envId &&
@@ -421,6 +443,17 @@ function Workspace({ user, email }: { user: string; email: string }) {
             : "m-auto h-full max-w-[1100px] p-8 px-5 md:px-10 md:py-12 lg:px-28"
         }
       >
+        {creating && (
+          <CreateWorkspace
+            user={user}
+            canLeave={() => {
+              if (!canLeave()) return false;
+              setCreating(true);
+              return true;
+            }}
+            onClose={() => setCreating(false)}
+          />
+        )}
         {workspace || contextPending ? (
           <>
             {!showSection && <DashboardHeader title={section} />}
@@ -448,6 +481,7 @@ function Workspace({ user, email }: { user: string; email: string }) {
               ) : section === "Settings" ? (
                 <Settings
                   tab={settingsTab}
+                  workspaceLabel={labelledWorkspace?.name}
                   workspace={workspace}
                   onLeaveWarning={setSettingsWarning}
                   guardLink={guardLink}
@@ -539,15 +573,34 @@ function Workspace({ user, email }: { user: string; email: string }) {
             <h1 className="mb-6 text-base font-semibold tracking-tight">
               {section}
             </h1>
-            {
-              <p>
-                {result.isError
-                  ? "Couldn’t load your workspaces."
-                  : router.query.workspacePublicId
-                    ? "Workspace unavailable."
-                    : "Create a workspace from the CLI to get started."}
-              </p>
-            }
+            {firstWorkspace ? (
+              <button
+                className="rounded-md border px-3 py-2 text-xs"
+                onClick={() => setCreating(true)}
+              >
+                Create workspace
+              </button>
+            ) : result.isError ? (
+              <>
+                <p>Couldn’t load your workspaces.</p>
+                <button
+                  className="mt-3 text-xs underline"
+                  onClick={() => void result.refetch()}
+                >
+                  Retry
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Workspace unavailable.</p>
+                <Link
+                  href="/overview"
+                  className="mt-3 inline-block text-xs underline"
+                >
+                  Back to overview
+                </Link>
+              </>
+            )}
           </>
         )}
       </div>
