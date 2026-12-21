@@ -233,10 +233,7 @@ export class SubscriberService {
 
     // Processed sequentially (not Promise.all) so a later row can correctly
     // match/update a subscriber an earlier row in this same batch just created.
-    for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      if (!row) continue;
-
+    for (const [index, row] of rows.entries()) {
       try {
         if (!row.publicId && !row.externalId && !row.email) {
           throw new BadRequestException(
@@ -290,7 +287,7 @@ export class SubscriberService {
 
           if (
             row.preferences?.email !== undefined &&
-            (!preferences || preferences.email !== row.preferences.email)
+            preferences?.email !== row.preferences.email
           ) {
             preferences = await subscriberRepo.createSubscriberPreferences(db, {
               subscriberId: existing.id,
@@ -622,6 +619,28 @@ export class SubscriberService {
           }
         : null,
     };
+  }
+
+  async changeTags(
+    db: dbClient,
+    environmentId: number,
+    publicId: string,
+    changes: { add: string[]; remove: string[] },
+    createdBy: number | null,
+  ) {
+    const subscriber = await subscriberRepo.getSubscriberByPublicId(
+      db,
+      environmentId,
+      publicId,
+    );
+    if (!subscriber) throw new NotFoundException("Subscriber not found");
+    await subscriberTagRepo.changeTags(
+      db,
+      subscriber.id,
+      environmentId,
+      createdBy,
+      changes,
+    );
   }
 
   async addTag(

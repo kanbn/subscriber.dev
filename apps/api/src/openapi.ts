@@ -14,7 +14,12 @@ const METHODS = [
   "patch",
 ] as const satisfies (keyof PathItem)[];
 
-const INTERNAL_PATHS = ["/mcp", "/unsubscribe", "/bounces/inbound"];
+const INTERNAL_PATHS = [
+  "/mcp",
+  "/unsubscribe",
+  "/bounces/inbound",
+  "/subscribers/{subscriberId}/details",
+];
 
 const errorResponseSchema = {
   type: "object",
@@ -98,7 +103,9 @@ export function openApiDocuments(app: INestApplication) {
   publicDocument.components.schemas ??= {};
   publicDocument.components.schemas.ErrorResponse = errorResponseSchema;
 
-  for (const pathItem of Object.values(publicDocument.paths)) {
+  for (const [path, pathItem] of Object.entries(publicDocument.paths)) {
+    // The dashboard edits the selection in one request. Keep the public add/remove APIs.
+    if (path === "/subscribers/{subscriberId}/tags") delete pathItem.patch;
     for (const method of METHODS) {
       const operation = pathItem[method];
       if (!operation) continue;

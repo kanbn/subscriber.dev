@@ -10,7 +10,7 @@
     "format": "prettier --check . --ignore-path ../../.gitignore",
     "lint": "eslint",
     "start": "pnpm with-env next start",
-    "test": "jiti tests/environmentSelection.test.ts",
+    "test": "jiti tests/environmentSelection.test.ts && jiti tests/subscriberChanges.test.ts",
     "typecheck": "tsc --noEmit",
     "with-env": "dotenv -e ../../.env --"
   },

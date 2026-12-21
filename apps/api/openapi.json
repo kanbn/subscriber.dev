@@ -1080,6 +1080,50 @@
         ]
       }
     },
+    "/subscribers/{subscriberId}/details": {
+      "get": {
+        "operationId": "getSubscriberDetails",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetSubscriberResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscriber not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "Get subscriber details, including tags and email preferences",
+        "tags": [
+          "Subscribers"
+        ]
+      }
+    },
     "/subscribers/{subscriberId}": {
       "get": {
         "description": "Returns a single subscriber with their latest preferences",
@@ -1316,6 +1360,48 @@
       }
     },
     "/subscribers/{subscriberId}/tags": {
+      "patch": {
+        "operationId": "changeSubscriberTags",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeTagsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Tags updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Apply subscriber tag changes together",
+        "tags": [
+          "Subscribers"
+        ]
+      },
       "post": {
         "description": "Adds a tag to the subscriber. Adding a tag that's already present is a no-op.",
         "operationId": "addSubscriberTag",
@@ -5092,6 +5178,33 @@
         },
         "required": [
           "preferences"
+        ]
+      },
+      "ChangeTagsDto": {
+        "type": "object",
+        "properties": {
+          "add": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "remove": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "add",
+          "remove"
         ]
       },
       "AddTagDto": {

@@ -635,6 +635,21 @@ export interface UpdatePreferencesResponseDto {
   preferences: UpdatePreferencesResponseDtoPreferences;
 }
 
+export interface ChangeTagsDto {
+  /**
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  add: string[];
+  /**
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  remove: string[];
+}
+
 export interface AddTagDto {
   /**
      * @minLength 1
@@ -5144,6 +5159,127 @@ export function useGetSubscriberEmail<TData = Awaited<ReturnType<typeof getSubsc
 
 
 
+export type getSubscriberDetailsResponse200 = {
+  data: GetSubscriberResponseDto
+  status: 200
+}
+
+export type getSubscriberDetailsResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getSubscriberDetailsResponseSuccess = (getSubscriberDetailsResponse200) & {
+  headers: Headers;
+};
+export type getSubscriberDetailsResponseError = (getSubscriberDetailsResponse404) & {
+  headers: Headers;
+};
+
+export type getSubscriberDetailsResponse = (getSubscriberDetailsResponseSuccess | getSubscriberDetailsResponseError)
+
+export const getGetSubscriberDetailsUrl = (subscriberId: string,) => {
+
+
+
+
+  return `/subscribers/${subscriberId}/details`
+}
+
+/**
+ * @summary Get subscriber details, including tags and email preferences
+ */
+export const getSubscriberDetails = async (subscriberId: string, options?: Parameters<typeof customFetch>[1]): Promise<getSubscriberDetailsResponse> => {
+
+  return customFetch<getSubscriberDetailsResponse>(getGetSubscriberDetailsUrl(subscriberId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSubscriberDetailsQueryKey = (subscriberId: string,) => {
+    return [
+    `/subscribers/${subscriberId}/details`
+    ] as const;
+    }
+
+
+export const getGetSubscriberDetailsQueryOptions = <TData = Awaited<ReturnType<typeof getSubscriberDetails>>, TError = void>(subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSubscriberDetailsQueryKey(subscriberId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubscriberDetails>>> = ({ signal }) => getSubscriberDetails(subscriberId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: subscriberId !== null && subscriberId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSubscriberDetailsQueryResult = NonNullable<Awaited<ReturnType<typeof getSubscriberDetails>>>
+export type GetSubscriberDetailsQueryError = void
+
+
+export function useGetSubscriberDetails<TData = Awaited<ReturnType<typeof getSubscriberDetails>>, TError = void>(
+ subscriberId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubscriberDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getSubscriberDetails>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubscriberDetails<TData = Awaited<ReturnType<typeof getSubscriberDetails>>, TError = void>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubscriberDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getSubscriberDetails>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSubscriberDetails<TData = Awaited<ReturnType<typeof getSubscriberDetails>>, TError = void>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get subscriber details, including tags and email preferences
+ */
+
+export function useGetSubscriberDetails<TData = Awaited<ReturnType<typeof getSubscriberDetails>>, TError = void>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubscriberDetails>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSubscriberDetailsQueryOptions(subscriberId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type getSubscriberResponse200 = {
   data: GetSubscriberResponseDto
   status: 200
@@ -5688,6 +5824,108 @@ export const useUpdateSubscriberPreferences = <TError = void,
         TContext
       > => {
       return useMutation(getUpdateSubscriberPreferencesMutationOptions(options), queryClient);
+    }
+
+export type changeSubscriberTagsResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeSubscriberTagsResponseSuccess = (changeSubscriberTagsResponse204) & {
+  headers: Headers;
+};
+;
+
+export type changeSubscriberTagsResponse = (changeSubscriberTagsResponseSuccess)
+
+export const getChangeSubscriberTagsUrl = (subscriberId: string,) => {
+
+
+
+
+  return `/subscribers/${subscriberId}/tags`
+}
+
+/**
+ * @summary Apply subscriber tag changes together
+ */
+export const changeSubscriberTags = async (subscriberId: string,
+    changeTagsDto: ChangeTagsDto, options?: Parameters<typeof customFetch>[1]): Promise<changeSubscriberTagsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<changeSubscriberTagsResponse>(getChangeSubscriberTagsUrl(subscriberId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeTagsDto)
+  }
+);}
+
+
+
+
+
+export const getChangeSubscriberTagsMutationKey = () => ['changeSubscriberTags'] as const;
+
+export const getChangeSubscriberTagsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberTags>>, TError,ChangeSubscriberTagsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberTags>>, TError,ChangeSubscriberTagsMutationVariables, TContext> => {
+
+const mutationKey = getChangeSubscriberTagsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSubscriberTags>>, ChangeSubscriberTagsMutationVariables> = (props) => {
+          const {subscriberId,data} = props ?? {};
+
+          return  changeSubscriberTags(subscriberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSubscriberTagsMutationResult = NonNullable<Awaited<ReturnType<typeof changeSubscriberTags>>>
+    export type ChangeSubscriberTagsMutationBody = ChangeTagsDto
+    export type ChangeSubscriberTagsMutationError = unknown
+    export type ChangeSubscriberTagsMutationVariables = {subscriberId: string;data: ChangeTagsDto}
+
+    /**
+ * @summary Apply subscriber tag changes together
+ */
+export const useChangeSubscriberTags = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSubscriberTags>>, TError,ChangeSubscriberTagsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSubscriberTags>>,
+        TError,
+        ChangeSubscriberTagsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeSubscriberTagsMutationOptions(options), queryClient);
     }
 
 export type addSubscriberTagResponse200 = {

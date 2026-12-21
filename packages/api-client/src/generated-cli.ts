@@ -616,6 +616,21 @@ export interface UpdatePreferencesResponseDto {
   preferences: UpdatePreferencesResponseDtoPreferences;
 }
 
+export interface ChangeTagsDto {
+  /**
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  add: string[];
+  /**
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  remove: string[];
+}
+
 export interface AddTagDto {
   /**
      * @minLength 1
@@ -3645,6 +3660,49 @@ export const getSubscriberEmail = async (subscriberId: string,
 
 
 
+export type getSubscriberDetailsResponse200 = {
+  data: GetSubscriberResponseDto
+  status: 200
+}
+
+export type getSubscriberDetailsResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getSubscriberDetailsResponseSuccess = (getSubscriberDetailsResponse200) & {
+  headers: Headers;
+};
+export type getSubscriberDetailsResponseError = (getSubscriberDetailsResponse404) & {
+  headers: Headers;
+};
+
+export type getSubscriberDetailsResponse = (getSubscriberDetailsResponseSuccess | getSubscriberDetailsResponseError)
+
+export const getGetSubscriberDetailsUrl = (subscriberId: string,) => {
+
+
+
+
+  return `/subscribers/${subscriberId}/details`
+}
+
+/**
+ * @summary Get subscriber details, including tags and email preferences
+ */
+export const getSubscriberDetails = async (subscriberId: string, options?: Parameters<typeof cliFetch>[1]): Promise<getSubscriberDetailsResponse> => {
+
+  return cliFetch<getSubscriberDetailsResponse>(getGetSubscriberDetailsUrl(subscriberId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getSubscriberResponse200 = {
   data: GetSubscriberResponseDto
   status: 200
@@ -3904,6 +3962,57 @@ return cliFetch<updateSubscriberPreferencesResponse>(getUpdateSubscriberPreferen
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(updatePreferencesDto)
+  }
+);}
+
+
+
+export type changeSubscriberTagsResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeSubscriberTagsResponseSuccess = (changeSubscriberTagsResponse204) & {
+  headers: Headers;
+};
+;
+
+export type changeSubscriberTagsResponse = (changeSubscriberTagsResponseSuccess)
+
+export const getChangeSubscriberTagsUrl = (subscriberId: string,) => {
+
+
+
+
+  return `/subscribers/${subscriberId}/tags`
+}
+
+/**
+ * @summary Apply subscriber tag changes together
+ */
+export const changeSubscriberTags = async (subscriberId: string,
+    changeTagsDto: ChangeTagsDto, options?: Parameters<typeof cliFetch>[1]): Promise<changeSubscriberTagsResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return cliFetch<changeSubscriberTagsResponse>(getChangeSubscriberTagsUrl(subscriberId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeTagsDto)
   }
 );}
 

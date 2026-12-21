@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import {
@@ -78,3 +78,48 @@ export const listDistinctTagsForEnvironment = async (
 
   return rows.map((row) => row.tag);
 };
+
+// Apply just the requested changes so concurrent edits to other tags survive.
+export async function changeTags(
+  db: dbClient,
+  subscriberId: number,
+  environmentId: number,
+  createdBy: number | null,
+  changes: { add: string[]; remove: string[] },
+) {
+  await db.transaction(async (tx) => {
+    if (changes.remove.length) {
+      const removed = await tx
+        .delete(subscriberTags)
+        .where(
+          and(
+            eq(subscriberTags.subscriberId, subscriberId),
+            eq(subscriberTags.environmentId, environmentId),
+            inArray(subscriberTags.tag, changes.remove),
+          ),
+        )
+        .returning({
+          tag: subscriberTags.tag,
+          addedAt: subscriberTags.createdAt,
+        });
+      if (removed.length)
+        await tx
+          .insert(removedSubscriberTags)
+          .values(removed.map((row) => ({ ...row, subscriberId })));
+    }
+    if (changes.add.length)
+      await tx
+        .insert(subscriberTags)
+        .values(
+          changes.add.map((tag) => ({
+            subscriberId,
+            environmentId,
+            tag,
+            createdBy,
+          })),
+        )
+        .onConflictDoNothing({
+          target: [subscriberTags.subscriberId, subscriberTags.tag],
+        });
+  });
+}
