@@ -15,11 +15,12 @@ export const csvFields = [
   ...subscriberFields,
   ["subscribed", "Subscribed"],
   ["unsubscribed", "Unsubscribed"],
+  ["listStatus", "List status"],
 ] as const;
 export type Field = (typeof csvFields)[number][0];
 export type Row = Partial<
   Record<(typeof subscriberFields)[number][0], string>
-> & { optOut?: boolean };
+> & { optOut?: boolean; listOptOut?: boolean };
 export interface ParsedCsv {
   headers: string[];
   rows: string[][];
@@ -97,6 +98,8 @@ export function mappingIssues({
     issues.push("Map an email or external ID column.");
   for (const [i, header] of headers.entries()) {
     const guessed = guessField(header);
+    if (guessed === "listStatus" && fields[i] !== "listStatus")
+      issues.push("Map the List status column to List status.");
     if (
       (guessed === "subscribed" || guessed === "unsubscribed") &&
       fields[i] !== guessed
@@ -131,17 +134,26 @@ export function parseContact(fields: Field[], values: string[]) {
     const value = values[i]?.trim();
     if (field === "skip") continue;
     if (!value) {
-      if (field === "subscribed" || field === "unsubscribed")
+      if (
+        field === "subscribed" ||
+        field === "unsubscribed" ||
+        field === "listStatus"
+      )
         issue("Missing subscription status.");
       continue;
     }
-    if (field === "subscribed" || field === "unsubscribed") {
+    if (
+      field === "subscribed" ||
+      field === "unsubscribed" ||
+      field === "listStatus"
+    ) {
       const flag = value.toLowerCase();
       const yes = ["true", "yes", "1"].includes(flag);
       const no = ["false", "no", "0"].includes(flag);
-      if (flag === "unsubscribed" || (field === "subscribed" ? no : yes))
-        row.optOut = true;
-      else if (flag !== "subscribed" && !yes && !no)
+      if (flag === "unsubscribed" || (field !== "unsubscribed" ? no : yes)) {
+        if (field === "listStatus") row.listOptOut = true;
+        else row.optOut = true;
+      } else if (flag !== "subscribed" && !yes && !no)
         issue("Unknown subscription status.");
       // New subscribers default to subscribed. Never opt an existing contact back in.
     } else {

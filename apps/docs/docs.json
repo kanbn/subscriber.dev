@@ -28,6 +28,7 @@
         "pages": [
           "environments",
           "subscribers",
+          "lists",
           "sending",
           "workflows",
           "templates",

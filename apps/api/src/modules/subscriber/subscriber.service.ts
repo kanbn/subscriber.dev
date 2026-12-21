@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import * as listRepo from "@subscriber.dev/db/repository/list.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as activityRepo from "@subscriber.dev/db/repository/subscriberActivity.repo";
 import * as subscriberTagRepo from "@subscriber.dev/db/repository/subscriberTag.repo";
@@ -544,9 +545,13 @@ export class SubscriberService {
               : {
                   publicId: row.sourcePublicId,
                   name: row.sourceName,
-                  type: row.broadcast
-                    ? ("broadcast" as const)
-                    : ("workflow" as const),
+                  type:
+                    row.type === "list_subscribed" ||
+                    row.type === "list_unsubscribed"
+                      ? ("list" as const)
+                      : row.broadcast
+                        ? ("broadcast" as const)
+                        : ("workflow" as const),
                 },
           tag: row.tag,
           bounceType: row.bounceType,
@@ -704,6 +709,8 @@ export class SubscriberService {
       publicId?: string;
       email?: string;
       externalId?: string;
+      listId?: string;
+      listStatus?: "subscribed" | "unsubscribed";
       emailOptedIn?: boolean;
       q?: string;
     },
@@ -774,6 +781,7 @@ export class SubscriberService {
   async unsubscribeByToken(
     db: dbClient,
     token: string,
+    all = false,
   ): Promise<{ unsubscribed: boolean }> {
     const verified = await verifyEmailUnsubscribeToken(token);
     if (!verified) {
@@ -789,11 +797,24 @@ export class SubscriberService {
       throw new NotFoundException("Invalid or expired unsubscribe link");
     }
 
+    if (verified.listId && !all) {
+      await listRepo.change(
+        db,
+        verified.environmentId,
+        verified.listId,
+        {
+          subscriberId: verified.subscriberPublicId,
+          channel: "email",
+          subscribed: false,
+        },
+        "unsubscribe",
+      );
+      return { unsubscribed: true };
+    }
     const latestPreferences = await subscriberRepo.getLatestPreferences(
       db,
       subscriber.id,
     );
-
     if (latestPreferences && !latestPreferences.email) {
       // Already unsubscribed - no-op so repeat clicks don't churn out versions.
       return { unsubscribed: true };

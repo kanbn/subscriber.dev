@@ -22,6 +22,7 @@ import {
 } from "@subscriber.dev/db/schema";
 import { generateUID } from "@subscriber.dev/shared/utils";
 
+import { memberIds } from "./list.repo.js";
 import { literalSubstring } from "./search.js";
 
 export const getEnvironmentById = async (
@@ -338,6 +339,8 @@ export const listSubscribers = async (
     publicId?: string;
     email?: string;
     externalId?: string;
+    listId?: string;
+    listStatus?: "subscribed" | "unsubscribed";
     emailOptedIn?: boolean;
     q?: string;
   },
@@ -346,6 +349,17 @@ export const listSubscribers = async (
     where: and(
       eq(subscribers.environmentId, environmentId),
       isNull(subscribers.deletedAt),
+      opts.listId
+        ? inArray(
+            subscribers.id,
+            memberIds(
+              db,
+              environmentId,
+              opts.listId,
+              opts.listStatus !== "unsubscribed",
+            ),
+          )
+        : undefined,
       opts.publicId ? eq(subscribers.publicId, opts.publicId) : undefined,
       opts.email
         ? sql`lower(${subscribers.email}) = lower(${opts.email})`

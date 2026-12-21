@@ -1,27 +1,30 @@
 import type { SQL } from "drizzle-orm";
+import { BadRequestException } from "@nestjs/common";
 import { and, inArray, not, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import { memberIds } from "@subscriber.dev/db/repository/list.repo";
 import { literalSubstring } from "@subscriber.dev/db/repository/search";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import { subscribers, subscriberTags } from "@subscriber.dev/db/schema";
 
 const OptedInConditionSchema = z
-  .object({
+  .strictObject({
     type: z.literal("optedIn"),
+    listId: z.string().min(1).optional(),
   })
   .meta({ id: "OptedInCondition" });
 
 const TagConditionSchema = z
-  .object({
+  .strictObject({
     type: z.literal("tag"),
     tag: z.string().min(1),
   })
   .meta({ id: "TagCondition" });
 
 const AttributeConditionSchema = z
-  .object({
+  .strictObject({
     type: z.literal("attribute"),
     field: z.string().min(1),
     op: z.enum(["equals", "contains", "exists"]),
@@ -63,19 +66,19 @@ export const AudienceConditionSchema: z.ZodType<AudienceCondition> = z
       TagConditionSchema,
       AttributeConditionSchema,
       z
-        .object({
+        .strictObject({
           type: z.literal("and"),
           clauses: z.array(AudienceConditionSchema).min(1),
         })
         .meta({ id: "AndCondition" }),
       z
-        .object({
+        .strictObject({
           type: z.literal("or"),
           clauses: z.array(AudienceConditionSchema).min(1),
         })
         .meta({ id: "OrCondition" }),
       z
-        .object({
+        .strictObject({
           type: z.literal("not"),
           clause: AudienceConditionSchema,
         })
@@ -83,6 +86,23 @@ export const AudienceConditionSchema: z.ZodType<AudienceCondition> = z
     ]),
   )
   .meta({ id: "AudienceCondition" });
+
+// Only the primary condition may carry consent. Never allow a negated or optional list.
+export function audienceList(a: AudienceCondition) {
+  const primary = a.type === "and" ? a.clauses[0] : a;
+  const listId = primary.type === "optedIn" ? primary.listId : undefined;
+  if (countLists(a) !== (listId ? 1 : 0))
+    throw new BadRequestException(
+      "Use one list on the first opted-in condition.",
+    );
+  return listId;
+}
+function countLists(a: AudienceCondition): number {
+  if (a.type === "and" || a.type === "or")
+    return a.clauses.reduce((n, c) => n + countLists(c), 0);
+  if (a.type === "not") return countLists(a.clause);
+  return a.type === "optedIn" && a.listId ? 1 : 0;
+}
 
 function buildAttributeCondition(
   condition: z.infer<typeof AttributeConditionSchema>,
@@ -109,9 +129,34 @@ export function buildAudienceCondition(
   db: dbClient,
   environmentId: number,
   condition: AudienceCondition,
+) {
+  audienceList(condition);
+  return buildClause(db, environmentId, condition);
+}
+function buildClause(
+  db: dbClient,
+  environmentId: number,
+  condition: AudienceCondition,
 ): SQL {
   switch (condition.type) {
     case "optedIn":
+      if (condition.listId)
+        return (
+          and(
+            inArray(
+              subscribers.id,
+              subscriberRepo.latestOptedInOrOutSubscriberIds(
+                db,
+                environmentId,
+                true,
+              ),
+            ),
+            inArray(
+              subscribers.id,
+              memberIds(db, environmentId, condition.listId),
+            ),
+          ) ?? sql`false`
+        );
       return inArray(
         subscribers.id,
         subscriberRepo.latestOptedInOrOutSubscriberIds(db, environmentId, true),
@@ -137,7 +182,7 @@ export function buildAudienceCondition(
     case "and": {
       const combined = and(
         ...condition.clauses.map((clause) =>
-          buildAudienceCondition(db, environmentId, clause),
+          buildClause(db, environmentId, clause),
         ),
       );
       if (!combined) throw new Error("Empty 'and' clause");
@@ -147,7 +192,7 @@ export function buildAudienceCondition(
     case "or": {
       const combined = or(
         ...condition.clauses.map((clause) =>
-          buildAudienceCondition(db, environmentId, clause),
+          buildClause(db, environmentId, clause),
         ),
       );
       if (!combined) throw new Error("Empty 'or' clause");
@@ -155,7 +200,7 @@ export function buildAudienceCondition(
     }
 
     case "not":
-      return not(buildAudienceCondition(db, environmentId, condition.clause));
+      return not(buildClause(db, environmentId, condition.clause));
   }
 }
 

@@ -16,16 +16,19 @@ const UNSUBSCRIBE_TOKEN_PURPOSE = "unsubscribe";
 export interface UnsubscribeTokenPayload {
   environmentId: number;
   subscriberPublicId: string;
+  listId?: string;
 }
 
 async function signUnsubscribeToken(
   environmentId: number,
   subscriberPublicId: string,
   secret: string,
+  listId?: string,
 ): Promise<string> {
   return new SignJWT({
     environmentId,
     subscriberPublicId,
+    listId,
     purpose: UNSUBSCRIBE_TOKEN_PURPOSE,
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -46,6 +49,7 @@ async function signUnsubscribeToken(
 export async function createEmailUnsubscribeLink(
   environmentId: number,
   subscriberPublicId: string,
+  listId?: string,
 ): Promise<string | null> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
   const secret = process.env.EMAIL_UNSUBSCRIBE_SECRET;
@@ -59,6 +63,7 @@ export async function createEmailUnsubscribeLink(
     environmentId,
     subscriberPublicId,
     secret,
+    listId,
   );
   return `${baseUrl}/unsubscribe?token=${encodeURIComponent(token)}`;
 }
@@ -66,6 +71,7 @@ export async function createEmailUnsubscribeLink(
 export async function createOneClickUnsubscribeUrl(
   environmentId: number,
   subscriberPublicId: string,
+  listId?: string,
 ): Promise<string | null> {
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
   const secret = process.env.EMAIL_UNSUBSCRIBE_SECRET;
@@ -78,6 +84,7 @@ export async function createOneClickUnsubscribeUrl(
     environmentId,
     subscriberPublicId,
     secret,
+    listId,
   );
   return `${apiBaseUrl}/unsubscribe/one-click?token=${encodeURIComponent(token)}`;
 }
@@ -101,12 +108,15 @@ export async function verifyEmailUnsubscribeToken(
     if (
       payload.purpose !== UNSUBSCRIBE_TOKEN_PURPOSE ||
       typeof payload.subscriberPublicId !== "string" ||
+      (payload.listId !== undefined &&
+        (typeof payload.listId !== "string" || !payload.listId)) ||
       typeof payload.environmentId !== "number"
     ) {
       return null;
     }
 
     return {
+      ...(typeof payload.listId === "string" ? { listId: payload.listId } : {}),
       environmentId: payload.environmentId,
       subscriberPublicId: payload.subscriberPublicId,
     };

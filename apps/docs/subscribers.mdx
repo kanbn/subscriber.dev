@@ -161,10 +161,12 @@ Tags are labels, such as `beta` or `vip`, that you use to pick who gets a [broad
 
 Each subscriber is either opted in to email or opted out. New subscribers are opted in unless you say otherwise. Opted-out subscribers are never emailed: their email steps are skipped, and webhook steps still run.
 
-People opt out when they:
+For topic-specific preferences, use [Lists](/lists). Unsubscribing from a list email affects that list unless the recipient chooses to stop all email.
 
-- click the unsubscribe link in any email,
-- use their email client's unsubscribe button, or
+People opt out globally when they:
+
+- confirm a global unsubscribe from an email,
+- use their email client's unsubscribe button on a message sent without a list, or
 - hard bounce, meaning their address doesn't exist. See [Bounces](/sending#bounces).
 
 You can also change it yourself, for example to respect an opt-out from your own app:

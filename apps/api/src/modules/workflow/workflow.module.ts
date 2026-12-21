@@ -13,6 +13,7 @@ import { BroadcastStepsProcessor } from "./broadcastSteps.processor.js";
 import { DispatchRecovery } from "./dispatchRecovery.js";
 import { EmailController } from "./email.controller.js";
 import { EmailTestService } from "./emailTest.service.js";
+import { ListDispatch } from "./listDispatch.js";
 import {
   BOUNCE_EVENTS_QUEUE_NAME,
   BOUNCE_POLL_QUEUE_NAME,
@@ -46,6 +47,7 @@ import { WorkflowService } from "./workflow.service.js";
     EmailController,
   ],
   providers: [
+    ListDispatch,
     DispatchRecovery,
     WorkflowService,
     EmailTestService,

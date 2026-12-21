@@ -6,6 +6,7 @@ import type {
   WorkflowChannels,
 } from "@subscriber.dev/db/schema";
 import * as environmentIntegrationsRepo from "@subscriber.dev/db/repository/environmentIntegrations.repo";
+import { eligible } from "@subscriber.dev/db/repository/list.repo";
 import * as setupRepo from "@subscriber.dev/db/repository/setup.repo";
 import * as subscriberRepo from "@subscriber.dev/db/repository/subscriber.repo";
 import * as workflowRunRepo from "@subscriber.dev/db/repository/workflowRun.repo";
@@ -47,10 +48,12 @@ function isFullHtmlDocument(html: string): boolean {
 
 async function buildListUnsubscribeHeaders(
   subscriber: SubscriberForSend,
+  listId?: string,
 ): Promise<Record<string, string> | undefined> {
   const oneClickUrl = await createOneClickUnsubscribeUrl(
     subscriber.environmentId,
     subscriber.publicId,
+    ...(listId ? [listId] : []),
   );
   if (!oneClickUrl?.startsWith("https://")) return undefined;
 
@@ -105,6 +108,10 @@ export async function sendEmailStep(
     return;
   }
 
+  const listId =
+    typeof runStep.configSnapshot.listId === "string"
+      ? runStep.configSnapshot.listId
+      : undefined;
   const stepConfig = runStep.configSnapshot as {
     subject: string;
     body: string;
@@ -114,6 +121,7 @@ export async function sendEmailStep(
   const unsubscribeUrl = await createEmailUnsubscribeLink(
     subscriber.environmentId,
     subscriber.publicId,
+    ...(listId ? [listId] : []),
   );
   const email = await renderEmail(stepConfig, baseContext, unsubscribeUrl, {
     poweredBy,
@@ -122,7 +130,29 @@ export async function sendEmailStep(
       subscriber.environmentId,
     )),
   });
-  const headers = await buildListUnsubscribeHeaders(subscriber);
+  const headers = await buildListUnsubscribeHeaders(subscriber, listId);
+  if (
+    listId &&
+    (runStep.configSnapshot.blockListEmail === true ||
+      !preferences?.email ||
+      !(await eligible(
+        db,
+        subscriber.environmentId,
+        listId,
+        subscriber.id,
+        typeof runStep.configSnapshot.listRevision === "string"
+          ? runStep.configSnapshot.listRevision
+          : undefined,
+      )))
+  ) {
+    await workflowRunRepo.updateRunStepStatus(
+      db,
+      runStep.id,
+      "skipped",
+      "Subscriber is not subscribed to this list",
+    );
+    return;
+  }
   // Prepare before provider acceptance so encryption failure cannot cause a resend.
   const content = {
     encryptedRecipient: encrypt(JSON.stringify(subscriber.email)),

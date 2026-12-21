@@ -308,6 +308,104 @@ export interface BillingLinkResponseDto {
   kind: BillingLinkResponseDtoKind;
 }
 
+export type ListsDtoListsItem = {
+  publicId: string;
+  name: string;
+  description: string;
+  visible: boolean;
+  subscribed: number;
+  unsubscribed: number;
+};
+
+export interface ListsDto {
+  lists: ListsDtoListsItem[];
+}
+
+export interface ListInputDto {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  visible?: boolean;
+}
+
+export interface ListInfoDto {
+  publicId: string;
+  name: string;
+  description: string;
+  visible: boolean;
+}
+
+export type SubscriptionsDtoListsItem = {
+  publicId: string;
+  name: string;
+  description: string;
+  visible: boolean;
+  /** @nullable */
+  subscribed: boolean | null;
+  /** @nullable */
+  revision: string | null;
+};
+
+export type SubscriptionsDtoHistoryItem = {
+  name: string;
+  channel: string;
+  source: string;
+  subscribed: boolean;
+  createdAt: string;
+};
+
+export interface SubscriptionsDto {
+  lists: SubscriptionsDtoListsItem[];
+  history: SubscriptionsDtoHistoryItem[];
+}
+
+export interface SubscriptionInputDto {
+  /**
+     * Subscriber public ID. Supply this or externalId.
+     * @minLength 1
+     */
+  subscriberId?: string;
+  /** @minLength 1 */
+  externalId?: string;
+  channel?: 'email';
+  subscribed: boolean;
+  /**
+     * Required to reverse a previous opt-out. Supply only after obtaining fresh consent.
+     * @minLength 1
+     */
+  revision?: string;
+}
+
+export interface SubscriptionDto {
+  subscribed: boolean;
+  revision: string;
+}
+
+export interface PreferenceRequestDto {
+  /** @minLength 1 */
+  token: string;
+  /** @minLength 1 */
+  unsubscribe?: string;
+  all?: boolean;
+}
+
+export type PreferenceViewDtoListsItem = {
+  publicId: string;
+  name: string;
+  description: string;
+  subscribed: boolean;
+};
+
+export interface PreferenceViewDto {
+  email: boolean;
+  target: string | null;
+  lists: PreferenceViewDtoListsItem[];
+}
+
 export type ImportHistoryDtoImportsItemStatus = typeof ImportHistoryDtoImportsItemStatus[keyof typeof ImportHistoryDtoImportsItemStatus];
 
 
@@ -330,6 +428,8 @@ export type ImportHistoryDtoImportsItem = {
   invalid: number;
   created: number;
   processed: number;
+  /** @nullable */
+  listId?: string | null;
   optedIn: number;
   optOuts: number;
   /** @nullable */
@@ -355,6 +455,7 @@ export const UploadCsvDtoFieldsItem = {
   externalId: 'externalId',
   subscribed: 'subscribed',
   unsubscribed: 'unsubscribed',
+  listStatus: 'listStatus',
 } as const;
 
 export interface UploadCsvDto {
@@ -368,6 +469,8 @@ export interface UploadCsvDto {
      * @exclusiveMinimum 0
      */
   size: number;
+  /** @minLength 1 */
+  listId?: string;
   /**
      * @minItems 1
      * @maxItems 100
@@ -461,6 +564,8 @@ export const ListSubscriberActivityResponseDtoActivityItemType = {
   workflow_cancelled: 'workflow_cancelled',
   email_enabled: 'email_enabled',
   email_disabled: 'email_disabled',
+  list_subscribed: 'list_subscribed',
+  list_unsubscribed: 'list_unsubscribed',
   tag_added: 'tag_added',
   tag_removed: 'tag_removed',
 } as const;
@@ -471,6 +576,7 @@ export type ListSubscriberActivityResponseDtoActivityItemSourceType = typeof Lis
 export const ListSubscriberActivityResponseDtoActivityItemSourceType = {
   workflow: 'workflow',
   broadcast: 'broadcast',
+  list: 'list',
 } as const;
 
 export type ListSubscriberActivityResponseDtoActivityItemSource = {
@@ -869,10 +975,11 @@ export interface ListEnvironmentBroadcastsResponseDto {
   offset: number;
 }
 
-export const OptedInConditionValue = {
-  type: 'optedIn',
-} as const;
-export type OptedInCondition = typeof OptedInConditionValue;
+export interface OptedInCondition {
+  type: 'optedIn';
+  /** @minLength 1 */
+  listId?: string;
+}
 
 export interface TagCondition {
   type: 'tag';
@@ -1281,6 +1388,8 @@ export type CreateWorkflowDtoStepsItem = {
   body: string;
   /** "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is. */
   layout?: 'default' | 'none';
+  /** @minLength 1 */
+  listId?: string;
   /**
      * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
      * @maxLength 255
@@ -1413,6 +1522,7 @@ export type WorkflowResponseDtoStepsItem = {
   body?: string;
   /** Email steps only. Steps saved before layouts existed have no value and use "default". */
   layout?: WorkflowResponseDtoStepsItemLayout;
+  listId?: string;
   /** Email steps only. */
   previewText?: string;
   /** Webhook URL, redacted to origin + last 4 characters since it usually contains a secret. Sending the redacted value back in an update keeps the stored URL. */
@@ -1530,6 +1640,7 @@ export type ListWorkflowsResponseDtoWorkflowsItemStepsItem = {
   body?: string;
   /** Email steps only. Steps saved before layouts existed have no value and use "default". */
   layout?: ListWorkflowsResponseDtoWorkflowsItemStepsItemLayout;
+  listId?: string;
   /** Email steps only. */
   previewText?: string;
   /** Webhook URL, redacted to origin + last 4 characters since it usually contains a secret. Sending the redacted value back in an update keeps the stored URL. */
@@ -1747,6 +1858,7 @@ export type WorkflowDetailResponseDtoStepsItem = {
   body?: string;
   /** Email steps only. Steps saved before layouts existed have no value and use "default". */
   layout?: WorkflowDetailResponseDtoStepsItemLayout;
+  listId?: string;
   /** Email steps only. */
   previewText?: string;
   /** Webhook URL, redacted to origin + last 4 characters since it usually contains a secret. Sending the redacted value back in an update keeps the stored URL. */
@@ -1869,6 +1981,8 @@ export type UpdateWorkflowDtoStepsItem = {
   body: string;
   /** "default" wraps the body in a centred, readable layout (system font stack, 600px width, unsubscribe footer). "none" sends the body as-is, for bringing your own full HTML template. A body that is already a full HTML document (has <html> or <body>) is always sent as-is. */
   layout?: 'default' | 'none';
+  /** @minLength 1 */
+  listId?: string;
   /**
      * Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.
      * @maxLength 255
@@ -2563,10 +2677,23 @@ externalId?: string;
  */
 q?: string;
 /**
+ * @minLength 1
+ */
+listId?: string;
+listStatus?: ListSubscribersListStatus;
+/**
  * Filter by the subscriber's latest email preference (true = opted in, false = opted out)
  */
 emailOptedIn?: 'true' | 'false';
 };
+
+export type ListSubscribersListStatus = typeof ListSubscribersListStatus[keyof typeof ListSubscribersListStatus];
+
+
+export const ListSubscribersListStatus = {
+  subscribed: 'subscribed',
+  unsubscribed: 'unsubscribed',
+} as const;
 
 export type ListSubscriberActivityParams = {
 /**
@@ -5331,6 +5458,721 @@ export const useCreateHostedBillingLink = <TError = unknown,
         TContext
       > => {
       return useMutation(getCreateHostedBillingLinkMutationOptions(options), queryClient);
+    }
+
+export type getListsResponse200 = {
+  data: ListsDto
+  status: 200
+}
+
+export type getListsResponseSuccess = (getListsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getListsResponse = (getListsResponseSuccess)
+
+export const getGetListsUrl = () => {
+
+
+
+
+  return `/lists`
+}
+
+/**
+ * @summary List email subscription counts
+ */
+export const getLists = async ( options?: Parameters<typeof customFetch>[1]): Promise<getListsResponse> => {
+
+  return customFetch<getListsResponse>(getGetListsUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListsQueryKey = () => {
+    return [
+    `/lists`
+    ] as const;
+    }
+
+
+export const getGetListsQueryOptions = <TData = Awaited<ReturnType<typeof getLists>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLists>>> = ({ signal }) => getLists({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetListsQueryResult = NonNullable<Awaited<ReturnType<typeof getLists>>>
+export type GetListsQueryError = unknown
+
+
+export function useGetLists<TData = Awaited<ReturnType<typeof getLists>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLists>>,
+          TError,
+          Awaited<ReturnType<typeof getLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLists<TData = Awaited<ReturnType<typeof getLists>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLists>>,
+          TError,
+          Awaited<ReturnType<typeof getLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLists<TData = Awaited<ReturnType<typeof getLists>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List email subscription counts
+ */
+
+export function useGetLists<TData = Awaited<ReturnType<typeof getLists>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLists>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetListsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type createListResponse201 = {
+  data: ListInfoDto
+  status: 201
+}
+
+export type createListResponseSuccess = (createListResponse201) & {
+  headers: Headers;
+};
+;
+
+export type createListResponse = (createListResponseSuccess)
+
+export const getCreateListUrl = () => {
+
+
+
+
+  return `/lists`
+}
+
+/**
+ * @summary Create a list
+ */
+export const createList = async (listInputDto: ListInputDto, options?: Parameters<typeof customFetch>[1]): Promise<createListResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<createListResponse>(getCreateListUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(listInputDto)
+  }
+);}
+
+
+
+
+
+export const getCreateListMutationKey = () => ['createList'] as const;
+
+export const getCreateListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createList>>, TError,CreateListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createList>>, TError,CreateListMutationVariables, TContext> => {
+
+const mutationKey = getCreateListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createList>>, CreateListMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createList(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateListMutationResult = NonNullable<Awaited<ReturnType<typeof createList>>>
+    export type CreateListMutationBody = ListInputDto
+    export type CreateListMutationError = unknown
+    export type CreateListMutationVariables = {data: ListInputDto}
+
+    /**
+ * @summary Create a list
+ */
+export const useCreateList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createList>>, TError,CreateListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createList>>,
+        TError,
+        CreateListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateListMutationOptions(options), queryClient);
+    }
+
+export type updateListResponse200 = {
+  data: ListInfoDto
+  status: 200
+}
+
+export type updateListResponseSuccess = (updateListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type updateListResponse = (updateListResponseSuccess)
+
+export const getUpdateListUrl = (listId: string,) => {
+
+
+
+
+  return `/lists/${listId}`
+}
+
+/**
+ * @summary Replace list details
+ */
+export const updateList = async (listId: string,
+    listInputDto: ListInputDto, options?: Parameters<typeof customFetch>[1]): Promise<updateListResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<updateListResponse>(getUpdateListUrl(listId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(listInputDto)
+  }
+);}
+
+
+
+
+
+export const getUpdateListMutationKey = () => ['updateList'] as const;
+
+export const getUpdateListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateList>>, TError,UpdateListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateList>>, TError,UpdateListMutationVariables, TContext> => {
+
+const mutationKey = getUpdateListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateList>>, UpdateListMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  updateList(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateListMutationResult = NonNullable<Awaited<ReturnType<typeof updateList>>>
+    export type UpdateListMutationBody = ListInputDto
+    export type UpdateListMutationError = unknown
+    export type UpdateListMutationVariables = {listId: string;data: ListInputDto}
+
+    /**
+ * @summary Replace list details
+ */
+export const useUpdateList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateList>>, TError,UpdateListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateList>>,
+        TError,
+        UpdateListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateListMutationOptions(options), queryClient);
+    }
+
+export type archiveListResponse204 = {
+  data: void
+  status: 204
+}
+
+export type archiveListResponseSuccess = (archiveListResponse204) & {
+  headers: Headers;
+};
+;
+
+export type archiveListResponse = (archiveListResponseSuccess)
+
+export const getArchiveListUrl = (listId: string,) => {
+
+
+
+
+  return `/lists/${listId}`
+}
+
+/**
+ * @summary Archive a list and block delivery
+ */
+export const archiveList = async (listId: string, options?: Parameters<typeof customFetch>[1]): Promise<archiveListResponse> => {
+
+  return customFetch<archiveListResponse>(getArchiveListUrl(listId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getArchiveListMutationKey = () => ['archiveList'] as const;
+
+export const getArchiveListMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveList>>, TError,ArchiveListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveList>>, TError,ArchiveListMutationVariables, TContext> => {
+
+const mutationKey = getArchiveListMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveList>>, ArchiveListMutationVariables> = (props) => {
+          const {listId} = props ?? {};
+
+          return  archiveList(listId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveListMutationResult = NonNullable<Awaited<ReturnType<typeof archiveList>>>
+
+    export type ArchiveListMutationError = unknown
+    export type ArchiveListMutationVariables = {listId: string}
+
+    /**
+ * @summary Archive a list and block delivery
+ */
+export const useArchiveList = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveList>>, TError,ArchiveListMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveList>>,
+        TError,
+        ArchiveListMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveListMutationOptions(options), queryClient);
+    }
+
+export type getListSubscriptionsResponse200 = {
+  data: SubscriptionsDto
+  status: 200
+}
+
+export type getListSubscriptionsResponseSuccess = (getListSubscriptionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getListSubscriptionsResponse = (getListSubscriptionsResponseSuccess)
+
+export const getGetListSubscriptionsUrl = (subscriberId: string,) => {
+
+
+
+
+  return `/lists/subscriptions/${subscriberId}`
+}
+
+/**
+ * @summary Read email subscriptions and recent list changes
+ */
+export const getListSubscriptions = async (subscriberId: string, options?: Parameters<typeof customFetch>[1]): Promise<getListSubscriptionsResponse> => {
+
+  return customFetch<getListSubscriptionsResponse>(getGetListSubscriptionsUrl(subscriberId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListSubscriptionsQueryKey = (subscriberId: string,) => {
+    return [
+    `/lists/subscriptions/${subscriberId}`
+    ] as const;
+    }
+
+
+export const getGetListSubscriptionsQueryOptions = <TData = Awaited<ReturnType<typeof getListSubscriptions>>, TError = unknown>(subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListSubscriptionsQueryKey(subscriberId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListSubscriptions>>> = ({ signal }) => getListSubscriptions(subscriberId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: subscriberId !== null && subscriberId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetListSubscriptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getListSubscriptions>>>
+export type GetListSubscriptionsQueryError = unknown
+
+
+export function useGetListSubscriptions<TData = Awaited<ReturnType<typeof getListSubscriptions>>, TError = unknown>(
+ subscriberId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getListSubscriptions>>,
+          TError,
+          Awaited<ReturnType<typeof getListSubscriptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetListSubscriptions<TData = Awaited<ReturnType<typeof getListSubscriptions>>, TError = unknown>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getListSubscriptions>>,
+          TError,
+          Awaited<ReturnType<typeof getListSubscriptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetListSubscriptions<TData = Awaited<ReturnType<typeof getListSubscriptions>>, TError = unknown>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read email subscriptions and recent list changes
+ */
+
+export function useGetListSubscriptions<TData = Awaited<ReturnType<typeof getListSubscriptions>>, TError = unknown>(
+ subscriberId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getListSubscriptions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetListSubscriptionsQueryOptions(subscriberId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type setListSubscriptionResponse200 = {
+  data: SubscriptionDto
+  status: 200
+}
+
+export type setListSubscriptionResponseSuccess = (setListSubscriptionResponse200) & {
+  headers: Headers;
+};
+;
+
+export type setListSubscriptionResponse = (setListSubscriptionResponseSuccess)
+
+export const getSetListSubscriptionUrl = (listId: string,) => {
+
+
+
+
+  return `/lists/${listId}/subscriptions`
+}
+
+/**
+ * @summary Subscribe or unsubscribe one contact without changing global preferences
+ */
+export const setListSubscription = async (listId: string,
+    subscriptionInputDto: SubscriptionInputDto, options?: Parameters<typeof customFetch>[1]): Promise<setListSubscriptionResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<setListSubscriptionResponse>(getSetListSubscriptionUrl(listId),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(subscriptionInputDto)
+  }
+);}
+
+
+
+
+
+export const getSetListSubscriptionMutationKey = () => ['setListSubscription'] as const;
+
+export const getSetListSubscriptionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setListSubscription>>, TError,SetListSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setListSubscription>>, TError,SetListSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getSetListSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setListSubscription>>, SetListSubscriptionMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  setListSubscription(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetListSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof setListSubscription>>>
+    export type SetListSubscriptionMutationBody = SubscriptionInputDto
+    export type SetListSubscriptionMutationError = unknown
+    export type SetListSubscriptionMutationVariables = {listId: string;data: SubscriptionInputDto}
+
+    /**
+ * @summary Subscribe or unsubscribe one contact without changing global preferences
+ */
+export const useSetListSubscription = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setListSubscription>>, TError,SetListSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setListSubscription>>,
+        TError,
+        SetListSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetListSubscriptionMutationOptions(options), queryClient);
+    }
+
+export type emailPreferencesResponse200 = {
+  data: PreferenceViewDto
+  status: 200
+}
+
+export type emailPreferencesResponseSuccess = (emailPreferencesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type emailPreferencesResponse = (emailPreferencesResponseSuccess)
+
+export const getEmailPreferencesUrl = () => {
+
+
+
+
+  return `/unsubscribe/preferences`
+}
+
+export const emailPreferences = async (preferenceRequestDto: PreferenceRequestDto, options?: Parameters<typeof customFetch>[1]): Promise<emailPreferencesResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<emailPreferencesResponse>(getEmailPreferencesUrl(),
+  {
+      credentials: 'include',
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(preferenceRequestDto)
+  }
+);}
+
+
+
+
+
+export const getEmailPreferencesMutationKey = () => ['emailPreferences'] as const;
+
+export const getEmailPreferencesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailPreferences>>, TError,EmailPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof emailPreferences>>, TError,EmailPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getEmailPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof emailPreferences>>, EmailPreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  emailPreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EmailPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof emailPreferences>>>
+    export type EmailPreferencesMutationBody = PreferenceRequestDto
+    export type EmailPreferencesMutationError = unknown
+    export type EmailPreferencesMutationVariables = {data: PreferenceRequestDto}
+
+    export const useEmailPreferences = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailPreferences>>, TError,EmailPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof emailPreferences>>,
+        TError,
+        EmailPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEmailPreferencesMutationOptions(options), queryClient);
     }
 
 export type subscriberImportHistoryResponse200 = {

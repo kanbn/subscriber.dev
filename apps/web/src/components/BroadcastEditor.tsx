@@ -42,6 +42,7 @@ import { isFullHtmlDocument } from "./editor/html";
 import { TestEmailDialog } from "./editor/TestEmailDialog";
 import { useUnsavedEmail } from "./editor/useUnsavedEmail";
 import { errorMessage } from "./errorMessage";
+import { useLists } from "./Lists";
 import { EditorSkeleton as BroadcastSkeleton } from "./WorkflowEditorSkeleton";
 
 const emailAddress = z.email();
@@ -175,6 +176,9 @@ function Editor({
     !!replyValue.trim() && !emailAddress.safeParse(replyValue.trim()).success;
   const audience: AudienceCondition = audienceOverride ??
     broadcast?.audience ?? { type: "optedIn" };
+  const lists = useLists({ user, environment });
+  const primary = audience.type === "and" ? audience.clauses[0] : audience;
+  const listId = primary?.type === "optedIn" ? primary.listId : undefined;
   const message = body ?? broadcast?.body ?? "";
   const effectiveLayout = isFullHtmlDocument(message)
     ? "none"
@@ -642,6 +646,12 @@ function Editor({
     <div className="flex min-h-full min-w-0 flex-col text-xs">
       {confirming && preview.data && canSend && (
         <ConfirmBroadcast
+          listName={
+            listId
+              ? (lists.data?.find((l) => l.publicId === listId)?.name ?? listId)
+              : undefined
+          }
+          broad={!listId && (!lists.data || lists.data.length > 0)}
           preview={preview.data}
           subject={broadcast.subject ?? ""}
           sender={[nameValue || defaultName, senderEmail]

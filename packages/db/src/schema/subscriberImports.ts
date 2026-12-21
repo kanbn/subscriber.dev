@@ -44,6 +44,7 @@ export const subscriberImports = pgTable(
     }),
     filename: text().notNull(),
     size: integer().notNull(),
+    listId: text(),
     fields: jsonb().$type<Field[]>().notNull(),
     status: text({ enum: importStates }).notNull().default("uploading"),
     total: integer().notNull().default(0),

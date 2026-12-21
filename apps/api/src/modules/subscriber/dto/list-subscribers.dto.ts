@@ -16,6 +16,8 @@ export const ListSubscribersQuerySchema = z.object({
     .describe(
       "Case-insensitive partial match across email, phone, externalId, firstName, lastName, and name",
     ),
+  listId: z.string().min(1).optional(),
+  listStatus: z.enum(["subscribed", "unsubscribed"]).optional(),
   emailOptedIn: z
     .enum(["true", "false"])
     .transform((v) => v === "true")

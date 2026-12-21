@@ -1214,6 +1214,355 @@
         ]
       }
     },
+    "/lists": {
+      "get": {
+        "operationId": "getLists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lists"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "List email subscription counts",
+        "tags": [
+          "Lists"
+        ]
+      },
+      "post": {
+        "operationId": "createList",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListInputRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Create a list",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/{listId}": {
+      "put": {
+        "operationId": "updateList",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListInputRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Replace list details",
+        "tags": [
+          "Lists"
+        ]
+      },
+      "delete": {
+        "operationId": "archiveList",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Archive a list and block delivery",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/subscriptions/{subscriberId}": {
+      "get": {
+        "operationId": "getListSubscriptions",
+        "parameters": [
+          {
+            "name": "subscriberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscriptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:read"
+            ]
+          }
+        ],
+        "summary": "Read email subscriptions and recent list changes",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/lists/{listId}/subscriptions": {
+      "put": {
+        "operationId": "setListSubscription",
+        "parameters": [
+          {
+            "name": "listId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionInputRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscription"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait a second and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": [
+              "subscribers:write"
+            ]
+          }
+        ],
+        "summary": "Subscribe or unsubscribe one contact without changing global preferences",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
     "/subscribers": {
       "get": {
         "description": "Returns a paginated list of active subscribers in the environment",
@@ -1279,6 +1628,27 @@
             "description": "Case-insensitive partial match across email, phone, externalId, firstName, lastName, and name",
             "schema": {
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "listId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "name": "listStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "subscribed",
+                "unsubscribed"
+              ],
               "type": "string"
             }
           },
@@ -5856,6 +6226,219 @@
           "kind"
         ]
       },
+      "Lists": {
+        "type": "object",
+        "properties": {
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "subscribed": {
+                  "type": "number"
+                },
+                "unsubscribed": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "description",
+                "visible",
+                "subscribed",
+                "unsubscribed"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lists"
+        ]
+      },
+      "ListInputRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "default": "",
+            "type": "string",
+            "maxLength": 500
+          },
+          "visible": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "ListInfo": {
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "publicId",
+          "name",
+          "description",
+          "visible"
+        ]
+      },
+      "Subscriptions": {
+        "type": "object",
+        "properties": {
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "publicId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "subscribed": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "revision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "publicId",
+                "name",
+                "description",
+                "visible",
+                "subscribed",
+                "revision"
+              ]
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "subscribed": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "channel",
+                "source",
+                "subscribed",
+                "createdAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lists",
+          "history"
+        ]
+      },
+      "SubscriptionInputRequest": {
+        "type": "object",
+        "properties": {
+          "subscriberId": {
+            "description": "Subscriber public ID. Supply this or externalId.",
+            "type": "string",
+            "minLength": 1
+          },
+          "externalId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channel": {
+            "default": "email",
+            "type": "string",
+            "const": "email"
+          },
+          "subscribed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "Required to reverse a previous opt-out. Supply only after obtaining fresh consent.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "subscribed"
+        ],
+        "additionalProperties": false
+      },
+      "Subscription": {
+        "type": "object",
+        "properties": {
+          "subscribed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subscribed",
+          "revision"
+        ]
+      },
       "ListSubscribersResponse": {
         "type": "object",
         "properties": {
@@ -6174,6 +6757,8 @@
                     "workflow_cancelled",
                     "email_enabled",
                     "email_disabled",
+                    "list_subscribed",
+                    "list_unsubscribed",
                     "tag_added",
                     "tag_removed"
                   ]
@@ -6207,7 +6792,8 @@
                           "type": "string",
                           "enum": [
                             "workflow",
-                            "broadcast"
+                            "broadcast",
+                            "list"
                           ]
                         },
                         "name": {
@@ -7816,6 +8402,10 @@
                         "none"
                       ]
                     },
+                    "listId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "previewText": {
                       "description": "Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.",
                       "type": "string",
@@ -8007,6 +8597,9 @@
                     "default",
                     "none"
                   ]
+                },
+                "listId": {
+                  "type": "string"
                 },
                 "previewText": {
                   "description": "Email steps only.",
@@ -8212,6 +8805,9 @@
                           "default",
                           "none"
                         ]
+                      },
+                      "listId": {
+                        "type": "string"
                       },
                       "previewText": {
                         "description": "Email steps only.",
@@ -8665,6 +9261,9 @@
                     "none"
                   ]
                 },
+                "listId": {
+                  "type": "string"
+                },
                 "previewText": {
                   "description": "Email steps only.",
                   "type": "string"
@@ -8921,6 +9520,10 @@
                         "default",
                         "none"
                       ]
+                    },
+                    "listId": {
+                      "type": "string",
+                      "minLength": 1
                     },
                     "previewText": {
                       "description": "Short summary inboxes show next to the subject. Supports Liquid. Only used with the default layout.",
@@ -10134,11 +10737,16 @@
           "type": {
             "type": "string",
             "const": "optedIn"
+          },
+          "listId": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "type"
-        ]
+        ],
+        "additionalProperties": false
       },
       "TagCondition": {
         "type": "object",
@@ -10155,7 +10763,8 @@
         "required": [
           "type",
           "tag"
-        ]
+        ],
+        "additionalProperties": false
       },
       "AttributeCondition": {
         "type": "object",
@@ -10184,7 +10793,8 @@
           "type",
           "field",
           "op"
-        ]
+        ],
+        "additionalProperties": false
       },
       "AndCondition": {
         "type": "object",
@@ -10204,7 +10814,8 @@
         "required": [
           "type",
           "clauses"
-        ]
+        ],
+        "additionalProperties": false
       },
       "OrCondition": {
         "type": "object",
@@ -10224,7 +10835,8 @@
         "required": [
           "type",
           "clauses"
-        ]
+        ],
+        "additionalProperties": false
       },
       "NotCondition": {
         "type": "object",
@@ -10240,7 +10852,8 @@
         "required": [
           "type",
           "clause"
-        ]
+        ],
+        "additionalProperties": false
       }
     }
   }

@@ -1,18 +1,9 @@
-import {
-  and,
-  count,
-  countDistinct,
-  eq,
-  gte,
-  inArray,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
 import {
   environments,
+  listSubscriptionEvents,
   subscriberPreferences,
   subscribers,
   workflowRuns,
@@ -121,21 +112,19 @@ export async function getDailyUnsubscribes(
   start: Date,
   end: Date,
 ) {
-  const prefs = subscriberPreferences;
-  const day = sql<string>`to_char(${prefs.createdAt}, 'YYYY-MM-DD')`;
-  return db
-    .select({ day, total: countDistinct(prefs.subscriberId) })
-    .from(prefs)
-    .innerJoin(subscribers, eq(subscribers.id, prefs.subscriberId))
-    .where(
-      and(
-        eq(subscribers.environmentId, environmentId),
-        eq(prefs.fromUnsubscribeLink, true),
-        gte(prefs.createdAt, start),
-        lt(prefs.createdAt, end),
-      ),
-    )
-    .groupBy(day);
+  const changes = await db.execute<{ day: string; total: number }>(sql`
+  select to_char(changed, 'YYYY-MM-DD') as day,count(distinct person)::int as total
+  from (
+    select p."createdAt" changed,p."subscriberId" person from ${subscriberPreferences} p
+    join ${subscribers} s on s.id=p."subscriberId" where s."environmentId"=${environmentId}
+    and p."fromUnsubscribeLink" and p."createdAt">=${start} and p."createdAt"<${end}
+    union all
+    select e."createdAt" at time zone 'UTC',e."subscriberId" from ${listSubscriptionEvents} e
+    join ${subscribers} s on s.id=e."subscriberId" where s."environmentId"=${environmentId}
+    and e.channel='email' and e.source in ('preferences','unsubscribe') and not e.subscribed
+    and e."createdAt">=${start} and e."createdAt"<${end}
+  ) changes group by 1`);
+  return changes.rows;
 }
 
 // Keep both events for subscribers created and deleted within the window.

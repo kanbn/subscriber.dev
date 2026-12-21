@@ -98,6 +98,8 @@ export function PlanNotice({ change }: { change: Change }) {
 }
 
 export function ConfirmBroadcast({
+  listName,
+  broad,
   preview,
   subject,
   sender,
@@ -106,6 +108,8 @@ export function ConfirmBroadcast({
   onClose,
   onSend,
 }: {
+  listName?: string;
+  broad: boolean;
   preview: PreviewDraftResponseDto;
   subject: string;
   sender: string;
@@ -114,6 +118,7 @@ export function ConfirmBroadcast({
   onClose: () => void;
   onSend: () => void;
 }) {
+  const [confirmedBroad, setConfirmedBroad] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const { matchedCount, planChange } = preview;
   const label = `Send to ${matchedCount.toLocaleString()} subscriber${matchedCount === 1 ? "" : "s"}`;
@@ -140,6 +145,19 @@ export function ConfirmBroadcast({
             <dt className="text-muted-foreground">Delivery</dt>
             <dd>{windowLabel(hours)}</dd>
           </dl>
+          {listName && <p>List · {listName}</p>}
+          {broad && (
+            <label className="flex items-start gap-2 rounded-md border p-3">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={confirmedBroad}
+                onChange={(e) => setConfirmedBroad(e.target.checked)}
+              />
+              I understand this audience can include people who opted out of
+              individual lists. Global opt-outs still apply.
+            </label>
+          )}
           <p>Sending starts now and locks this broadcast.</p>
           {planChange && (
             <div className="rounded-md border px-3 pb-3">
@@ -166,7 +184,11 @@ export function ConfirmBroadcast({
             </button>
             <button
               type="button"
-              disabled={busy || (!!planChange && !accepted)}
+              disabled={
+                busy ||
+                (broad && !confirmedBroad) ||
+                (!!planChange && !accepted)
+              }
               onClick={onSend}
               className="rounded-md bg-foreground px-3 py-2 text-background disabled:opacity-50"
             >
