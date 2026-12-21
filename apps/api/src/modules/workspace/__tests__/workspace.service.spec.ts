@@ -5,12 +5,25 @@ import { workspaces } from "@subscriber.dev/db/schema";
 
 import { WorkspaceService } from "../workspace.service.js";
 
-function makeMockDb(returning: unknown[]) {
+function makeMockDb(returning: unknown[], rows: unknown[] = []) {
   const values = vi
     .fn()
     .mockReturnValue({ returning: vi.fn().mockResolvedValue(returning) });
-  const db = { insert: vi.fn().mockReturnValue({ values }) };
-  return { db: db as unknown as dbClient, values };
+  const set = vi
+    .fn()
+    .mockReturnValue({
+      where: () => ({ returning: () => Promise.resolve(returning) }),
+    });
+  const tx = {
+    execute: vi.fn(),
+    select: () => ({ from: () => ({ where: () => Promise.resolve(rows) }) }),
+    insert: vi.fn().mockReturnValue({ values }),
+    update: () => ({ set }),
+  };
+  const db = {
+    transaction: (run: (transaction: typeof tx) => Promise<unknown>) => run(tx),
+  };
+  return { db: db as unknown as dbClient, values, set };
 }
 
 describe("createEnvironment", () => {
@@ -144,4 +157,58 @@ describe("createWorkspace", () => {
       new WorkspaceService().createWorkspace(db, 10, { name: "Acme" }),
     ).rejects.toThrow("db down");
   });
+});
+
+describe("environment names", () => {
+  const service = new WorkspaceService();
+  const prod = { publicId: "env_prod", name: "Production", slug: "prod" };
+  const stage = { publicId: "env_stage", name: "Staging", slug: "staging" };
+
+  it("rejects duplicate names on create and rename even for the initial prod slug", async () => {
+    const { db, values, set } = makeMockDb([], [prod, stage]);
+    await expect(
+      service.createEnvironment(db, 1, 10, { name: " production " }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      service.renameEnvironment(db, 1, 10, stage.publicId, "PRODUCTION"),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(values).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("rejects blank names and environments outside the workspace", async () => {
+    const { db, set } = makeMockDb([], [prod]);
+    await expect(
+      service.createEnvironment(db, 1, 10, { name: "  " }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.renameEnvironment(db, 1, 10, stage.publicId, "Test"),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("renames only the display name and records the user", async () => {
+    const expected = { ...stage, name: "QA" };
+    const { db, set } = makeMockDb([expected], [stage]);
+    expect(
+      await service.renameEnvironment(db, 1, 10, stage.publicId, " QA "),
+    ).toEqual(expected);
+    expect(set).toHaveBeenCalledWith({
+      name: "QA",
+      updatedBy: 10,
+      updatedAt: expect.any(Date) as unknown,
+    });
+  });
+
+  it.each(["日本", "Staging"])(
+    "uses a unique fallback when a slug is empty or reserved: %s",
+    async (name) => {
+      const { db, values } = makeMockDb([stage], [{ ...stage, name: "QA" }]);
+      await service.createEnvironment(db, 1, 10, { name });
+      const [[data]] = values.mock.calls as [
+        [{ publicId: string; slug: string }],
+      ];
+      expect(data.slug).toEqual(data.publicId);
+    },
+  );
 });

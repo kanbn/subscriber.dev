@@ -1,7 +1,14 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
 
 import type { dbClient } from "@subscriber.dev/db/client";
+import * as environmentRepo from "@subscriber.dev/db/repository/environment.repo";
 import * as workspaceRepo from "@subscriber.dev/db/repository/workspace.repo";
 import {
   environments,
@@ -80,7 +87,7 @@ export class WorkspaceService {
     userId: number,
     workspacePublicId: string,
   ) {
-    const [result] = await db
+    const rows = await db
       .select({
         id: workspaces.id,
         publicId: workspaces.publicId,
@@ -101,7 +108,7 @@ export class WorkspaceService {
         ),
       );
 
-    return result;
+    return rows.at(0);
   }
 
   async createEnvironment(
@@ -110,42 +117,48 @@ export class WorkspaceService {
     userId: number,
     data: { name: string },
   ) {
-    const slug = generateSlug(data.name);
+    return this.saveEnvironment(db, workspaceId, userId, data.name);
+  }
 
-    const [environment] = await db
-      .insert(environments)
-      .values({
-        workspaceId,
-        name: data.name,
-        slug,
-        createdBy: userId,
-        updatedBy: userId,
-      })
-      .returning();
+  async renameEnvironment(
+    db: dbClient,
+    workspaceId: number,
+    userId: number,
+    publicId: string,
+    name: string,
+  ) {
+    return this.saveEnvironment(db, workspaceId, userId, name, publicId);
+  }
 
-    if (!environment) throw new Error("Failed to create environment");
-
-    return {
-      publicId: environment.publicId,
-      name: environment.name,
-      slug: environment.slug,
-    };
+  private async saveEnvironment(
+    db: dbClient,
+    workspaceId: number,
+    userId: number,
+    name: string,
+    publicId?: string,
+  ) {
+    const trimmed = name.trim();
+    if (!trimmed) throw new BadRequestException("Enter an environment name.");
+    const result = await environmentRepo.saveEnvironment(
+      db,
+      workspaceId,
+      userId,
+      trimmed,
+      publicId,
+    );
+    if (result === "duplicate")
+      throw new ConflictException(
+        "An environment with this name already exists.",
+      );
+    if (result === "missing")
+      throw new NotFoundException("Environment not found");
+    if (!result)
+      throw new InternalServerErrorException("Failed to create environment");
+    return { publicId: result.publicId, name: result.name, slug: result.slug };
   }
 
   async listEnvironmentsForWorkspace(db: dbClient, workspaceId: number) {
-    return await db
-      .select({
-        publicId: environments.publicId,
-        name: environments.name,
-        slug: environments.slug,
-      })
-      .from(environments)
-      .where(
-        and(
-          eq(environments.workspaceId, workspaceId),
-          isNull(environments.deletedAt),
-        ),
-      );
+    return environmentRepo.listForWorkspace(db, workspaceId);
   }
 
   async updateWorkspace(

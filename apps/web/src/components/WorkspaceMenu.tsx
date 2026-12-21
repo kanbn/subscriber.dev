@@ -1,117 +1,171 @@
-import { Menu, Transition } from "@headlessui/react";
-import { Fragment } from "react";
-import { HiCheck } from "react-icons/hi2";
+import {
+  Menu,
+  MenuButton,
+  MenuHeading,
+  MenuItem,
+  MenuItems,
+  MenuSection,
+  MenuSeparator,
+} from "@headlessui/react";
+import { TbCheck, TbSelector } from "react-icons/tb";
 import { twMerge } from "tailwind-merge";
 
 import { menuContentClass, menuItemClass } from "./menuStyles";
 
-interface Workspace {
+interface Choice {
   publicId: string;
   name: string;
 }
 
+function Avatar({ name, small = false }: { name: string; small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-grid shrink-0 place-items-center bg-indigo-700 font-bold text-white ${small ? "size-4 rounded text-[10px]" : "size-6 rounded-md text-xs"}`}
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+const heading = "px-2.5 pt-2 pb-1 text-[11px] text-muted-foreground";
+
 export function WorkspaceMenu({
   workspace,
   availableWorkspaces,
+  environment,
+  environments,
   isLoading,
   isCollapsed,
   switchWorkspace,
+  switchEnvironment,
 }: {
-  workspace?: Workspace;
-  availableWorkspaces: Workspace[];
+  workspace?: Choice;
+  availableWorkspaces: Choice[];
+  environment?: Choice;
+  environments: Choice[];
   isLoading: boolean;
   isCollapsed: boolean;
-  switchWorkspace: (item: Workspace) => void;
+  switchWorkspace: (item: Choice) => void;
+  switchEnvironment: (id: string) => void;
 }) {
-  return (
-    <Menu as="div" className="relative inline-block w-full pb-3 text-left">
-      <div>
-        {isLoading || !workspace ? (
-          <div
-            className={twMerge(
-              "mb-1 flex h-[34px] items-center p-1.5",
-              isCollapsed && "md:mb-1.5 md:h-9 md:w-9 md:justify-center md:p-0",
-            )}
-          >
-            <div className="h-6 w-6 animate-pulse rounded-md bg-light-300 dark:bg-dark-300" />
-            <div
-              className={twMerge(
-                "ml-2 h-3 w-24 animate-pulse rounded bg-light-300 dark:bg-dark-300",
-                isCollapsed && "md:hidden",
-              )}
-            />
-          </div>
-        ) : (
-          <div
-            className={twMerge(
-              "flex items-center justify-start gap-1",
-              isCollapsed && "md:flex-col-reverse md:items-center",
-            )}
-          >
-            <Menu.Button
-              aria-label={`Switch workspace: ${workspace.name}`}
-              className={twMerge(
-                "mb-1 flex h-[34px] min-w-0 flex-1 items-center justify-start rounded-md p-1.5 hover:bg-light-200 dark:hover:bg-dark-200",
-                isCollapsed &&
-                  "md:mb-1.5 md:h-9 md:w-9 md:flex-none md:justify-center md:p-0",
-              )}
-              title={isCollapsed ? workspace.name : undefined}
-            >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-indigo-700">
-                <span className="text-xs leading-none font-bold text-white">
-                  {workspace.name.charAt(0).toUpperCase()}
-                </span>
-              </span>
-              <span
-                className={twMerge(
-                  "ml-2 min-w-0 flex-1 truncate text-left text-xs font-bold text-neutral-900 dark:text-dark-1000",
-                  isCollapsed && "md:hidden",
-                )}
-              >
-                {workspace.name}
-              </span>
-            </Menu.Button>
-          </div>
-        )}
-      </div>
-
-      <Transition
-        as={Fragment}
-        enter="transition ease-out duration-100"
-        enterFrom="transform opacity-0 scale-95"
-        enterTo="transform opacity-100 scale-100"
-        leave="transition ease-in duration-75"
-        leaveFrom="transform opacity-100 scale-100"
-        leaveTo="transform opacity-0 scale-95"
-      >
-        <Menu.Items
+  const showEnvironment =
+    environments.length > 1 || (!environment && environments.length === 1);
+  const showWorkspaces = availableWorkspaces.length > 1;
+  const canSwitch = showEnvironment || showWorkspaces;
+  const label = [workspace?.name, environment?.name]
+    .filter(Boolean)
+    .join(" · ");
+  if (isLoading || !workspace)
+    return (
+      <div className="mb-4 flex h-10 items-center gap-2 px-1.5 motion-safe:animate-pulse">
+        <div className="size-6 shrink-0 rounded-md bg-border" />
+        <div
           className={twMerge(
-            menuContentClass,
-            "absolute left-0 origin-top-left",
-            isCollapsed ? "w-48" : "w-full",
+            "h-3 w-24 rounded bg-border",
+            isCollapsed && "md:hidden",
           )}
-        >
-          {availableWorkspaces.map((availableWorkspace) => (
-            <Menu.Item key={availableWorkspace.publicId}>
-              <button
-                onClick={() => switchWorkspace(availableWorkspace)}
-                className={menuItemClass}
-              >
-                <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-indigo-700 text-[10px] leading-none font-medium text-white">
-                  {availableWorkspace.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="truncate">{availableWorkspace.name}</span>
-                {workspace?.publicId === availableWorkspace.publicId && (
-                  <HiCheck
-                    className="ml-auto h-3.5 w-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            </Menu.Item>
-          ))}
-        </Menu.Items>
-      </Transition>
+        />
+      </div>
+    );
+  return (
+    <Menu as="div" className="relative mb-4 text-left">
+      <MenuButton
+        disabled={!canSwitch}
+        aria-label={
+          canSwitch ? `Switch workspace or environment: ${label}` : label
+        }
+        title={isCollapsed ? label : undefined}
+        className={twMerge(
+          "flex min-h-9 w-full items-center gap-2 rounded-md p-1.5 text-left enabled:hover:bg-light-200 disabled:cursor-default data-open:bg-light-200 dark:enabled:hover:bg-dark-400 dark:data-open:bg-dark-400",
+          isCollapsed && "md:justify-center",
+        )}
+      >
+        <Avatar name={workspace.name} />
+        <span className={twMerge("min-w-0 flex-1", isCollapsed && "md:hidden")}>
+          <span className="block truncate text-xs font-semibold">
+            {workspace.name}
+          </span>
+          {showEnvironment && (
+            <span className="block truncate text-[11px] leading-4 text-muted-foreground">
+              {environment?.name ?? "Select environment"}
+            </span>
+          )}
+        </span>
+        {canSwitch && (
+          <TbSelector
+            aria-hidden
+            size={15}
+            className={twMerge(
+              "shrink-0 text-muted-foreground",
+              isCollapsed && "md:hidden",
+            )}
+          />
+        )}
+      </MenuButton>
+      <MenuItems
+        transition
+        className={twMerge(
+          menuContentClass,
+          "absolute top-full left-0 mt-1 max-h-[calc(100dvh-12rem)] w-full origin-top-left transition duration-100 data-closed:scale-95 data-closed:opacity-0",
+          isCollapsed && "md:w-60",
+        )}
+      >
+        {showEnvironment && (
+          <MenuSection>
+            <MenuHeading className={heading}>Environments</MenuHeading>
+            {environments.map((item) => (
+              <MenuItem key={item.publicId}>
+                <button
+                  className={menuItemClass}
+                  aria-current={
+                    item.publicId === environment?.publicId || undefined
+                  }
+                  onClick={() => switchEnvironment(item.publicId)}
+                >
+                  <span className="truncate">{item.name}</span>
+                  {item.publicId === environment?.publicId && (
+                    <TbCheck
+                      aria-hidden
+                      size={14}
+                      className="ml-auto shrink-0"
+                    />
+                  )}
+                </button>
+              </MenuItem>
+            ))}
+          </MenuSection>
+        )}
+        {showEnvironment && showWorkspaces && (
+          <MenuSeparator className="my-1 border-t" />
+        )}
+        {showWorkspaces && (
+          <MenuSection>
+            <MenuHeading className={heading}>Workspaces</MenuHeading>
+            {availableWorkspaces.map((item) => (
+              <MenuItem key={item.publicId}>
+                <button
+                  className={menuItemClass}
+                  aria-current={
+                    workspace.publicId === item.publicId || undefined
+                  }
+                  onClick={() => switchWorkspace(item)}
+                >
+                  <Avatar small name={item.name} />
+                  <span className="truncate">{item.name}</span>
+                  {workspace.publicId === item.publicId && (
+                    <TbCheck
+                      aria-hidden
+                      size={14}
+                      className="ml-auto shrink-0"
+                    />
+                  )}
+                </button>
+              </MenuItem>
+            ))}
+          </MenuSection>
+        )}
+      </MenuItems>
     </Menu>
   );
 }
