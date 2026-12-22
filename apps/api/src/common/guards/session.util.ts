@@ -1,7 +1,6 @@
 import { UnauthorizedException } from "@nestjs/common";
 
-import type { dbClient } from "@subscriber.dev/db/client";
-import { initAuth } from "@subscriber.dev/auth/server";
+import { getServerAuth } from "@subscriber.dev/auth/server";
 import { createDrizzleClient } from "@subscriber.dev/db/client";
 
 export function headersFromRaw(
@@ -20,12 +19,9 @@ export function headersFromRaw(
   return headers;
 }
 
-let cachedAuth: ReturnType<typeof initAuth> | undefined;
-
 export function getAuth() {
-  const db: dbClient = createDrizzleClient();
-  cachedAuth ??= initAuth(db);
-  return { db, auth: cachedAuth };
+  const db = createDrizzleClient();
+  return { db, auth: getServerAuth(db) };
 }
 
 export async function resolveSessionFromHeaders(headers: Headers) {

@@ -6,8 +6,14 @@ import {
   oauthClient,
   oauthConsent,
   oauthRefreshToken,
+  session,
   users,
 } from "@subscriber.dev/db/schema";
+
+export async function checkSessionTable(db: dbClient) {
+  // Verify the session schema and read permissions without fetching any rows.
+  await db.select().from(session).limit(0);
+}
 
 export const getById = async (db: dbClient, id: number) => {
   return await db.query.users.findFirst({
