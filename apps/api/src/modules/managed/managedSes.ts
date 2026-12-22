@@ -14,10 +14,18 @@ export const domainSchema = z
   .toLowerCase()
   .max(240)
   .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/);
-const settings = z.object({
+const feedbackSettings = z.object({
   MANAGED_SES_TOPIC_ARN: z
     .string()
     .regex(/^arn:aws:sns:[a-z]{2}-[a-z]+-\d+:\d{12}:[a-zA-Z0-9_-]+$/),
+});
+export function feedbackConfig() {
+  const parsed = feedbackSettings.safeParse(process.env);
+  if (!parsed.success) throw unavailable();
+  const topic = parsed.data.MANAGED_SES_TOPIC_ARN;
+  return { topic, region: topic.split(":")[3] };
+}
+const settings = feedbackSettings.extend({
   MANAGED_SES_ACCESS_KEY_ID: z.string().min(1),
   MANAGED_SES_SECRET_ACCESS_KEY: z.string().min(1),
   MANAGED_SES_RATE: z.coerce.number().int().min(1).max(100).default(5),
@@ -49,6 +57,9 @@ export async function managementRequest(
     }
     await wait(1100 * 2 ** attempt + Math.floor(Math.random() * 300));
   }
+}
+export function hasManagedCredentials() {
+  return settings.safeParse(process.env).success;
 }
 export function managedClient() {
   const result = settings.safeParse(process.env);

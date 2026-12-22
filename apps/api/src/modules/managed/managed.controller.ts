@@ -30,6 +30,7 @@ import { AuthGuard } from "../../common/guards/auth.guard.js";
 import { EnvironmentAccessGuard } from "../../common/guards/environment-access.guard.js";
 import { senderName } from "./delivery.js";
 import {
+  hasManagedCredentials,
   InvalidDomain,
   managedClient,
   removeResources,
@@ -131,7 +132,7 @@ export class ManagedVerifier implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private running = false;
   onModuleInit() {
-    if (!process.env.MANAGED_SES_TOPIC_ARN) return;
+    if (!hasManagedCredentials()) return;
     this.timer = setInterval(() => void this.poll(), 60000);
     this.timer.unref();
   }

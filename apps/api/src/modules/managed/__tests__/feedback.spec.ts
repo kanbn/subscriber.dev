@@ -9,6 +9,7 @@ import {
   verifySnsMessage,
 } from "../../integrations/providers/ses.provider.js";
 import { ManagedFeedbackController } from "../feedback.controller.js";
+import { hasManagedCredentials, managedClient } from "../managedSes.js";
 
 vi.mock("@subscriber.dev/db/client", () => ({
   createDrizzleClient: () => ({}),
@@ -27,11 +28,12 @@ const topic = "arn:aws:sns:us-east-1:123456789012:feedback";
 const controller = new ManagedFeedbackController();
 beforeEach(() => {
   vi.stubEnv("MANAGED_SES_TOPIC_ARN", topic);
-  vi.stubEnv("MANAGED_SES_ACCESS_KEY_ID", "example");
-  vi.stubEnv("MANAGED_SES_SECRET_ACCESS_KEY", "example");
+  vi.stubEnv("MANAGED_SES_ACCESS_KEY_ID", undefined);
+  vi.stubEnv("MANAGED_SES_SECRET_ACCESS_KEY", undefined);
   vi.mocked(verifySnsMessage).mockResolvedValue(undefined);
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -84,4 +86,31 @@ it("requests SNS retry when the certificate fetch fails", async () => {
     status: 503,
   });
   expect(repo.feedback).not.toHaveBeenCalled();
+});
+
+it("confirms a signed subscription without granting send access", async () => {
+  expect(hasManagedCredentials()).toBe(false);
+  expect(() => managedClient()).toThrow(/unavailable/);
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+  vi.stubGlobal("fetch", fetch);
+  const SubscribeURL =
+    "https://sns.us-east-1.amazonaws.com/?Action=ConfirmSubscription&TopicArn=" +
+    encodeURIComponent(topic) +
+    "&Token=ok";
+  await controller.receive(
+    request({ Type: "SubscriptionConfirmation", SubscribeURL, Token: "ok" }),
+  );
+  expect(verifySnsMessage).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledWith(
+    new URL(SubscribeURL),
+    expect.objectContaining({ redirect: "error" }),
+  );
+});
+it("fails closed when no feedback topic is configured", async () => {
+  vi.stubEnv("MANAGED_SES_TOPIC_ARN", undefined);
+  await expect(controller.receive(request())).rejects.toMatchObject({
+    status: 503,
+  });
+  expect(verifySnsMessage).not.toHaveBeenCalled();
 });
