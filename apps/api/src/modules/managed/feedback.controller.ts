@@ -20,7 +20,7 @@ import {
   sesBounceEvents,
   verifySnsMessage,
 } from "../integrations/providers/ses.provider.js";
-import { managedClient, unavailable } from "./managedSes.js";
+import { feedbackConfig, unavailable } from "./managedSes.js";
 
 const envelope = z.object({
   Type: z.enum(["SubscriptionConfirmation", "Notification"]),
@@ -58,7 +58,7 @@ export class ManagedFeedbackController {
   @Post()
   @HttpCode(204)
   async receive(@Req() req: RawBodyRequest<Request>) {
-    const client = managedClient();
+    const client = feedbackConfig();
     let body;
     try {
       body = envelope.parse(JSON.parse(req.rawBody?.toString("utf8") ?? ""));
